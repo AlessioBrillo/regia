@@ -43,3 +43,4 @@ Un check-in breve (15 minuti) serve a scegliere 1-2 card, chiarire le ambiguità
 - [ ] Nessun dato personale nei file prodotti
 - [ ] Risultato nel posto giusto e commento di stato sull'issue
 - [ ] Se la PR tocca il repo: `ci-local` verde, commit firmati e con `Signed-off-by`
+- [ ] Se la PR tocca la slice: `just slice-check` verde e RAW lasciato in `target/`, non versionato

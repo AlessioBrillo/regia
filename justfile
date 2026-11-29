@@ -55,3 +55,76 @@ act:
 # JSONL a parte, senza contenuti. Serve approvazione umana (y). Non è uno scheduler e non ratifica ADR.
 act-remind due_at:
     cargo run -p regia-domain --features synthetic --example act -- --store target/demo-store.jsonl --circle {{DEMO_CIRCLE}} --audit-store target/demo-audit.jsonl --reminder-store target/demo-reminders.jsonl --q "anna" --policy allow --due-at {{due_at}}
+
+# Verifica ripetibile della slice su dati sintetici: esito pass/fail e RAW in target/.
+# Non è un prodotto, non ratifica ADR e non cambia soglie: controlla solo invarianti.
+[script]
+slice-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    circle="01a21ee0-d408-7000-8000-000000000001"
+    store="target/slice-check-store.jsonl"
+    canary_store="target/slice-check-canary.jsonl"
+    audit="target/slice-check-audit.jsonl"
+    reminders="target/slice-check-reminders.jsonl"
+    raw="target/slice-check-raw.txt"
+    due="2030-01-01T00:00:00Z"
+    mkdir -p target
+    rm -f "$store" "$canary_store" "$audit" "$reminders" "$raw"
+    fail() { printf 'slice-check: FAIL %s\n' "$*" >&2; exit 1; }
+    note() { printf '%s\n' "$*" | tee -a "$raw"; }
+
+    note "--- capture ---"
+    cargo run -q -p regia-domain --features synthetic --example capture -- --text "Synthetic: call Anna tomorrow" --store "$store" --circle "$circle" 2>&1 | tee -a "$raw"
+    [ -s "$store" ] || fail "capture wrote no lines"
+
+    note "--- query without circle must be refused ---"
+    if cargo run -q -p regia-domain --features synthetic --example query -- --store "$store" --q anna 2>&1 | tee -a "$raw"; then
+        fail "query without --circle succeeded"
+    fi
+
+    note "--- canary capture must be refused without writing ---"
+    if cargo run -q -p regia-domain --features synthetic --example capture -- --text "CANARY-1-2" --store "$canary_store" --circle "$circle" 2>&1 | tee -a "$raw"; then
+        fail "canary capture succeeded"
+    fi
+    [ ! -e "$canary_store" ] || fail "canary capture wrote a file"
+
+    note "--- review: the proposed area is confirmed by a person ---"
+    out=$(printf 'y\n' | cargo run -q -p regia-domain --features synthetic --example review -- --store "$store" --areas core/domain/examples/demo-areas.json --circle "$circle" 2>&1) || fail "review failed"
+    note "$out"
+    grep -q 'confirmed: 1' <<<"$out" || fail "review confirmed nothing"
+
+    note "--- query with the confirmed area and its citation ---"
+    out=$(cargo run -q -p regia-domain --features synthetic --example query -- --store "$store" --circle "$circle" --areas core/domain/examples/demo-areas.json --q anna 2>&1) || fail "query failed"
+    note "$out"
+    grep -q 'source:' <<<"$out" || fail "no source citation"
+    grep -q 'locator:' <<<"$out" || fail "no locator"
+    grep -q 'captured_at:' <<<"$out" || fail "no captured_at"
+    grep -q '\[confirmed\]' <<<"$out" || fail "area not confirmed"
+
+    note "--- act with default deny ---"
+    out=$(printf 'n\n' | cargo run -q -p regia-domain --features synthetic --example act -- --store "$store" --circle "$circle" --audit-store "$audit" --q anna --due-at "$due" --reminder-store "$reminders" 2>&1) || fail "default deny failed"
+    note "$out"
+    grep -q 'state: Denied' <<<"$out" || fail "default decision is not deny"
+    grep -q 'decision: Deny  result: NotAttempted' <<<"$out" || fail "deny not recorded"
+    [ ! -s "$reminders" ] || fail "reminder written on deny"
+
+    note "--- act with allow and a withheld approval ---"
+    out=$(printf 'n\n' | cargo run -q -p regia-domain --features synthetic --example act -- --store "$store" --circle "$circle" --audit-store "$audit" --q anna --policy allow --due-at "$due" --reminder-store "$reminders" 2>&1) || fail "allow + n failed"
+    note "$out"
+    grep -q 'state: ApprovalRequired' <<<"$out" || fail "approval was not required"
+    [ ! -s "$reminders" ] || fail "reminder written without approval"
+
+    note "--- act with allow and approval ---"
+    out=$(printf 'y\n' | cargo run -q -p regia-domain --features synthetic --example act -- --store "$store" --circle "$circle" --audit-store "$audit" --q anna --policy allow --due-at "$due" --reminder-store "$reminders" 2>&1) || fail "allow + y failed"
+    note "$out"
+    grep -q 'state: Completed' <<<"$out" || fail "action did not complete"
+    grep -q 'decision: Allow  result: Succeeded' <<<"$out" || fail "allow not recorded"
+    grep -q 'sources: 1' <<<"$out" || fail "source reference missing"
+    grep -q 'refused lines: 0' <<<"$out" || fail "refused lines were hidden"
+    grep -q 'reminder: ' <<<"$out" || fail "no reminder emitted"
+    [ "$(wc -l < "$reminders")" -eq 1 ] || fail "expected exactly one reminder"
+    if grep -qE 'CANARY-|Anna|payload|prompt|"text"' "$audit" "$reminders"; then
+        fail "content found in the content-free stores"
+    fi
+    printf 'slice-check: PASS (raw: %s)\n' "$raw"
