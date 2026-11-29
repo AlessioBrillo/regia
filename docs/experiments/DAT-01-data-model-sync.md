@@ -78,6 +78,16 @@ Same status: spike constraints, frozen before S-06, S-08 and alternative C run.
   a miss, not as a reason to change the threshold.
 - **Alternative C** is judged on the same scenarios and gates as A and B, with the split frozen above.
 
+## Rules fixed for increment 4 (2026-11-29, before any result)
+
+Same status as above: spike constraints, frozen before any increment 4 run. This increment changes **one implementation**, not the rules:
+
+- **Alternative B wire:** a tagged compact encoding (`postcard` 1.1.3) replaces the untagged JSON of increment 3. The SQLite store, its JSON `vv` column, the conflict rules and the schema rules are unchanged. Unknown tags are refused, never decoded as JSON.
+- **S-08 workload unchanged:** 5 clients, 1000 offline operations each, seeds `1..=10`. The payload denominator stays "ids, field names and values" (`spikes/dat01/src/backlog.rs`); protocol metadata is still excluded.
+- **All three alternatives** A, B and C run under these same rules, on one recorded host. Timings remain in-process lower bounds; byte counts are deterministic.
+- **The byte criterion stays frozen at 10x** under the increment 3 rules: a miss is still reported as a miss and no threshold is changed. Its interpretation is tracked separately in [the S-08 criterion note](dat-01/decision-s08-byte-criterion.md) and remains an owner decision.
+- No ADR is accepted by this increment; ADR-002/003 stay `proposed`.
+
 Harness: [`spikes/dat01`](../../spikes/dat01). Increment 1 runs both alternatives through one trait and one
 deterministic simulator, over the synthetic dataset, with a differential property test (same history on A and B must
 give the same visible state) and the canary scan after every workload.
