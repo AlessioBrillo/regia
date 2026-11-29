@@ -34,6 +34,8 @@ Benchmark plan and synthetic dataset: [DAT-01](../experiments/DAT-01-data-model-
 
 Increment 3 ([results](../experiments/dat-01/results-increment-3.md)): migration (S-06), long backlog (S-08) and alternative C (hybrid) measured. No gate listed in the card rejects an alternative; the frozen S-08 byte criterion is missed by all three, so it cannot choose, and its meaning is an owner decision. The Decision stays pending.
 
+**Label mapping (2026-11-29).** DAT-01 names its alternatives differently from this ADR: a reader who compares the letters without translating them would conclude the opposite of what was measured. Mapping, with no alternative added, removed or redefined: DAT-01 `A` (Automerge document plus SQLite projection) is this ADR's **B**; DAT-01 `B` (SQLite as truth, explicit versioned op log and custom sync) is this ADR's **A** and **C** — DAT-01 did not separate a plain versioned relational schema from one with a dedicated sync engine, so it cannot choose between the two; DAT-01 `C` (hybrid) is this ADR's **D**. This note only prevents a misreading of evidence; the Decision stays pending.
+
 Schema v0 amendment (2026-11-27): the owner decision that an *area* is where an object is filed and a *circle* is who can see it is now a logical type (`Area { id, name, parent }`) and an optional `Fact<AreaId>` on `ObjectHeader`. A model-proposed area must carry a source; a person's confirmed choice may carry an unsourced reason. This changes the wire contract of the logical schema only (fixtures and contract suite updated); it chooses no storage, revision or merge representation, so ADR-002 stays `proposed`.
 
 ## Consequences
