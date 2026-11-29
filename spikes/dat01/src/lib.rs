@@ -21,6 +21,7 @@ pub mod alt_c;
 pub mod backlog;
 pub mod data;
 pub mod sim;
+pub mod wire;
 
 use std::{
     collections::{BTreeMap, BTreeSet},
