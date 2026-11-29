@@ -1,0 +1,191 @@
+DAT-01 increment 4 RAW - 2026-11-29
+=== setup
+info: syncing channel updates for 1.98.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-09-03 for version 1.98.1 (48a229cea 2026-09-01)
+info: downloading 2 components
+rustc 1.98.1 (48a229cea 2026-09-01)
+cargo 1.98.1 (797e8a9bc 2026-08-05)
+Linux 6.18.33.2-microsoft-standard-WSL2 x86_64
+load: 0.78 1.05 1.97 1/667 57
+=== B wire: tag=1, postcard 1.1.3 (default-features off); SQLite vv column unchanged
+
+=== S-08 bench (examples/bench.rs, 10 seeds)
+reps=10 (seeds 1..=10) profile=None clients=None; times are in-process CPU, no network
+adapter LOC (non-blank, non-comment): A=539 B=612 C=178
+
+RAW alt profile clients seed write_p50_us write_p95_us sync_ms resync_ms bytes messages storage_per_op rebuild_ms conflicts forced intent_pct
+RAW A small 2 1 87.9 113.6 0.0 0.0 0 0 105 0.20 0 0 100.00
+RAW B small 2 1 40.6 212.9 0.0 0.0 0 0 1241 0.06 0 0 100.00
+RAW C small 2 1 59.1 104.5 0.0 0.0 0 0 1058 0.10 0 0 100.00
+RAW A small 2 2 161.9 284.2 8.3 5.6 8565 32 104 0.29 12 12 100.00
+RAW B small 2 2 112.5 236.0 1.7 2.3 5759 24 1152 0.24 12 12 100.00
+RAW C small 2 2 159.4 268.3 5.4 4.5 10630 32 900 0.18 12 12 100.00
+RAW A small 2 3 143.7 280.5 3.4 4.9 4283 16 102 0.31 6 6 100.00
+RAW B small 2 3 37.4 77.9 0.5 0.4 2885 12 1155 0.14 6 6 100.00
+RAW C small 2 3 55.1 199.0 1.2 2.9 5210 16 1121 0.20 6 6 100.00
+RAW A small 2 4 143.2 258.1 2.9 5.1 8344 32 100 0.27 12 12 100.00
+RAW B small 2 4 37.1 216.9 0.7 1.0 5670 24 1124 0.13 12 12 100.00
+RAW C small 2 4 143.6 200.3 4.3 3.1 10328 32 1039 0.17 12 12 100.00
+RAW A small 2 5 56.8 251.1 2.8 5.1 8415 32 103 0.26 12 12 100.00
+RAW B small 2 5 92.0 174.9 1.7 1.2 5692 24 1293 0.13 12 12 100.00
+RAW C small 2 5 57.0 93.9 2.2 3.3 10574 32 932 0.16 12 12 100.00
+RAW A small 2 6 84.2 303.9 5.8 10.7 12505 48 101 0.61 18 18 100.00
+RAW B small 2 6 35.0 65.2 0.9 1.4 8488 36 1247 0.14 18 18 100.00
+RAW C small 2 6 159.4 416.0 4.5 5.8 15515 48 849 0.37 18 18 100.00
+RAW A small 2 7 137.6 367.3 3.6 4.8 8568 32 104 0.26 12 12 100.00
+RAW B small 2 7 33.2 58.1 0.7 0.9 5792 24 1210 0.12 12 12 100.00
+RAW C small 2 7 53.3 97.7 2.2 3.1 10489 32 1194 0.20 12 12 100.00
+RAW A small 2 8 50.8 201.2 1.5 2.8 4287 16 105 0.17 6 6 100.00
+RAW B small 2 8 94.6 174.1 0.8 1.0 2885 12 1183 0.13 6 6 100.00
+RAW C small 2 8 58.9 278.6 1.1 1.5 5236 16 981 0.12 6 6 100.00
+RAW A small 2 9 139.8 215.9 2.9 5.3 4310 16 103 0.38 6 6 100.00
+RAW B small 2 9 91.5 168.0 0.7 0.4 2907 12 1260 0.08 6 6 100.00
+RAW C small 2 9 116.2 250.9 1.4 1.5 5423 16 1113 0.11 6 6 100.00
+RAW A small 2 10 46.8 145.7 3.1 4.8 8595 32 105 0.24 12 12 100.00
+RAW B small 2 10 32.7 59.6 0.6 1.3 5792 24 1293 0.44 12 12 100.00
+RAW C small 2 10 46.2 70.1 2.2 3.2 10901 36 932 0.16 12 12 100.00
+RAW A small 5 1 123.5 240.4 21.7 19.4 43962 180 129 0.20 36 36 100.00
+RAW B small 5 1 90.8 195.4 3.0 3.8 26062 132 1536 0.09 36 36 100.00
+RAW C small 5 1 115.5 423.2 11.7 13.4 46546 174 1410 0.12 36 36 100.00
+RAW A small 5 2 104.1 241.5 23.4 26.0 72180 300 157 0.29 36 36 100.00
+RAW B small 5 2 33.5 170.9 4.6 5.6 35720 219 1902 0.13 36 36 100.00
+RAW C small 5 2 44.9 82.2 14.0 20.8 71850 285 1430 0.20 36 36 100.00
+RAW A small 5 3 121.7 245.4 15.7 19.2 44220 180 129 0.35 36 36 100.00
+RAW B small 5 3 30.2 59.5 3.1 3.9 26251 132 1682 0.17 36 36 100.00
+RAW C small 5 3 117.4 252.7 8.0 12.4 46744 174 1227 0.22 36 36 100.00
+RAW A small 5 4 44.0 62.0 18.3 17.9 40789 172 158 0.38 18 18 100.00
+RAW B small 5 4 31.1 69.2 3.2 3.3 20931 125 1886 0.13 18 18 100.00
+RAW C small 5 4 166.6 328.4 8.7 12.6 39468 162 1614 0.27 18 18 100.00
+RAW A small 5 5 113.2 176.3 24.4 56.5 65046 272 163 0.60 30 30 100.00
+RAW B small 5 5 36.1 61.2 6.8 5.9 32615 198 1925 0.14 30 30 100.00
+RAW C small 5 5 52.2 104.7 13.8 17.9 63420 259 1509 0.19 30 30 100.00
+RAW A small 5 6 45.3 130.1 15.9 21.5 54446 228 159 0.29 24 24 100.00
+RAW B small 5 6 49.3 204.5 3.7 4.4 26716 166 2001 0.13 24 24 100.00
+RAW C small 5 6 49.8 208.9 10.0 14.1 53134 217 1465 0.21 24 24 100.00
+RAW A small 5 7 43.4 60.2 13.2 23.4 49513 212 170 0.81 18 18 100.00
+RAW B small 5 7 55.4 90.8 5.8 4.0 23986 154 1994 0.14 18 18 100.00
+RAW C small 5 7 64.2 198.4 10.3 17.2 48190 202 1736 0.26 18 18 100.00
+RAW A small 5 8 86.5 293.7 19.6 54.2 46676 192 129 0.30 36 36 100.00
+RAW B small 5 8 34.2 62.0 3.5 6.3 26194 141 1646 0.10 36 36 100.00
+RAW C small 5 8 66.4 137.7 16.0 25.3 49994 186 1264 0.25 36 36 100.00
+RAW A small 5 9 99.2 232.4 18.8 39.0 48927 204 147 0.37 24 24 100.00
+RAW B small 5 9 39.7 206.6 13.9 18.0 23735 146 1815 0.17 24 24 100.00
+RAW C small 5 9 80.5 165.4 13.9 19.5 48080 191 1504 0.19 24 24 100.00
+RAW A small 5 10 55.1 163.5 49.5 79.8 56657 236 147 0.54 36 36 100.00
+RAW B small 5 10 37.3 82.0 5.9 6.1 32223 172 1865 0.16 36 36 100.00
+RAW C small 5 10 75.9 268.5 13.0 22.2 57125 226 1276 0.45 36 36 100.00
+RAW A large 2 1 103.5 269.9 0.0 0.0 0 0 45 10.81 0 0 100.00
+RAW B large 2 1 110.1 317.1 0.0 0.0 0 0 701 2.25 0 0 100.00
+RAW C large 2 1 100.3 222.8 0.0 0.0 0 0 489 3.72 0 0 100.00
+RAW A large 2 2 71.2 102.4 0.0 0.0 0 0 45 5.28 0 0 100.00
+RAW B large 2 2 85.1 139.4 0.0 0.0 0 0 679 1.06 0 0 100.00
+RAW C large 2 2 67.5 113.1 0.0 0.0 0 0 465 1.98 0 0 100.00
+RAW A large 2 3 58.2 89.9 0.0 0.0 0 0 45 14.28 0 0 100.00
+RAW B large 2 3 77.7 127.5 0.0 0.0 0 0 673 3.48 0 0 100.00
+RAW C large 2 3 68.2 126.8 0.0 0.0 0 0 461 6.51 0 0 100.00
+RAW A large 2 4 62.9 132.3 0.0 0.0 0 0 45 8.54 0 0 100.00
+RAW B large 2 4 85.3 137.4 0.0 0.0 0 0 690 1.78 0 0 100.00
+RAW C large 2 4 80.2 230.7 0.0 0.0 0 0 479 4.07 0 0 100.00
+RAW A large 2 5 72.5 123.4 0.0 0.0 0 0 45 5.74 0 0 100.00
+RAW B large 2 5 96.6 165.5 0.0 0.0 0 0 690 1.24 0 0 100.00
+RAW C large 2 5 72.7 130.1 0.0 0.0 0 0 479 2.23 0 0 100.00
+RAW A large 2 6 59.9 93.9 30.9 69.1 31930 16 44 3.55 150 150 100.00
+RAW B large 2 6 74.2 131.1 10.3 25.1 71584 12 730 1.08 150 150 100.00
+RAW C large 2 6 69.7 126.4 21.2 33.2 61243 16 513 1.99 150 150 100.00
+RAW A large 2 7 65.6 90.8 0.0 0.0 0 0 45 5.08 0 0 100.00
+RAW B large 2 7 84.4 133.9 0.0 0.0 0 0 712 1.25 0 0 100.00
+RAW C large 2 7 69.6 128.3 0.0 0.0 0 0 506 1.99 0 0 100.00
+RAW A large 2 8 56.9 82.9 0.0 0.0 0 0 45 12.09 0 0 100.00
+RAW B large 2 8 71.8 123.5 0.0 0.0 0 0 673 2.41 0 0 100.00
+RAW C large 2 8 59.7 101.8 0.0 0.0 0 0 461 4.50 0 0 100.00
+RAW A large 2 9 55.3 102.1 0.0 0.0 0 0 45 11.04 0 0 100.00
+RAW B large 2 9 73.1 117.3 0.0 0.0 0 0 676 2.69 0 0 100.00
+RAW C large 2 9 61.7 113.1 0.0 0.0 0 0 461 4.36 0 0 100.00
+RAW A large 2 10 53.5 77.2 0.0 0.0 0 0 45 5.91 0 0 100.00
+RAW B large 2 10 85.3 235.3 0.0 0.0 0 0 690 1.19 0 0 100.00
+RAW C large 2 10 72.9 117.9 0.0 0.0 0 0 479 2.19 0 0 100.00
+RAW A large 5 1 64.8 98.2 0.0 0.0 0 0 45 9.57 0 0 100.00
+RAW B large 5 1 84.8 133.6 0.0 0.0 0 0 683 1.72 0 0 100.00
+RAW C large 5 1 62.3 109.8 0.0 0.0 0 0 471 2.84 0 0 100.00
+RAW A large 5 2 52.8 74.7 57.3 75.7 62153 32 47 5.02 200 200 100.00
+RAW B large 5 2 64.6 113.4 16.4 26.3 125197 24 731 1.13 200 200 100.00
+RAW C large 5 2 57.2 99.0 24.9 37.0 108395 32 509 2.28 200 200 100.00
+RAW A large 5 3 51.6 78.4 54.5 78.6 62131 32 47 12.31 200 200 100.00
+RAW B large 5 3 64.2 112.6 15.9 26.0 125108 24 726 3.13 200 200 100.00
+RAW C large 5 3 57.4 96.2 26.8 40.0 108317 32 506 5.80 200 200 100.00
+RAW A large 5 4 51.2 76.7 0.0 0.0 0 0 45 6.26 0 0 100.00
+RAW B large 5 4 70.7 119.7 0.0 0.0 0 0 697 1.48 0 0 100.00
+RAW C large 5 4 59.5 98.8 0.0 0.0 0 0 478 2.56 0 0 100.00
+RAW A large 5 5 51.2 79.3 28.4 49.9 32139 16 45 5.30 150 150 100.00
+RAW B large 5 5 66.7 114.1 8.3 19.8 71596 12 704 1.26 150 150 100.00
+RAW C large 5 5 60.0 107.2 13.0 26.8 61337 16 490 2.38 150 150 100.00
+RAW A large 5 6 51.1 72.7 57.3 78.1 62088 32 47 2.73 200 200 100.00
+RAW B large 5 6 64.3 115.5 16.3 28.1 125106 24 747 0.87 200 200 100.00
+RAW C large 5 6 56.9 100.1 26.2 53.9 108298 32 524 1.74 200 200 100.00
+RAW A large 5 7 63.5 109.1 0.0 0.0 0 0 45 5.11 0 0 100.00
+RAW B large 5 7 94.2 203.3 0.0 0.0 0 0 697 1.26 0 0 100.00
+RAW C large 5 7 77.8 137.0 0.0 0.0 0 0 481 2.34 0 0 100.00
+RAW A large 5 8 68.8 139.7 100.2 92.7 72463 44 49 12.02 200 200 100.00
+RAW B large 5 8 70.4 139.8 28.3 30.4 169423 34 765 2.93 200 200 100.00
+RAW C large 5 8 63.0 109.1 41.2 45.9 142671 44 528 6.55 200 200 100.00
+RAW A large 5 9 60.5 91.4 0.0 0.0 0 0 45 12.32 0 0 100.00
+RAW B large 5 9 78.8 132.4 0.0 0.0 0 0 695 2.51 0 0 100.00
+RAW C large 5 9 61.7 106.8 0.0 0.0 0 0 483 4.80 0 0 100.00
+RAW A large 5 10 54.0 86.7 28.8 50.2 31913 16 45 4.55 150 150 100.00
+RAW B large 5 10 69.5 124.8 8.1 22.4 71502 12 706 1.15 150 150 100.00
+RAW C large 5 10 73.7 169.9 18.7 46.7 61239 16 493 3.91 150 150 100.00
+
+SUMMARY (median / p95 over seeds)
+alt profile clients | write p50 us | write p95 us | sync ms med/p95 | resync ms med | bytes med | storage B/op | rebuild ms | conflicts/forced | intent %
+A large 2 | 62 | 132 | 0/31 | 0 | 0 | 45 | 8.5 | 0/0 | 100.00
+A large 5 | 57 | 93 | 29/100 | 50 | 32139 | 45 | 6.3 | 150/150 | 100.00
+A small 2 | 132 | 280 | 3/8 | 5 | 8415 | 104 | 0.3 | 12/12 | 100.00
+A small 5 | 73 | 221 | 20/49 | 26 | 49513 | 157 | 0.4 | 36/36 | 100.00
+B large 2 | 81 | 156 | 0/10 | 0 | 0 | 690 | 1.8 | 0/0 | 100.00
+B large 5 | 72 | 133 | 8/28 | 22 | 71596 | 706 | 1.5 | 150/150 | 100.00
+B small 2 | 55 | 178 | 1/2 | 1 | 5692 | 1241 | 0.1 | 12/12 | 100.00
+B small 5 | 39 | 149 | 5/14 | 6 | 26251 | 1886 | 0.1 | 36/36 | 100.00
+C large 2 | 70 | 138 | 0/21 | 0 | 0 | 479 | 3.7 | 0/0 | 100.00
+C large 5 | 62 | 114 | 19/41 | 37 | 61337 | 493 | 2.8 | 150/150 | 100.00
+C small 2 | 92 | 254 | 2/5 | 3 | 10489 | 1039 | 0.2 | 12/12 | 100.00
+C small 5 | 72 | 252 | 13/16 | 18 | 49994 | 1465 | 0.2 | 36/36 | 100.00
+
+=== S-08 backlog (examples/backlog.rs, 10 seeds, 1000 ops per client)
+reps=10 ops_per_client=1000
+A seed=1 Outcome { ops: 5000, payload: 91274, bytes: 1385652, sync_ms: 1422.706179, converged: true, lost: 0, leaked: false }
+A seed=2 Outcome { ops: 5000, payload: 91274, bytes: 1386002, sync_ms: 1719.437785, converged: true, lost: 0, leaked: false }
+A seed=3 Outcome { ops: 5000, payload: 91223, bytes: 1385802, sync_ms: 1709.30286, converged: true, lost: 0, leaked: false }
+A seed=4 Outcome { ops: 5000, payload: 91277, bytes: 1385895, sync_ms: 1691.9760749999998, converged: true, lost: 0, leaked: false }
+A seed=5 Outcome { ops: 5000, payload: 91252, bytes: 1385733, sync_ms: 1585.8305850000002, converged: true, lost: 0, leaked: false }
+A seed=6 Outcome { ops: 5000, payload: 91305, bytes: 1386019, sync_ms: 1979.500201, converged: true, lost: 0, leaked: false }
+A seed=7 Outcome { ops: 5000, payload: 91254, bytes: 1386175, sync_ms: 1546.2720430000002, converged: true, lost: 0, leaked: false }
+A seed=8 Outcome { ops: 5000, payload: 91298, bytes: 1386029, sync_ms: 2018.97338, converged: true, lost: 0, leaked: false }
+A seed=9 Outcome { ops: 5000, payload: 91274, bytes: 1388775, sync_ms: 1428.081329, converged: true, lost: 0, leaked: false }
+A seed=10 Outcome { ops: 5000, payload: 91263, bytes: 1385889, sync_ms: 1147.168592, converged: true, lost: 0, leaked: false }
+A: p95=2019ms max_bytes/payload=15.22 clean=true -> FAIL
+B seed=1 Outcome { ops: 5000, payload: 91274, bytes: 1397544, sync_ms: 782.4365909999999, converged: true, lost: 0, leaked: false }
+B seed=2 Outcome { ops: 5000, payload: 91274, bytes: 1397544, sync_ms: 826.022843, converged: true, lost: 0, leaked: false }
+B seed=3 Outcome { ops: 5000, payload: 91223, bytes: 1397340, sync_ms: 819.829688, converged: true, lost: 0, leaked: false }
+B seed=4 Outcome { ops: 5000, payload: 91277, bytes: 1397556, sync_ms: 787.631653, converged: true, lost: 0, leaked: false }
+B seed=5 Outcome { ops: 5000, payload: 91252, bytes: 1397456, sync_ms: 834.735212, converged: true, lost: 0, leaked: false }
+B seed=6 Outcome { ops: 5000, payload: 91305, bytes: 1397668, sync_ms: 928.397021, converged: true, lost: 0, leaked: false }
+B seed=7 Outcome { ops: 5000, payload: 91254, bytes: 1397464, sync_ms: 913.878313, converged: true, lost: 0, leaked: false }
+B seed=8 Outcome { ops: 5000, payload: 91298, bytes: 1397640, sync_ms: 787.8778749999999, converged: true, lost: 0, leaked: false }
+B seed=9 Outcome { ops: 5000, payload: 91274, bytes: 1397544, sync_ms: 795.468287, converged: true, lost: 0, leaked: false }
+B seed=10 Outcome { ops: 5000, payload: 91263, bytes: 1397500, sync_ms: 1218.720791, converged: true, lost: 0, leaked: false }
+B: p95=1219ms max_bytes/payload=15.32 clean=true -> FAIL
+C seed=1 Outcome { ops: 5000, payload: 91274, bytes: 1336841, sync_ms: 1141.862548, converged: true, lost: 0, leaked: false }
+C seed=2 Outcome { ops: 5000, payload: 91274, bytes: 1383122, sync_ms: 1074.9286069999998, converged: true, lost: 0, leaked: false }
+C seed=3 Outcome { ops: 5000, payload: 91223, bytes: 1401228, sync_ms: 853.028588, converged: true, lost: 0, leaked: false }
+C seed=4 Outcome { ops: 5000, payload: 91277, bytes: 1390803, sync_ms: 786.036534, converged: true, lost: 0, leaked: false }
+C seed=5 Outcome { ops: 5000, payload: 91252, bytes: 1390821, sync_ms: 777.9473019999999, converged: true, lost: 0, leaked: false }
+C seed=6 Outcome { ops: 5000, payload: 91305, bytes: 1390725, sync_ms: 772.827765, converged: true, lost: 0, leaked: false }
+C seed=7 Outcome { ops: 5000, payload: 91254, bytes: 1332040, sync_ms: 830.560727, converged: true, lost: 0, leaked: false }
+C seed=8 Outcome { ops: 5000, payload: 91298, bytes: 1338685, sync_ms: 1076.803406, converged: true, lost: 0, leaked: false }
+C seed=9 Outcome { ops: 5000, payload: 91274, bytes: 1385582, sync_ms: 985.611926, converged: true, lost: 0, leaked: false }
+C seed=10 Outcome { ops: 5000, payload: 91263, bytes: 1339011, sync_ms: 1012.6335660000001, converged: true, lost: 0, leaked: false }
+C: p95=1142ms max_bytes/payload=15.36 clean=true -> FAIL
+
+thread 'main' (1767) panicked at spikes/dat01/examples/backlog.rs:71:5:
+S-08 threshold missed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

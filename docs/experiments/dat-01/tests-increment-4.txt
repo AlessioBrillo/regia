@@ -1,0 +1,150 @@
+DAT-01 increment 4 tests - 2026-11-29
+info: syncing channel updates for 1.98.1-x86_64-unknown-linux-gnu
+info: latest update on 2026-09-03 for version 1.98.1 (48a229cea 2026-09-01)
+info: downloading 2 components
+rustc 1.98.1 (48a229cea 2026-09-01)
+$ cargo test -p regia-spike-dat01 --locked
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s
+     Running unittests src/lib.rs (/target/debug/deps/regia_spike_dat01-4debd68084f3ed46)
+
+running 11 tests
+test tests::recv_then_tick_is_after_the_remote_stamp ... ok
+test tests::hlc_text_roundtrip_and_order ... ok
+test tests::pick_greatest_hlc_wins_ties_by_device ... ok
+test tests::tick_never_goes_backwards ... ok
+test alt_c::tests::frame_roundtrip_all_shapes ... ok
+test wire::tests::empty_message_is_refused ... ok
+test wire::tests::unknown_tag_is_refused ... ok
+test wire::tests::compact_encoding_is_smaller_than_json ... ok
+test wire::tests::have_roundtrips_without_json ... ok
+test data::tests::small_dataset_loads_and_has_canaries_and_partial_membership ... ok
+test wire::tests::ops_roundtrip_equals_the_json_oracle ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/bin/writer.rs (/target/debug/deps/writer-5bfccc63a2479777)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/backlog.rs (/target/debug/deps/backlog-7d186bfd7046fc53)
+
+running 3 tests
+test s08_small_backlog_b ... ok
+test s08_small_backlog_c ... ok
+test s08_small_backlog_a ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.09s
+
+     Running tests/membership.rs (/target/debug/deps/membership-0cd9353ea1ef19e5)
+
+running 29 tests
+test alt_a::s10_move_needs_both_circles ... ok
+test alt_b::s09_gossiped_before_revocation_still_quarantined ... ok
+test alt_b::s09_no_later_data ... ok
+test alt_b::s09_backward_clock_cannot_bypass ... ok
+test alt_b::s09_revoked_offline_edits_are_quarantined ... ok
+test alt_b::s10_move_needs_both_circles ... ok
+test alt_a::s09_no_later_data ... ok
+test alt_a::s09_gossiped_before_revocation_still_quarantined ... ok
+test alt_a::s09_revoked_offline_edits_are_quarantined ... ok
+test alt_b::s09_synced_before_revocation_stays ... ok
+test alt_a::s09_backward_clock_cannot_bypass ... ok
+test alt_a::s10_unseen_edit_in_old_circle_is_quarantined_and_notified ... ok
+test alt_a::s09_synced_before_revocation_stays ... ok
+test alt_a::s10_move_leaves_no_residue_in_the_old_circle ... ok
+test alt_a::s10_move_with_open_conflicts_is_refused ... ok
+test alt_c::s10_move_needs_both_circles ... ok
+test alt_c::s09_backward_clock_cannot_bypass ... ok
+test alt_b::s10_unseen_edit_in_old_circle_is_quarantined_and_notified ... ok
+test alt_b::s10_move_leaves_no_residue_in_the_old_circle ... ok
+test alt_c::s09_gossiped_before_revocation_still_quarantined ... ok
+test alt_c::s09_no_later_data ... ok
+test alt_b::s10_move_with_open_conflicts_is_refused ... ok
+test alt_c::s09_revoked_offline_edits_are_quarantined ... ok
+test s09_dependent_edit_is_held_aside_on_a ... ok
+test alt_c::s09_synced_before_revocation_stays ... ok
+test s09_dependent_edit_stays_visible_on_b ... ok
+test alt_c::s10_unseen_edit_in_old_circle_is_quarantined_and_notified ... ok
+test alt_c::s10_move_leaves_no_residue_in_the_old_circle ... ok
+test alt_c::s10_move_with_open_conflicts_is_refused ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/migration.rs (/target/debug/deps/migration-71bed4983bad5cac)
+
+running 15 tests
+test alt_a::s06_no_canary_leak ... ok
+test alt_a::s06_v0_flags_and_refuses ... ok
+test alt_a::s06_v0_forwards_area_unchanged ... ok
+test alt_a::s06_mixed_concurrent_edits_both_kept ... ok
+test alt_a::s06_area_conflict_is_hidden_from_v0_only ... ok
+test alt_b::s06_v0_flags_and_refuses ... ok
+test alt_b::s06_no_canary_leak ... ok
+test alt_b::s06_v0_forwards_area_unchanged ... ok
+test alt_b::s06_mixed_concurrent_edits_both_kept ... ok
+test alt_c::s06_no_canary_leak ... ok
+test alt_c::s06_mixed_concurrent_edits_both_kept ... ok
+test alt_c::s06_v0_flags_and_refuses ... ok
+test alt_c::s06_v0_forwards_area_unchanged ... ok
+test alt_b::s06_area_conflict_is_hidden_from_v0_only ... ok
+test alt_c::s06_area_conflict_is_hidden_from_v0_only ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/processes.rs (/target/debug/deps/processes-54b682d8e045e296)
+
+running 4 tests
+test s12_b_two_processes_lose_nothing ... ok
+test s12_a_two_processes_lose_nothing ... ok
+test s07_b_killed_process_leaves_a_whole_store ... ok
+test s07_a_killed_process_leaves_a_whole_store ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.90s
+
+     Running tests/scenarios.rs (/target/debug/deps/scenarios-f4ff2f267adf689c)
+
+running 33 tests
+test alt_a::skewed_stamp_is_refused ... ok
+test alt_a::foreign_circle_messages_are_refused ... ok
+test alt_b::clock_merges_received_stamps ... ok
+test alt_b::foreign_circle_messages_are_refused ... ok
+test alt_a::s03_equal_stamps_break_ties_by_device ... ok
+test alt_a::s02_different_fields_both_kept ... ok
+test alt_b::s02_different_fields_both_kept ... ok
+test alt_a::s04_delete_then_restore_equals_before ... ok
+test alt_b::s03_equal_stamps_break_ties_by_device ... ok
+test alt_a::clock_merges_received_stamps ... ok
+test alt_a::s03_same_field_lww_with_visible_conflict ... ok
+test alt_a::s05_edit_unseen_by_delete_resurrects_and_notifies ... ok
+test alt_b::skewed_stamp_is_refused ... ok
+test alt_c::foreign_circle_messages_are_refused ... ok
+test alt_c::clock_merges_received_stamps ... ok
+test alt_b::s03_same_field_lww_with_visible_conflict ... ok
+test alt_b::s04_delete_then_restore_equals_before ... ok
+test alt_b::s05_edit_unseen_by_delete_resurrects_and_notifies ... ok
+test alt_c::s02_different_fields_both_kept ... ok
+test alt_c::s03_equal_stamps_break_ties_by_device ... ok
+test alt_c::skewed_stamp_is_refused ... ok
+test alt_b::s01_offline_writes_then_reconnect ... ok
+test alt_c::s03_same_field_lww_with_visible_conflict ... ok
+test alt_c::s05_edit_unseen_by_delete_resurrects_and_notifies ... ok
+test alt_c::s04_delete_then_restore_equals_before ... ok
+test s07_b_aborted_import_leaves_no_torn_state_and_resyncs ... ok
+test alt_b::s11_index_rebuild_is_identical ... ok
+test alt_c::s01_offline_writes_then_reconnect ... ok
+test s07_a_truncated_save_is_refused_or_a_prefix_and_always_resyncs ... ok
+test alt_a::s01_offline_writes_then_reconnect ... ok
+test alt_c::s11_index_rebuild_is_identical ... ok
+test alt_a::s11_index_rebuild_is_identical ... ok
+test a_b_and_c_agree_and_converge ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.07s
+
+   Doc-tests regia_spike_dat01
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

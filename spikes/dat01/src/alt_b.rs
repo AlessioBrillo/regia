@@ -38,9 +38,12 @@ pub struct WireOp {
     pub vv: Vv,
 }
 
-#[derive(Serialize, Deserialize)]
-enum Msg {
+/// One sync message. Its wire representation belongs to [`crate::wire`], not to this store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum Msg {
+    /// What the sender has of this circle.
     Have(Vv),
+    /// The ops the peer lacks.
     Ops(Vec<WireOp>),
 }
 
@@ -607,14 +610,14 @@ impl Replica for AltB {
         }
         if !st.sent_have {
             st.sent_have = true;
-            return serde_json::to_vec(&Msg::Have(self.vv(circle))).ok();
+            return crate::wire::encode(&Msg::Have(self.vv(circle))).ok();
         }
         if !st.sent_ops {
             let peer = st.peer_vv.as_ref()?;
             st.sent_ops = true;
             let ops = self.ops_after(circle, peer);
             if !ops.is_empty() {
-                return serde_json::to_vec(&Msg::Ops(ops)).ok();
+                return crate::wire::encode(&Msg::Ops(ops)).ok();
             }
         }
         None
@@ -627,7 +630,7 @@ impl Replica for AltB {
                 self.device
             ));
         }
-        match serde_json::from_slice::<Msg>(msg).map_err(|e| e.to_string())? {
+        match crate::wire::decode(msg)? {
             Msg::Have(vv) => {
                 st.peer_vv = Some(vv);
                 Ok(false)
@@ -638,11 +641,11 @@ impl Replica for AltB {
 
     fn upload(&mut self, circle: Circle) -> Vec<u8> {
         let ops = self.ops_after(circle, &Vv::new());
-        serde_json::to_vec(&Msg::Ops(ops)).unwrap_or_default()
+        crate::wire::encode(&Msg::Ops(ops)).unwrap_or_default()
     }
 
     fn accept_upload(&mut self, circle: Circle, msg: &[u8]) -> Result<bool, Error> {
-        match serde_json::from_slice::<Msg>(msg).map_err(|e| e.to_string())? {
+        match crate::wire::decode(msg)? {
             Msg::Ops(ops) => self.import(circle, &ops),
             Msg::Have(_) => Err("an upload carries ops, not a version vector".into()),
         }
