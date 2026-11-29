@@ -2,8 +2,8 @@
 //!
 //! Only decisions the technical report marks as already taken (§14.1) live here:
 //! stable typed identities, confidentiality labels, an explicit server-visibility
-//! declaration per object, first-class provenance and area assignment (independent of
-//! circles), plus the logical entity schema v0
+//! declaration per object, first-class provenance, area assignment (independent of circles)
+//! and content-free reminder records, plus the logical entity schema v0
 //! ([`Envelope`]): a wire contract, *not* a storage decision (ADR-002/003).
 //! Sync, policy engine and cryptography are deliberately absent from the production API: they
 //! are open ADRs. The `synthetic` feature adds demo-only SHA-256 fingerprints for the `act`
@@ -21,6 +21,7 @@ pub mod id;
 pub mod label;
 pub mod object;
 pub mod provenance;
+pub mod reminder;
 /// Deterministic synthetic datasets (DAT-01). Feature `synthetic`; never a production dependency.
 #[cfg(feature = "synthetic")]
 pub mod synthetic;
@@ -45,6 +46,7 @@ pub use provenance::{
     Assertion, Confidence, ConfidenceOutOfRange, Fact, Locator, Provenance, SourceRef,
     UnsourcedReason,
 };
+pub use reminder::{InvalidReminderWindow, Reminder, ReminderRecord, should_remind};
 pub use view::{ReadDecision, ReadView, Withheld};
 pub use visibility::{ServerVisibility, UnknownVisibility};
 pub use workflow::{

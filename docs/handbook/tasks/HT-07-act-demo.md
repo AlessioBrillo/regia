@@ -21,8 +21,10 @@ il corrispondente record di audit, verificando che la catena sia comprensibile e
 
 Questa demo **non è un prodotto**: è un eseguibile del dominio con dati sintetici. Non accetta alcun ADR, non decide
 storage, sync, policy engine, chiavi o runtime di workflow. La decisione di policy è fornita da chi esegue il comando;
-il modello non autorizza nulla. Il *reminder* della catena G2 è **differito** e non è rappresentato in questo
-incremento. Gli stati AR e gli ADR restano invariati: una demo non è evidenza di verifica.
+il modello non autorizza nulla. Il *reminder* della catena G2 è un record di dominio content-free, emesso solo
+quando l'azione autorizzata raggiunge `completed` e solo se chi esegue passa `--due-at` e `--reminder-store`:
+non è uno scheduler e non introduce zone IANA (WF-05 resta aperto). Gli stati AR e gli ADR restano invariati:
+una demo non è evidenza di verifica.
 
 ## Input e prerequisiti
 
@@ -38,19 +40,25 @@ incremento. Gli stati AR e gli ADR restano invariati: una demo non è evidenza d
 3. Esegui `act` con `--policy allow` e rispondi `n`: nessuna esecuzione, audit con decisione negata.
 4. Esegui `act` con `--policy allow` e rispondi `y`: la catena deve arrivare a `completed` e l'audit deve riportare
    `allow` / `succeeded`.
-5. Apri `target/demo-audit.jsonl`: verifica che contenga solo identificatori, tempi, decisione, versione di policy,
+5. Esegui `just act-remind "2026-12-01T09:00:00Z"` (oppure `act` con `--due-at` e `--reminder-store`) e rispondi
+   `y`: la catena arriva a `completed`, l'output riporta `reminder: <id> due <...>` e
+   `target/demo-reminders.jsonl` riceve una sola riga con identificatori, tempi e cerchio, senza testo.
+   Se rispondi `n`, o se la policy nega, nessuna riga viene scritta: verifica che il file non cresca.
+6. Apri `target/demo-audit.jsonl`: verifica che contenga solo identificatori, tempi, decisione, versione di policy,
    risultato e riferimenti a sorgenti. Il campo `actor` è il principal sintetico dichiarato, stampato anche
-   nell'output come `principal:`. Non deve contenere il testo catturato, né `CANARY-`.
-6. Con `--policy allow` gli hash sono derivati dal contesto di policy e dal proposal reali: non compare alcun
+   nell'output come `principal:`. Non deve contenere il testo catturato, né `CANARY-`. Lo stesso vale per il reminder
+   store.
+7. Con `--policy allow` gli hash sono derivati dal contesto di policy e dal proposal reali: non compare alcun
    `warning` e i controlli di binding sono significativi. Il `warning` compare solo se passi esplicitamente i vecchi
    valori demo `--policy-hash demo-policy-v1` o `--proposal-hash demo-proposal-v1`. Un override da CLI non può
    produrre un rifiuto stale, perché approvazione e contesto usano lo stesso valore: i casi negativi sono nei test
-   automatici (passo 8).
-7. Verifica che l'output riporti `sources`, `refused lines` e `withheld` separati per etichetta e cerchio.
-8. I casi negativi (approvazione stale, scaduta, cerchio diverso, contesto di policy cambiato) sono coperti dai test
-   automatici `cargo test -p regia-domain --test slice`, `--test workflow` e `--test fingerprint`; l'idempotenza
-   W-03/W-04 è coperta da `--test idempotency`: non serve ripeterli a mano.
-9. Conserva il RAW in locale, fuori dal repo. Non copiare input reali.
+   automatici (passo 9).
+8. Verifica che l'output riporti `sources`, `refused lines` e `withheld` separati per etichetta e cerchio.
+9. I casi negativi (approvazione stale, scaduta, cerchio diverso, contesto di policy cambiato) sono coperti dai test
+   automatici `cargo test -p regia-domain --test slice`, `--test workflow`, `--test fingerprint` e `--test reminder`
+   (emissione solo a `completed`); l'idempotenza W-03/W-04 è coperta da `--test idempotency`: non serve ripeterli a
+   mano.
+10. Conserva il RAW in locale, fuori dal repo. Non copiare input reali.
 
 ## Comandi
 
@@ -70,6 +78,15 @@ cargo run -p regia-domain --features synthetic --example act -- \
   --circle 01a21ee0-d408-7000-8000-000000000001 \
   --audit-store target/demo-audit.jsonl --q "anna" --policy allow
 
+# Catena completa con promemoria (rispondi y): due-at è esplicito, il reminder è content-free:
+just act-remind "2026-12-01T09:00:00Z"
+cargo run -p regia-domain --features synthetic --example act -- \
+  --store target/demo-store.jsonl \
+  --circle 01a21ee0-d408-7000-8000-000000000001 \
+  --audit-store target/demo-audit.jsonl \
+  --reminder-store target/demo-reminders.jsonl \
+  --q "anna" --policy allow --due-at "2026-12-01T09:00:00Z"
+
 # In alternativa a --q, punta a un id preciso stampato da capture:
 cargo run -p regia-domain --features synthetic --example act -- \
   --store target/demo-store.jsonl \
@@ -77,7 +94,7 @@ cargo run -p regia-domain --features synthetic --example act -- \
   --audit-store target/demo-audit.jsonl --object <id-stampato-da-capture> --policy allow
 
 # Test dei casi negativi e del binding degli hash derivati:
-cargo test -p regia-domain --features synthetic --test slice --test fingerprint
+cargo test -p regia-domain --features synthetic --test slice --test fingerprint --test reminder
 cargo test -p regia-domain --test workflow --test idempotency
 ```
 
@@ -92,7 +109,9 @@ sono derivati dal contesto di policy (decisione dichiarata, versione, cerchio, r
 tramite `regia_domain::fingerprint` (SHA-256 con domain separation, solo sotto la feature `synthetic`). Gli override
 espliciti restano disponibili per riprodurre casi negativi; se passi i vecchi valori demo compare il `warning`.
 `--idempotency-key`, `--policy-version` e `--action-type` hanno valori demo dichiarati e possono essere sostituiti;
-non sono fingerprint reali.
+non sono fingerprint reali. `--due-at` accetta solo RFC 3339 e va passato insieme a `--reminder-store`: il reminder
+nasce solo se la catena raggiunge `completed` con `allow`, contiene solo identificatori e tempi, e non è uno scheduler.
+L'ora resta a offset fisso: zone IANA e DST appartengono a WF-05, non a questo incremento.
 
 ## Evidenze da conservare
 
@@ -101,6 +120,7 @@ non sono fingerprint reali.
 - Conferma che con hash derivati non compare il `warning`, e che compare con i vecchi valori demo espliciti
 - RAW della risposta `y`, con gli stati attraversati fino a `completed`
 - Contenuto di `target/demo-audit.jsonl`: campi presenti, assenza di testo catturato e di `CANARY-`
+- Contenuto di `target/demo-reminders.jsonl`: una riga per azione completata, solo identificatori e tempi, nessun `CANARY-`
 - Conteggio `sources`/`withheld`/`refused lines`, i campi `principal`/`approver` e risultati dei due comandi di test
 
 ## Criteri di accettazione
@@ -109,6 +129,8 @@ non sono fingerprint reali.
 - [ ] `--policy allow` + `y`: stato `completed`, audit `allow` / `succeeded`, sorgente citata
 - [ ] `--policy allow` + `n`: nessuna esecuzione, audit negato
 - [ ] L'audit non contiene payload, prompt, testo catturato o `CANARY-`
+- [ ] Reminder emesso solo con `allow` + `y` + `completed`; nessuna riga con `deny` o `n`
+- [ ] Il reminder store contiene solo identificatori, tempi e cerchio; nessun testo catturato o `CANARY-`
 - [ ] Nessun `warning` con hash derivati; `warning` presente solo con i vecchi valori demo espliciti
 - [ ] Righe malformate e oggetti trattenuti contati, non silenziati; selezione ambigua rifiutata
 - [ ] Test dei casi negativi eseguiti e verdi
