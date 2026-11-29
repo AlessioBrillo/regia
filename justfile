@@ -50,3 +50,8 @@ query:
 # Di default nega; per la catena completa esegui `cargo run` con --policy allow (vedi HT-07).
 act:
     cargo run -p regia-domain --features synthetic --example act -- --store target/demo-store.jsonl --circle {{DEMO_CIRCLE}} --audit-store target/demo-audit.jsonl --q "anna"
+
+# Azione governata con promemoria: --due-at è esplicito (RFC 3339) e il reminder va in un file
+# JSONL a parte, senza contenuti. Serve approvazione umana (y). Non è uno scheduler e non ratifica ADR.
+act-remind due_at:
+    cargo run -p regia-domain --features synthetic --example act -- --store target/demo-store.jsonl --circle {{DEMO_CIRCLE}} --audit-store target/demo-audit.jsonl --reminder-store target/demo-reminders.jsonl --q "anna" --policy allow --due-at {{due_at}}

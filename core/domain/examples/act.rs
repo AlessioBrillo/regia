@@ -6,6 +6,8 @@
 //! primitive is implemented here (ADR-007 remains proposed). By default the proposal and
 //! policy-context hashes are derived from the real inputs with the demo-only helpers in
 //! [`regia_domain::fingerprint`]; explicit overrides exist to reproduce negative cases.
+//! A content-free reminder is appended only when an allowed action completes, and only when the
+//! caller supplies both `--due-at` and `--reminder-store` (WF-05 data shape, not a scheduler).
 
 use std::{
     env,
@@ -19,11 +21,12 @@ use std::{
 use regia_domain::{
     Approval, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId, Envelope, Object,
     ObjectId, PolicyContextHash, PolicyVersion, PrincipalId, ProposalHash, ReadDecision, ReadView,
-    Reversibility, RiskClass, SourceRef, Task, Timestamp, TransitionContext, Withheld, Workflow,
-    WorkflowEvent, WorkflowState, policy_context_fingerprint, proposal_fingerprint,
+    Reminder, ReminderRecord, Reversibility, RiskClass, SourceRef, Task, Timestamp,
+    TransitionContext, Withheld, Workflow, WorkflowEvent, WorkflowState,
+    policy_context_fingerprint, proposal_fingerprint, should_remind,
     synthetic::{ActionDraft, propose_action_for_task},
 };
-use time::{Duration, OffsetDateTime};
+use time::{Duration, OffsetDateTime, format_description::well_known::Rfc3339};
 
 /// A declared synthetic principal: stable across runs so the audit can attribute an action.
 const DEMO_PRINCIPAL: &str = "01a21ee0-d408-7000-8000-000000000002";
@@ -65,6 +68,10 @@ struct Args {
     proposal_hash: Option<String>,
     idempotency_key: String,
     action_type: String,
+    /// Explicit RFC 3339 due time; present only together with `reminder_store`.
+    due_at: Option<Timestamp>,
+    /// Separate content-free JSONL store for reminders.
+    reminder_store: Option<PathBuf>,
 }
 
 fn parse_policy(value: &str) -> Result<PolicyChoice, String> {
@@ -97,6 +104,32 @@ fn parse_reversibility(value: &str) -> Result<Reversibility, String> {
     }
 }
 
+fn parse_due_at(raw: &str) -> Result<Timestamp, String> {
+    let parsed = OffsetDateTime::parse(raw, &Rfc3339)
+        .map_err(|e| format!("--due-at must be RFC 3339: {e}"))?;
+    Ok(Timestamp(parsed))
+}
+
+/// Reminder flags are all-or-nothing and never alias the other stores.
+fn validate_reminder_args(
+    due_at: Option<Timestamp>,
+    reminder_store: Option<&PathBuf>,
+    store_abs: &Path,
+    audit_abs: &Path,
+) -> Result<(), String> {
+    if due_at.is_some() != reminder_store.is_some() {
+        return Err("--due-at and --reminder-store must be supplied together".to_owned());
+    }
+    if let Some(path) = reminder_store {
+        let reminder_abs =
+            std::path::absolute(path).map_err(|e| format!("invalid --reminder-store path: {e}"))?;
+        if reminder_abs == store_abs || reminder_abs == audit_abs {
+            return Err("--reminder-store must differ from --store and --audit-store".to_owned());
+        }
+    }
+    Ok(())
+}
+
 fn parse_args() -> Result<Args, String> {
     let mut store = None;
     let mut audit_store = None;
@@ -117,6 +150,8 @@ fn parse_args() -> Result<Args, String> {
     let mut proposal_hash = None;
     let mut idempotency_key = "demo-idem-v1".to_owned();
     let mut action_type = "create_task".to_owned();
+    let mut due_at = None;
+    let mut reminder_store = None;
 
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -159,6 +194,8 @@ fn parse_args() -> Result<Args, String> {
             "--proposal-hash" => proposal_hash = Some(value("--proposal-hash")?),
             "--idempotency-key" => idempotency_key = value("--idempotency-key")?,
             "--action-type" => action_type = value("--action-type")?,
+            "--due-at" => due_at = Some(parse_due_at(&value("--due-at")?)?),
+            "--reminder-store" => reminder_store = Some(PathBuf::from(value("--reminder-store")?)),
             other => return Err(format!("unknown argument: {other}")),
         }
     }
@@ -171,6 +208,7 @@ fn parse_args() -> Result<Args, String> {
     if store_abs == audit_abs {
         return Err("--store and --audit-store must differ".to_owned());
     }
+    validate_reminder_args(due_at, reminder_store.as_ref(), &store_abs, &audit_abs)?;
     // Fail closed: without a circle nothing is read from the store.
     let circle = circle.ok_or("--circle is required")?;
     if object.is_none() && needle.is_none() {
@@ -192,6 +230,8 @@ fn parse_args() -> Result<Args, String> {
         proposal_hash,
         idempotency_key,
         action_type,
+        due_at,
+        reminder_store,
     })
 }
 
@@ -395,13 +435,13 @@ fn prepare(task: &Task, args: &Args, now: Timestamp) -> Result<Prepared, String>
     })
 }
 
-fn append_audit(path: &Path, line: &str) -> Result<(), String> {
+fn append_line(path: &Path, line: &str) -> Result<(), String> {
     let mut file = OpenOptions::new()
         .create(true)
         .append(true)
         .open(path)
         .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
-    writeln!(file, "{line}").map_err(|e| format!("cannot append audit: {e}"))
+    writeln!(file, "{line}").map_err(|e| format!("cannot append {}: {e}", path.display()))
 }
 
 /// The facts a caller needs to render, written to the audit store without content.
@@ -448,6 +488,29 @@ fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
     });
     let audit_line =
         serde_json::to_string(&audit).map_err(|e| format!("serialisation failed: {e}"))?;
+    // The emission rule is shared with the domain tests. A denied, unapproved or merely
+    // attempted action can never schedule a reminder.
+    let reminder = if should_remind(decision, result, state) {
+        match (args.due_at, &args.reminder_store) {
+            (Some(due_at), Some(_)) => {
+                let record = ReminderRecord {
+                    action: action_id,
+                    circle: target_circle,
+                    owner: requester,
+                    created_at: now,
+                    due_at,
+                };
+                Some(Reminder::new(record).map_err(|e| e.to_string())?)
+            }
+            _ => None,
+        }
+    } else {
+        None
+    };
+    let reminder_line = reminder
+        .as_ref()
+        .map(|value| serde_json::to_string(value).map_err(|e| format!("serialisation failed: {e}")))
+        .transpose()?;
     let mut output = String::new();
     let _ = writeln!(output, "id: {action_id}");
     let _ = writeln!(output, "circle: {target_circle}");
@@ -462,6 +525,14 @@ fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
         withheld_label + withheld_circle
     );
     let _ = writeln!(output, "audit: {}", args.audit_store.display());
+    if let Some(value) = &reminder {
+        let _ = writeln!(output, "reminder: {} due {}", value.id(), value.due_at().0);
+    } else if args.due_at.is_some() {
+        let _ = writeln!(output, "reminder: not scheduled (action did not complete)");
+    }
+    if let Some(path) = &args.reminder_store {
+        let _ = writeln!(output, "reminder store: {}", path.display());
+    }
     if args.policy == PolicyChoice::Allow
         && (args.policy_hash.as_deref() == Some(DEFAULT_POLICY_HASH)
             || args.proposal_hash.as_deref() == Some(DEFAULT_PROPOSAL_HASH))
@@ -473,10 +544,18 @@ fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
     }
 
     // Last line of defence: never write or print content, even if a future change leaks it.
-    if audit_line.contains("CANARY-") || output.contains("CANARY-") {
+    if audit_line.contains("CANARY-")
+        || reminder_line
+            .as_deref()
+            .is_some_and(|line| line.contains("CANARY-"))
+        || output.contains("CANARY-")
+    {
         return Err("canary found; refusing to write or print".to_owned());
     }
-    append_audit(&args.audit_store, &audit_line)?;
+    append_line(&args.audit_store, &audit_line)?;
+    if let (Some(path), Some(line)) = (&args.reminder_store, &reminder_line) {
+        append_line(path, line)?;
+    }
     print!("{output}");
     Ok(())
 }
@@ -487,13 +566,20 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("act: {e}");
             eprintln!(
-                "usage: act --store <file.jsonl> --audit-store <file.jsonl> --circle <uuid-v7> (--object <id> | --q <text>) [--policy allow|deny] [--principal <uuid-v7>] [--approver <uuid-v7>] [--risk-class low|elevated|critical] [--reversibility cancellable|compensable|irreversible] [--policy-version <text>] [--policy-hash <text>] [--proposal-hash <text>] [--idempotency-key <text>] [--action-type <text>]"
+                "usage: act --store <file.jsonl> --audit-store <file.jsonl> --circle <uuid-v7> (--object <id> | --q <text>) [--policy allow|deny] [--principal <uuid-v7>] [--approver <uuid-v7>] [--risk-class low|elevated|critical] [--reversibility cancellable|compensable|irreversible] [--policy-version <text>] [--policy-hash <text>] [--proposal-hash <text>] [--idempotency-key <text>] [--action-type <text>] [--due-at <rfc3339> --reminder-store <file.jsonl>]"
             );
             return ExitCode::from(2);
         }
     };
 
     let now = Timestamp(OffsetDateTime::now_utc());
+    // Fail before any side effect: an invalid window must not leave an audit without a reminder.
+    if let Some(due_at) = args.due_at
+        && due_at <= now
+    {
+        eprintln!("act: --due-at must be in the future");
+        return ExitCode::from(2);
+    }
     let Selection {
         task,
         refused,
