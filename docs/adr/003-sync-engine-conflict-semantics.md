@@ -31,6 +31,8 @@ Partial, increment 1 of [DAT-01](../experiments/DAT-01-data-model-sync.md): [res
 
 Increment 3 (S-09/S-10 are in [increment 2](../experiments/dat-01/results-increment-2.md)) ([results](../experiments/dat-01/results-increment-3.md)): migration (S-06), long backlog (S-08) and alternative C (hybrid) measured. No gate listed in the card rejects an alternative; the frozen S-08 byte criterion is missed by all three, so it cannot choose, and its meaning is an owner decision. The Decision stays pending.
 
+Increment 4 ([results](../experiments/dat-01/results-increment-4.md)): alternative B's wire encoding changed from untagged JSON to tagged compact framing; all three alternatives were re-run under the rules frozen before the run. B's S-08 byte ratio fell from 31.6x to 15.3x and convergence p95 was under 5 s for all three on a quieter host; all three still miss the unchanged 10x criterion. No card gate rejects an alternative, no conflict rule changed, and the Decision stays pending. The interpretation note for the byte criterion is still an owner decision.
+
 ## Consequences
 
 To be filled when the decision is taken.
