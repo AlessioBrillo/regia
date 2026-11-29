@@ -17,7 +17,7 @@ cargo run -p regia-spike-dat01 --example backlog --release --locked -- 10 1000
 | Host | Intel Core 7 150U, Windows 11, container under WSL2 (Linux 6.18.33.2-microsoft-standard-WSL2), quieter than increment 3 |
 | Alternatives | A `automerge` 0.12.0; B `rusqlite` 0.42.0 (bundled SQLite) with the new wire; C = A for `document`/`note`, B for everything else |
 | Workload | Synthetic only. Every create carries `kind`; S-08 payload is ids, field names and values only. |
-| Checks before the run | 95 tests pass, including the differential A = B = C, the canary scans, migration, revocation while offline and real process kill |
+| Checks before the run | 95 tests pass, including the differential A = B = C, the canary scans, migration, revocation while offline and real process kill; [test log](tests-increment-4.txt) |
 
 ## Gate (pass/fail, not averaged)
 
@@ -32,20 +32,20 @@ cargo run -p regia-spike-dat01 --example backlog --release --locked -- 10 1000
 
 The frozen rule from increment 3 is applied literally: `examples/backlog.rs` still asserts the thresholds and still panics on a miss. **No threshold was changed and no miss was re-labelled.** The interpretation of the byte criterion is a separate, still-open owner decision recorded in [`decision-s08-byte-criterion.md`](decision-s08-byte-criterion.md).
 
-S-08 detail (10 seeds; the p95 of ten values is the largest):
+S-08 detail (10 seeds; the p95 of ten values is the largest, the median is the mean of the two middle values, as in increment 3):
 
 | | convergence ms, min / median / max | bytes on the wire (seed range) | payload | bytes / payload |
 |---|---|---|---|---|
-| A | 1 147 / 1 586 / 2 019 | 1 385 652 – 1 388 775 | about 91 300 B | 15.22x |
-| B | 782 / 820 / 1 219 | 1 397 340 – 1 397 668 | about 91 300 B | 15.32x |
-| C | 773 / 853 / 1 142 | 1 332 040 – 1 401 228 | about 91 300 B | 15.36x |
+| A | 1 147 / 1 639 / 2 019 | 1 385 652 – 1 388 775 | about 91 300 B | 15.22x |
+| B | 782 / 823 / 1 219 | 1 397 340 – 1 397 668 | about 91 300 B | 15.32x |
+| C | 773 / 919 / 1 142 | 1 332 040 – 1 401 228 | about 91 300 B | 15.36x |
 
 ## Comparison with increment 3
 
 | Measure | Increment 3 A / B / C | Increment 4 A / B / C | Reading |
 |---|---|---|---|
 | S-08 bytes / payload | 15.22 / 31.59 / 24.32 | 15.22 / 15.32 / 15.36 | B roughly halved; the three now cluster within 1% |
-| S-08 convergence p95 (s) | 11.23 / 4.02 / 4.00 | 2.02 / 1.22 / 1.14 | A's heavy tail was host noise, not a design property |
+| S-08 convergence p95 (s) | 11.23 / 4.02 / 4.00 | 2.02 / 1.22 / 1.14 | A's increment-3 tail was not reproduced on this quieter host |
 | Bench bytes, small 5 clients (median) | 49 513 / 46 364 / 63 655 | 49 513 / 26 251 / 49 994 | The wire change affects B and B-backed C, not A |
 | Bench bytes, large 5 clients (median) | 32 139 / 122 270 / 95 193 | 32 139 / 71 596 / 61 337 | Same effect at scale |
 
@@ -54,7 +54,7 @@ Full bench medians/p95, storage per op and rebuild times are in the RAW file; in
 ## Findings that matter for the ADRs
 
 1. **Encoding removed the JSON penalty, not the workload overhead.** B's S-08 ratio fell from 31.6x to 15.3x and its bench bytes fell by roughly 40 %, which confirms increment 3 finding 1 (the old ratio measured the format). But all three alternatives now sit at about 15.3x, so the remaining overhead is common to the scenario: full-mesh sessions started fresh on every pass retransmit the whole log, and every op carries a full version vector. After this change the criterion still does not separate A, B and C.
-2. **A's convergence tail was host noise.** The 11.2 s seed of increment 3 became 2.0 s on a quieter host. No claim about A's convergence cost should be quoted from the shared-host run.
+2. **A's convergence tail was not reproduced here.** The 11.2 s seed of increment 3 became 2.0 s on a quieter host. This does not establish that A has no replay cost: the S-08 workload contains no revocations, and increment 3 explicitly asked for a re-measurement before relying on that tail. No convergence-cost claim should be quoted from the shared-host run.
 3. **B is no longer the byte outlier, but its protocol shape is still heavier than A's on the wire.** B sends 1 397 kB against A's 1 386 kB at the same payload; the difference is small enough to be within encoding detail, not a design verdict. A still holds dependent edits aside on replay and has two revocation behaviours when combined with SQL; B keeps revocation per op. Those remain the design differences for ADR-003.
 4. **A follow-up experiment, not a silent tuning, is needed to go below 10x.** The candidate is delta sync with peer state that survives a session, so the full log is not resent on each full-mesh pass. That is a protocol change with its own frozen rules; it is not part of this increment.
 5. **Migration is still cheap; the encoding is fail-closed.** Unknown tags are refused rather than decoded as JSON, which keeps the byte measurement unambiguous. JSON is retained only as the equivalence oracle in `wire.rs` tests.

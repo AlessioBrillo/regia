@@ -80,7 +80,7 @@ Same status: spike constraints, frozen before S-06, S-08 and alternative C run.
 
 ## Rules fixed for increment 4 (2026-11-29, before any result)
 
-Same status as above: spike constraints, frozen before any increment 4 run. This increment changes **one implementation**, not the rules:
+Same status as above: spike constraints, frozen before any increment 4 run. This increment changes **one implementation**, not the rules. Audit note: the wire implementation was committed before this freeze section was committed; no increment 4 run happened in between, so the rules were still fixed before any result was seen.
 
 - **Alternative B wire:** a tagged compact encoding (`postcard` 1.1.3) replaces the untagged JSON of increment 3. The SQLite store, its JSON `vv` column, the conflict rules and the schema rules are unchanged. Unknown tags are refused, never decoded as JSON.
 - **S-08 workload unchanged:** 5 clients, 1000 offline operations each, seeds `1..=10`. The payload denominator stays "ids, field names and values" (`spikes/dat01/src/backlog.rs`); protocol metadata is still excluded.
