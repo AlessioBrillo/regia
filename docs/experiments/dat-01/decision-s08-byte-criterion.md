@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Engineer recommendation — **owner decision pending** |
+| Status | Owner decision recorded — 2026-11-30 |
 | Experiment | [DAT-01](../DAT-01-data-model-sync.md) |
 | Affects | ADR-002 and ADR-003 (both stay `proposed`) |
 
@@ -21,9 +21,23 @@ Increment 3 froze "bytes transferred at most 10x the net payload" inside the S-0
 
 Keep as gates: zero canary leak (T-04), every intention preserved or explicitly conflicted (AR-03), crash scenarios ending consistent (T-13). Treat the byte ratio as a **reported metric with a known limit** and keep 10x as a reference threshold for reporting. Do not use it on its own to reject an alternative.
 
+## Decision (2026-11-30)
+
+The owner accepts the engineer recommendation. The byte ratio is a **reported metric with a known
+limit**: 10x stays as a reference threshold for reporting, not as a gate used on its own to reject
+an alternative. The gates remain zero canary leak (T-04), every intention preserved or explicitly
+conflicted (AR-03), and crash scenarios ending consistent (T-13).
+
+Rationale: the denominator is user-intent bytes and the numerator is protocol overhead, so the
+ratio measures protocol cost rather than a user-visible outcome. The owner's declared targets
+(threat model Q10) are local write latency, convergence and zero silent losses; no byte target was
+declared. The misses recorded in increments 3 and 4 stand: no threshold, weight, scenario or
+frozen rule is changed and no miss is re-labelled.
+
 ## What this note does not do
 
 - It does not change any threshold, weight, scenario or frozen rule.
 - It does not accept an ADR or select A, B or C.
 - It does not alter the misses recorded in increment 3.
-- It is not effective until the owner records a decision here, dated and with rationale.
+- It does not remove the CL-01 precondition for closing ADR-001/002/003.
+- It is effective from 2026-11-30, with the rationale recorded above.

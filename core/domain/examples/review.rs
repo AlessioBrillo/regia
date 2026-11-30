@@ -16,7 +16,11 @@ use std::{
 
 use regia_domain::{
     Area, AreaId, CircleId, Envelope, Object, ReadDecision, ReadView, Withheld,
-    synthetic::{confirm_area, propose_area},
+    synthetic::{
+        confirm_area,
+        jsonl::{parse_line, read_lines},
+        propose_area,
+    },
 };
 use serde::Deserialize;
 
@@ -177,7 +181,7 @@ fn review_line(
     view: &ReadView,
     areas: &HashMap<&'static str, AreaId>,
 ) -> Result<LineOutcome, String> {
-    let Ok(envelope) = serde_json::from_str::<Envelope>(line) else {
+    let Some(envelope) = parse_line(line) else {
         return Ok(LineOutcome::Refused);
     };
     match view.evaluate(&envelope) {
@@ -233,13 +237,10 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let lines = match fs::read_to_string(&args.store) {
-        Ok(s) => s
-            .split_inclusive('\n')
-            .map(str::to_owned)
-            .collect::<Vec<_>>(),
+    let lines = match read_lines(&args.store) {
+        Ok(lines) => lines,
         Err(e) => {
-            eprintln!("review: cannot read {}: {e}", args.store.display());
+            eprintln!("review: {e}");
             return ExitCode::FAILURE;
         }
     };

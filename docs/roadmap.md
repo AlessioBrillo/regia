@@ -31,7 +31,7 @@ spikes. The first real integration must be read-only or low-risk, with test acco
 ## G1 checklist
 
 - [x] Policy engine: POL-01 executed, ADR-005 accepted as a Cedar trial (2026-11-12)
-- [ ] Storage and sync: DAT-01 executed (increments 1-4, no alternative rejected) → ADR-002, ADR-003 pending the owner decision on the S-08 criterion ([note](experiments/dat-01/decision-s08-byte-criterion.md)) and CL-01 (then ADR-001). Increment 4 removed the JSON measurement artefact for B; all three still miss the unchanged byte criterion.
+- [ ] Storage and sync: DAT-01 executed (increments 1-4, no alternative rejected) → ADR-002, ADR-003 still `proposed`. The owner recorded the S-08 interpretation on 2026-11-30 ([note](experiments/dat-01/decision-s08-byte-criterion.md)): the byte ratio is a reported metric with a known limit, not a gate on its own; the recorded misses stand. CL-01 is still a precondition (then ADR-001). Increment 4 removed the JSON measurement artefact for B.
 - [ ] Key management: CRY-01 → ADR-004
 - [ ] Client strategy: CL-01 → ADR-012
 - [ ] Workflow runtime: WFE-01 → ADR-007

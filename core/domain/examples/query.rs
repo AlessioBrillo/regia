@@ -9,8 +9,8 @@
 use std::{collections::HashMap, env, fmt::Write as _, fs, path::Path, process::ExitCode};
 
 use regia_domain::{
-    AreaId, Assertion, CircleId, Envelope, Locator, ReadDecision, ReadView, Withheld,
-    synthetic::search_envelopes,
+    AreaId, Assertion, CircleId, Locator, ReadDecision, ReadView, Withheld,
+    synthetic::{jsonl::read_envelopes, search_envelopes},
 };
 
 struct Args {
@@ -112,10 +112,10 @@ fn main() -> ExitCode {
         None => HashMap::new(),
     };
     let view = ReadView::owner(args.circle);
-    let jsonl = match fs::read_to_string(&args.store) {
-        Ok(s) => s,
+    let jsonl_report = match read_envelopes(Path::new(&args.store)) {
+        Ok(report) => report,
         Err(e) => {
-            eprintln!("query: cannot read {}: {e}", args.store);
+            eprintln!("query: {e}");
             return ExitCode::FAILURE;
         }
     };
@@ -124,17 +124,14 @@ fn main() -> ExitCode {
     let mut visible = Vec::new();
     let mut withheld_label = 0;
     let mut withheld_circle = 0;
-    let mut refused = 0;
-    for line in jsonl.lines() {
-        match serde_json::from_str::<Envelope>(line) {
-            Ok(envelope) => match view.evaluate(&envelope) {
-                ReadDecision::Show => visible.push(envelope),
-                ReadDecision::Withheld(Withheld::Label) => withheld_label += 1,
-                ReadDecision::Withheld(Withheld::Circle) => withheld_circle += 1,
-            },
-            Err(_) => refused += 1,
+    for envelope in jsonl_report.envelopes() {
+        match view.evaluate(envelope) {
+            ReadDecision::Show => visible.push(envelope.clone()),
+            ReadDecision::Withheld(Withheld::Label) => withheld_label += 1,
+            ReadDecision::Withheld(Withheld::Circle) => withheld_circle += 1,
         }
     }
+    let refused = jsonl_report.refused();
     let report = search_envelopes(visible.iter().map(Some), &args.needle);
 
     let mut output = String::new();

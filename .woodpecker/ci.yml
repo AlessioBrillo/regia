@@ -20,8 +20,9 @@ steps:
     commands:
       - rustup component add rustfmt clippy
       - cargo fmt --all --check
-      - cargo clippy --workspace --all-targets --locked -- -D warnings
+      - cargo clippy --workspace --all-targets --features regia-domain/synthetic --locked -- -D warnings
       - cargo test --workspace --locked
+      - cargo test -p regia-domain --features synthetic --locked
       - cargo doc --workspace --no-deps --locked
 
   - name: supply-chain

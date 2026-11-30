@@ -5,13 +5,15 @@
 
 use std::{
     env,
-    fs::OpenOptions,
-    io::{self, Read, Write},
+    io::{self, Read},
     path::PathBuf,
     process::ExitCode,
 };
 
-use regia_domain::{CircleId, Envelope, Object, Timestamp, synthetic::capture_text_in_circle};
+use regia_domain::{
+    CircleId, Envelope, Object, Timestamp,
+    synthetic::{capture_text_in_circle, jsonl::append_line},
+};
 use time::OffsetDateTime;
 
 struct Args {
@@ -100,15 +102,8 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let mut file = match OpenOptions::new().create(true).append(true).open(&store) {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("capture: cannot open {}: {e}", store.display());
-            return ExitCode::FAILURE;
-        }
-    };
-    if let Err(e) = writeln!(file, "{line}") {
-        eprintln!("capture: cannot append: {e}");
+    if let Err(e) = append_line(&store, &line) {
+        eprintln!("capture: {e}");
         return ExitCode::FAILURE;
     }
     println!("captured {id} in circle {circle} -> {}", store.display());
