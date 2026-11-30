@@ -78,6 +78,8 @@ fn fill_store(store: &Path, circle: CircleId, confirmed: &Task) {
     let mut restricted = capture_text_in_circle("Synthetic: call Anna restricted", circle, at(0))
         .expect("restricted");
     restricted.header.confidentiality = Confidentiality::Restricted;
+    // Canary content lives only in a withheld object: the query must not leak it.
+    "CANARY-9-9 hidden".clone_into(&mut restricted.title.value);
     for task in [confirmed.clone(), outside, restricted] {
         let envelope = Envelope::new(Object::Task(task)).expect("valid envelope");
         let line = serde_json::to_string(&envelope).expect("serialise envelope");
