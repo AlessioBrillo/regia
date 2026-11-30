@@ -9,6 +9,9 @@
 //!
 //! `ponytail:` the PRNG is `splitmix64`, fine for fixtures and never for anything secret.
 
+/// Demo-only helpers for the examples' JSONL stores, including refused-line counting.
+pub mod jsonl;
+
 use crate::{
     ActionProposal, ActionType, ApprovalRequirement, AreaId, Assertion, BlankValue, Circle,
     CircleId, Confidence, Confidentiality, DateRole, DatedValue, Document, Envelope, Event, Fact,

@@ -12,19 +12,22 @@
 use std::{
     env,
     fmt::Write as _,
-    fs::{self, OpenOptions},
     io::{self, Write as _},
     path::{Path, PathBuf},
     process::ExitCode,
 };
 
 use regia_domain::{
-    Approval, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId, Envelope, Object,
-    ObjectId, PolicyContextHash, PolicyVersion, PrincipalId, ProposalHash, ReadDecision, ReadView,
-    Reminder, ReminderRecord, Reversibility, RiskClass, SourceRef, Task, Timestamp,
-    TransitionContext, Withheld, Workflow, WorkflowEvent, WorkflowState,
-    policy_context_fingerprint, proposal_fingerprint, should_remind,
-    synthetic::{ActionDraft, propose_action_for_task},
+    Approval, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId, Object, ObjectId,
+    PolicyContextHash, PolicyVersion, PrincipalId, ProposalHash, ReadDecision, ReadView, Reminder,
+    ReminderRecord, Reversibility, RiskClass, SourceRef, Task, Timestamp, TransitionContext,
+    Withheld, Workflow, WorkflowEvent, WorkflowState, policy_context_fingerprint,
+    proposal_fingerprint, should_remind,
+    synthetic::{
+        ActionDraft,
+        jsonl::{append_line, read_envelopes},
+        propose_action_for_task,
+    },
 };
 use time::{Duration, OffsetDateTime, format_description::well_known::Rfc3339};
 
@@ -245,23 +248,16 @@ struct Selection {
 
 /// Selects exactly one visible task; an ambiguous match is a refusal.
 fn select_task(args: &Args) -> Result<Selection, String> {
-    let jsonl = fs::read_to_string(&args.store)
-        .map_err(|e| format!("cannot read {}: {e}", args.store.display()))?;
+    let jsonl = read_envelopes(&args.store)?;
     let view = ReadView::owner(args.circle);
     let needle_lower = args.needle.as_ref().map(|n| n.to_lowercase());
-    let mut refused = 0usize;
+    let refused = jsonl.refused();
     let mut withheld_label = 0usize;
     let mut withheld_circle = 0usize;
     let mut candidates: Vec<Task> = Vec::new();
 
-    for line in jsonl.lines() {
-        let envelope: Envelope = if let Ok(e) = serde_json::from_str(line) {
-            e
-        } else {
-            refused += 1;
-            continue;
-        };
-        match view.evaluate(&envelope) {
+    for envelope in jsonl.envelopes() {
+        match view.evaluate(envelope) {
             ReadDecision::Withheld(Withheld::Label) => {
                 withheld_label += 1;
                 continue;
@@ -433,15 +429,6 @@ fn prepare(task: &Task, args: &Args, now: Timestamp) -> Result<Prepared, String>
         source_refs,
         policy_version,
     })
-}
-
-fn append_line(path: &Path, line: &str) -> Result<(), String> {
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
-    writeln!(file, "{line}").map_err(|e| format!("cannot append {}: {e}", path.display()))
 }
 
 /// The facts a caller needs to render, written to the audit store without content.
