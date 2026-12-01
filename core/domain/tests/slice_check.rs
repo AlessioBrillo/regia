@@ -23,6 +23,7 @@ use regia_domain::{
         ActionDraft, CaptureError, capture_text_in_circle, confirm_area,
         jsonl::{append_line, read_envelopes, read_lines},
         propose_action_for_task, propose_area, search_envelopes,
+        verify::{VerifyInput, verify_stores},
     },
 };
 use time::OffsetDateTime;
@@ -333,18 +334,6 @@ fn act_approved(raw: &Path, audit: &Path, reminders: &Path, circle: CircleId, ta
     );
 }
 
-fn assert_content_free(path: &Path) {
-    for line in read_lines(path).expect("read content-free store") {
-        for forbidden in ["Anna", "CANARY-", "payload", "prompt", "\"text\""] {
-            assert!(
-                !line.contains(forbidden),
-                "{forbidden} found in {}",
-                path.display()
-            );
-        }
-    }
-}
-
 #[test]
 fn slice_check_end_to_end() {
     let dir = target_dir();
@@ -372,8 +361,18 @@ fn slice_check_end_to_end() {
 
     assert_eq!(read_lines(&audit).expect("audit lines").len(), 3);
     assert_eq!(read_lines(&reminders).expect("reminder lines").len(), 1);
-    assert_content_free(&audit);
-    assert_content_free(&reminders);
+    let verification = verify_stores(VerifyInput {
+        store: &store,
+        circle,
+        audit_store: Some(&audit),
+        reminder_store: Some(&reminders),
+    })
+    .expect("verify stores");
+    assert!(
+        verification.is_pass(),
+        "shared verifier failed: {:?}",
+        verification.failures
+    );
     note(
         &raw,
         "audit and reminder stores contain identifiers and times only",

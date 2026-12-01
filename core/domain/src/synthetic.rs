@@ -11,6 +11,9 @@
 
 /// Demo-only helpers for the examples' JSONL stores, including refused-line counting.
 pub mod jsonl;
+/// Read-only verification of the generated stores, shared by the test harness and the `verify`
+/// example so the invariants have a single source of truth.
+pub mod verify;
 
 use crate::{
     ActionProposal, ActionType, ApprovalRequirement, AreaId, Assertion, BlankValue, Circle,
