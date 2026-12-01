@@ -42,7 +42,12 @@ deterministiche dichiarate, non un modello: AI-01 increment 2 resta aperto.
    l'evidenza. Rispondi `y` solo se l'area è corretta; `n` deve lasciare l'oggetto invariato.
 7. Esegui `just query`: l'oggetto confermato deve mostrare `area: <nome> (<id>) [confirmed]` insieme alla citazione.
 8. Su uno store generato da `dat01`, verifica che l'output di `query` non contenga mai `CANARY-`.
-9. Conserva il RAW in locale, fuori dal repo. Non copiare input reali.
+9. Esegui `just verify-store`: il report deve riportare `result: PASS`, con `refused` e `withheld` coerenti
+   con i conteggi stampati in precedenza. Una `failure` va spiegata, non eliminata cambiando una soglia.
+   In alternativa, per partire da store puliti senza usare comandi shell-specific, esegui `just slice 1`
+   (un tag nuovo, per esempio `just slice 2`, per ogni corsa successiva) e prosegui con i passi
+   interattivi che stampa.
+10. Conserva il RAW in locale, fuori dal repo. Non copiare input reali.
 
 ## Comandi
 
@@ -64,6 +69,14 @@ just review
 just query
 cargo run -p regia-domain --features synthetic --example review -- --store target/demo-store.jsonl --areas core/domain/examples/demo-areas.json --circle 01a21ee0-d408-7000-8000-000000000001
 cargo run -p regia-domain --features synthetic --example query -- --store target/demo-store.jsonl --circle 01a21ee0-d408-7000-8000-000000000001 --areas core/domain/examples/demo-areas.json --q "anna"
+
+# Report automatico sullo store prodotto in questa card:
+just verify-store
+
+# Entry point della slice (stampa i passi interattivi rimasti):
+just slice 1
+
+# La verifica completa `just verify` richiede anche gli store creati in HT-07.
 ```
 
 `--store` è un file JSONL in append: eseguire la demo più volte aggiunge righe, non le sovrascrive. Il file sta sotto
@@ -73,6 +86,7 @@ cargo run -p regia-domain --features synthetic --example query -- --store target
 
 - Output dei due comandi (RAW), con data, OS e versione di `rustc`
 - Conteggio `matches`, `withheld` (per etichetta e cerchio) e `refused lines`
+- RAW del report `just verify-store` (o `just verify`), con `result: PASS` e i conteggi
 - Conferma che il tentativo `CANARY-` è stato rifiutato e che nessun `CANARY-` compare in output
 - Conferma che la query senza `--circle` è rifiutata
 - RAW della review (proposta + evidenza + risposta) e conteggio `confirmed`/`skipped`
@@ -85,6 +99,7 @@ cargo run -p regia-domain --features synthetic --example query -- --store target
 - [ ] `area: not filed yet` prima della review, poi `area: <nome> (<id>) [confirmed]`
 - [ ] Ogni assegnazione ha un'evidenza: proposta con source della cattura, conferma con reason
 - [ ] Righe malformate contate, non silenziate
+- [ ] Report automatico `PASS` (`just verify-store`); eventuali failure spiegate, non modulate
 - [ ] Oggetti fuori cerchio e `restricted`/`secret` contati in `withheld`, mai stampati
 - [ ] Query senza `--circle` rifiutata; nessun `CANARY-` in output
 - [ ] Input `CANARY-` rifiutato
