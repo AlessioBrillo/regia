@@ -58,7 +58,10 @@ una demo non è evidenza di verifica.
    automatici `cargo test -p regia-domain --test slice`, `--test workflow`, `--test fingerprint` e `--test reminder`
    (emissione solo a `completed`); l'idempotenza W-03/W-04 è coperta da `--test idempotency`: non serve ripeterli a
    mano.
-10. Conserva il RAW in locale, fuori dal repo. Non copiare input reali.
+10. Esegui `just verify`: il report deve riportare `result: PASS`, con una riga di reminder per
+    l'azione autorizzata e nessun contenuto negli store content-free. Se compare una `failure`, va
+    spiegata con comando ed errore, non aggirata cambiando una soglia.
+11. Conserva il RAW in locale, fuori dal repo. Non copiare input reali.
 
 ## Comandi
 
@@ -96,6 +99,9 @@ cargo run -p regia-domain --features synthetic --example act -- \
 # Test dei casi negativi e del binding degli hash derivati:
 cargo test -p regia-domain --features synthetic --test slice --test fingerprint --test reminder
 cargo test -p regia-domain --test workflow --test idempotency
+
+# Report automatico sui tre store (cattura, audit, reminder):
+just verify
 ```
 
 `--audit-store` è un file JSONL in append, come lo store della demo: eseguire più volte aggiunge righe. Entrambi i file
@@ -121,6 +127,7 @@ L'ora resta a offset fisso: zone IANA e DST appartengono a WF-05, non a questo i
 - RAW della risposta `y`, con gli stati attraversati fino a `completed`
 - Contenuto di `target/demo-audit.jsonl`: campi presenti, assenza di testo catturato e di `CANARY-`
 - Contenuto di `target/demo-reminders.jsonl`: una riga per azione completata, solo identificatori e tempi, nessun `CANARY-`
+- RAW del report `just verify`, con `result: PASS` e i conteggi dei tre store
 - Conteggio `sources`/`withheld`/`refused lines`, i campi `principal`/`approver` e risultati dei due comandi di test
 
 ## Criteri di accettazione
@@ -134,6 +141,7 @@ L'ora resta a offset fisso: zone IANA e DST appartengono a WF-05, non a questo i
 - [ ] Nessun `warning` con hash derivati; `warning` presente solo con i vecchi valori demo espliciti
 - [ ] Righe malformate e oggetti trattenuti contati, non silenziati; selezione ambigua rifiutata
 - [ ] Test dei casi negativi eseguiti e verdi
+- [ ] Report automatico `PASS` (`just verify`); eventuali failure spiegate, non modulate
 - [ ] Nessun dato personale nei file prodotti
 - [ ] Nessun ADR accettato, nessuna decisione aperta ratificata, stati AR invariati
 

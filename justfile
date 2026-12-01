@@ -56,6 +56,29 @@ act:
 act-remind due_at:
     cargo run -p regia-domain --features synthetic --example act -- --store target/demo-store.jsonl --circle {{DEMO_CIRCLE}} --audit-store target/demo-audit.jsonl --reminder-store target/demo-reminders.jsonl --q "anna" --policy allow --due-at {{due_at}}
 
+# Verifica dello store catturato, prima che esista una decisione di policy:
+# audit e reminder non sono ancora prodotti e riportano SKIP, non FAIL.
+verify-store store="target/demo-store.jsonl":
+    cargo run -p regia-domain --features synthetic --example verify -- --store {{store}} --circle {{DEMO_CIRCLE}} --raw target/verify-store-raw.txt
+
+# Verifica completa degli store prodotti dalla slice: audit e reminder devono esistere.
+# Non scrive sugli store; il RAW del report va in target/, fuori dal repo.
+verify store="target/demo-store.jsonl" audit="target/demo-audit.jsonl" reminder="target/demo-reminders.jsonl":
+    cargo run -p regia-domain --features synthetic --example verify -- --store {{store}} --circle {{DEMO_CIRCLE}} --audit-store {{audit}} --reminder-store {{reminder}} --raw target/verify-raw.txt
+
+# Entry point della slice: esegue la parte non interattiva e stampa i passi che richiedono una persona.
+# Nessun auto-approve. `tag` rende ripetibile l'esecuzione senza cancellare file con shell-specific rm.
+slice tag="1":
+    cargo run -p regia-domain --features synthetic --example capture -- --text "Synthetic: call Anna tomorrow" --store target/slice-{{tag}}-store.jsonl --circle {{DEMO_CIRCLE}}
+    cargo run -p regia-domain --features synthetic --example query -- --store target/slice-{{tag}}-store.jsonl --circle {{DEMO_CIRCLE}} --q "anna"
+    just verify-store target/slice-{{tag}}-store.jsonl
+    @echo "Passi interattivi rimasti (in ordine), con lo stesso tag {{tag}}:"
+    @echo "  just review target/slice-{{tag}}-store.jsonl"
+    @echo "  cargo run -p regia-domain --features synthetic --example query -- --store target/slice-{{tag}}-store.jsonl --circle {{DEMO_CIRCLE}} --areas core/domain/examples/demo-areas.json --q anna"
+    @echo "  cargo run -p regia-domain --features synthetic --example act -- --store target/slice-{{tag}}-store.jsonl --circle {{DEMO_CIRCLE}} --audit-store target/slice-{{tag}}-audit.jsonl --reminder-store target/slice-{{tag}}-reminders.jsonl --q anna --policy allow --due-at 2027-01-01T00:00:00Z"
+    @echo "  (sostituire la data con un istante futuro in formato RFC 3339)"
+    @echo "  just verify target/slice-{{tag}}-store.jsonl target/slice-{{tag}}-audit.jsonl target/slice-{{tag}}-reminders.jsonl"
+
 # Verifica ripetibile della slice su dati sintetici: esito pass/fail e RAW in target/.
 # Cross-platform: chiama l'integration test, senza bash né cargo annidato.
 # Non è un prodotto, non ratifica ADR e non cambia soglie: controlla solo invarianti.
