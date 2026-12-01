@@ -40,7 +40,7 @@ una demo non è evidenza di verifica.
 3. Esegui `act` con `--policy allow` e rispondi `n`: nessuna esecuzione, audit con decisione negata.
 4. Esegui `act` con `--policy allow` e rispondi `y`: la catena deve arrivare a `completed` e l'audit deve riportare
    `allow` / `succeeded`.
-5. Esegui `just act-remind "2026-12-01T09:00:00Z"` (oppure `act` con `--due-at` e `--reminder-store`) e rispondi
+5. Esegui `just act-remind "2027-01-01T09:00:00Z"` (oppure `act` con `--due-at` e `--reminder-store`) e rispondi
    `y`: la catena arriva a `completed`, l'output riporta `reminder: <id> due <...>` e
    `target/demo-reminders.jsonl` riceve una sola riga con identificatori, tempi e cerchio, senza testo.
    Se rispondi `n`, o se la policy nega, nessuna riga viene scritta: verifica che il file non cresca.
@@ -82,13 +82,13 @@ cargo run -p regia-domain --features synthetic --example act -- \
   --audit-store target/demo-audit.jsonl --q "anna" --policy allow
 
 # Catena completa con promemoria (rispondi y): due-at è esplicito, il reminder è content-free:
-just act-remind "2026-12-01T09:00:00Z"
+just act-remind "2027-01-01T09:00:00Z"
 cargo run -p regia-domain --features synthetic --example act -- \
   --store target/demo-store.jsonl \
   --circle 01a21ee0-d408-7000-8000-000000000001 \
   --audit-store target/demo-audit.jsonl \
   --reminder-store target/demo-reminders.jsonl \
-  --q "anna" --policy allow --due-at "2026-12-01T09:00:00Z"
+  --q "anna" --policy allow --due-at "2027-01-01T09:00:00Z"
 
 # In alternativa a --q, punta a un id preciso stampato da capture:
 cargo run -p regia-domain --features synthetic --example act -- \
@@ -115,7 +115,7 @@ sono derivati dal contesto di policy (decisione dichiarata, versione, cerchio, r
 tramite `regia_domain::fingerprint` (SHA-256 con domain separation, solo sotto la feature `synthetic`). Gli override
 espliciti restano disponibili per riprodurre casi negativi; se passi i vecchi valori demo compare il `warning`.
 `--idempotency-key`, `--policy-version` e `--action-type` hanno valori demo dichiarati e possono essere sostituiti;
-non sono fingerprint reali. `--due-at` accetta solo RFC 3339 e va passato insieme a `--reminder-store`: il reminder
+non sono fingerprint reali. `--due-at` accetta solo RFC 3339, deve essere nel futuro e va passato insieme a `--reminder-store`: il reminder
 nasce solo se la catena raggiunge `completed` con `allow`, contiene solo identificatori e tempi, e non è uno scheduler.
 L'ora resta a offset fisso: zone IANA e DST appartengono a WF-05, non a questo incremento.
 

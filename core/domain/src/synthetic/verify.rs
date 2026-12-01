@@ -3,14 +3,17 @@
 //! This is a read-only checker for the artefacts of the domain-level slice: it says whether the
 //! generated stores respect the invariants that the examples and the `slice_check` test promise.
 //! It is demo-only, behind the `synthetic` feature: no storage, sync, policy or telemetry decision
-//! is taken here (ADR-002/003/005/010 stay open). A canary may exist in the store as long as the
-//! declared view withholds it; it must never appear in an audit or reminder store.
+//! is taken here (ADR-002/003/004/007/010 stay open; ADR-005 is accepted as a Cedar trial but no
+//! policy engine is implemented in this demo). A canary may exist in the store as long as the
+//! declared view withholds it; it must never appear in an audit or reminder store. A reminder is
+//! optional: the `act` example emits one only when the caller supplies both `--due-at` and
+//! `--reminder-store`, so a completed action without a reminder is not a violation.
 
 use std::{fmt::Write as _, path::Path};
 
 use crate::{
-    AuditDecision, AuditEvent, AuditResult, CircleId, ReadDecision, ReadView, Reminder, Withheld,
-    WorkflowState,
+    AuditDecision, AuditEvent, AuditResult, CircleId, PolicyVersion, ReadDecision, ReadView,
+    Reminder, ReminderRecord, Withheld,
     synthetic::jsonl::{read_envelopes, read_lines},
 };
 
@@ -74,7 +77,7 @@ impl VerifyReport {
         let _ = writeln!(
             out,
             "store:        {}  visible {}  refused {}  withheld label {} circle {}",
-            section_status(self, "store:"),
+            section_status(self, "store:", true),
             self.visible,
             self.refused,
             self.withheld_label,
@@ -83,14 +86,14 @@ impl VerifyReport {
         let _ = writeln!(
             out,
             "audit:        {}  {} lines  refused {}",
-            self.section_status_audit(),
+            section_status(self, "audit:", self.audit_checked),
             self.audit_lines,
             self.audit_refused
         );
         let _ = writeln!(
             out,
             "reminder:     {}  {} lines  refused {}",
-            self.section_status_reminder(),
+            section_status(self, "reminder:", self.reminder_checked),
             self.reminder_lines,
             self.reminder_refused
         );
@@ -105,33 +108,19 @@ impl VerifyReport {
         }
         out
     }
-
-    fn section_status_audit(&self) -> &'static str {
-        if self.audit_checked {
-            section_status(self, "audit:")
-        } else {
-            "SKIP"
-        }
-    }
-
-    fn section_status_reminder(&self) -> &'static str {
-        if self.reminder_checked {
-            section_status(self, "reminder:")
-        } else {
-            "SKIP"
-        }
-    }
 }
 
-fn section_status(report: &VerifyReport, prefix: &str) -> &'static str {
+fn section_status(report: &VerifyReport, prefix: &str, checked: bool) -> &'static str {
     if report
         .failures
         .iter()
         .any(|failure| failure.starts_with(prefix))
     {
         "FAIL"
-    } else {
+    } else if checked {
         "PASS"
+    } else {
+        "SKIP"
     }
 }
 
@@ -193,6 +182,14 @@ pub fn verify_stores(input: VerifyInput<'_>) -> Result<VerifyReport, String> {
 
     if let Some(records) = audit {
         report.audit_lines = records.len();
+        for event in &records {
+            // Deserialisation bypasses constructors; re-apply the domain's blank check.
+            if PolicyVersion::new(event.policy_version().as_str()).is_err() {
+                report
+                    .failures
+                    .push("audit: blank policy version".to_owned());
+            }
+        }
         check_audit_reminder_consistency(&records, reminders.as_deref(), &mut report);
     } else if reminders
         .as_ref()
@@ -201,6 +198,23 @@ pub fn verify_stores(input: VerifyInput<'_>) -> Result<VerifyReport, String> {
         report
             .failures
             .push("reminder: reminder without an audit store".to_owned());
+    }
+    if let Some(records) = &reminders {
+        for reminder in records {
+            // Deserialisation bypasses `Reminder::new`; re-apply the window rule.
+            let candidate = ReminderRecord {
+                action: *reminder.action(),
+                circle: *reminder.circle(),
+                owner: *reminder.owner(),
+                created_at: reminder.created_at(),
+                due_at: reminder.due_at(),
+            };
+            if Reminder::new(candidate).is_err() {
+                report
+                    .failures
+                    .push("reminder: invalid due window".to_owned());
+            }
+        }
     }
     report.reminder_lines = reminders.map_or(0, |records| records.len());
 
@@ -239,7 +253,10 @@ fn read_content_free_lines<T: serde::de::DeserializeOwned>(
     Ok((values, refused))
 }
 
-/// A reminder is due exactly for the audit records whose outcome would complete an action.
+/// Every reminder must point to an allowed, succeeded action, and at most one reminder may exist
+/// per action. The reverse direction is deliberately *not* checked: `act` emits a reminder only
+/// when the caller supplies `--due-at` and `--reminder-store`, so a completed action without one
+/// is a valid outcome, not a violation (see HT-07 steps 4 and 5).
 fn check_audit_reminder_consistency(
     audit: &[AuditEvent],
     reminders: Option<&[Reminder]>,
@@ -264,19 +281,6 @@ fn check_audit_reminder_consistency(
             report
                 .failures
                 .push("reminder: reminder without an allowed, succeeded action".to_owned());
-        }
-    }
-    for event in audit {
-        if !crate::should_remind(event.decision(), event.result(), WorkflowState::Completed) {
-            continue;
-        }
-        if !reminders
-            .iter()
-            .any(|reminder| reminder.action() == event.action())
-        {
-            report
-                .failures
-                .push("audit: completed action without a reminder".to_owned());
         }
     }
 }
@@ -520,6 +524,80 @@ mod tests {
         .expect("verify");
         assert!(!inconsistent.is_pass());
 
+        fs::remove_file(&store).expect("cleanup");
+        fs::remove_file(&audit).expect("cleanup");
+        fs::remove_file(&reminders).expect("cleanup");
+    }
+
+    #[test]
+    fn a_succeeded_action_without_a_reminder_is_valid() {
+        // HT-07: step 4 completes an action with neither --due-at nor --reminder-store, while
+        // step 5 completes a different action with both. A verifier that requires a reminder for
+        // every Allow/Succeeded record would fail this exact, documented flow.
+        let store = path("no-reminder-store.jsonl");
+        write_envelopes(&store, &[]);
+        let audit = path("no-reminder-audit.jsonl");
+        let reminders = path("no-reminder-reminders.jsonl");
+        let (plain, _) = audit_event(AuditDecision::Allow, AuditResult::Succeeded);
+        let (with_reminder, action) = audit_event(AuditDecision::Allow, AuditResult::Succeeded);
+        let _ = fs::remove_file(&audit);
+        for event in [plain, with_reminder] {
+            let line = serde_json::to_string(&event).expect("serialise");
+            append_line(&audit, &line).expect("append");
+        }
+        let _ = fs::remove_file(&reminders);
+        append_line(&reminders, &reminder_for(action)).expect("append");
+
+        let report = verify_stores(VerifyInput {
+            store: &store,
+            circle: CircleId::new(),
+            audit_store: Some(&audit),
+            reminder_store: Some(&reminders),
+        })
+        .expect("verify");
+        assert!(report.is_pass(), "{:?}", report.failures);
+        assert_eq!(report.audit_lines, 2);
+        assert_eq!(report.reminder_lines, 1);
+        fs::remove_file(&store).expect("cleanup");
+        fs::remove_file(&audit).expect("cleanup");
+        fs::remove_file(&reminders).expect("cleanup");
+    }
+
+    #[test]
+    fn an_invalid_reminder_window_is_rejected() {
+        let store = path("window-store.jsonl");
+        write_envelopes(&store, &[]);
+        let audit = path("window-audit.jsonl");
+        let reminders = path("window-reminders.jsonl");
+        let (event, action) = audit_event(AuditDecision::Allow, AuditResult::Succeeded);
+        write_audit(&audit, &event);
+        let valid = Reminder::new(ReminderRecord {
+            action,
+            circle: CircleId::new(),
+            owner: PrincipalId::new(),
+            created_at: at(0),
+            due_at: at(60),
+        })
+        .expect("valid window");
+        let mut value = serde_json::to_value(&valid).expect("value");
+        value["due_at"] = value["created_at"].clone();
+        let _ = fs::remove_file(&reminders);
+        append_line(&reminders, &serde_json::to_string(&value).expect("line")).expect("append");
+
+        let report = verify_stores(VerifyInput {
+            store: &store,
+            circle: CircleId::new(),
+            audit_store: Some(&audit),
+            reminder_store: Some(&reminders),
+        })
+        .expect("verify");
+        assert!(!report.is_pass());
+        assert!(
+            report
+                .failures
+                .iter()
+                .any(|failure| failure.contains("invalid due window"))
+        );
         fs::remove_file(&store).expect("cleanup");
         fs::remove_file(&audit).expect("cleanup");
         fs::remove_file(&reminders).expect("cleanup");

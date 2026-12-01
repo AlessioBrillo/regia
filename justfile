@@ -67,7 +67,8 @@ verify store="target/demo-store.jsonl" audit="target/demo-audit.jsonl" reminder=
     cargo run -p regia-domain --features synthetic --example verify -- --store {{store}} --circle {{DEMO_CIRCLE}} --audit-store {{audit}} --reminder-store {{reminder}} --raw target/verify-raw.txt
 
 # Entry point della slice: esegue la parte non interattiva e stampa i passi che richiedono una persona.
-# Nessun auto-approve. `tag` rende ripetibile l'esecuzione senza cancellare file con shell-specific rm.
+# Nessun auto-approve. Gli store sono in append: per una corsa pulita passa un tag nuovo (per esempio `just slice 2`),
+# così non serve cancellare file con comandi shell-specific.
 slice tag="1":
     cargo run -p regia-domain --features synthetic --example capture -- --text "Synthetic: call Anna tomorrow" --store target/slice-{{tag}}-store.jsonl --circle {{DEMO_CIRCLE}}
     cargo run -p regia-domain --features synthetic --example query -- --store target/slice-{{tag}}-store.jsonl --circle {{DEMO_CIRCLE}} --q "anna"

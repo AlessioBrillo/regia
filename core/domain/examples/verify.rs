@@ -37,7 +37,7 @@ fn parse_args() -> Result<Args, String> {
                 let text = value("--circle")?;
                 circle = Some(
                     text.parse::<CircleId>()
-                        .map_err(|e| format!("--circle: {e}"))?,
+                        .map_err(|_| "--circle must be a UUIDv7".to_owned())?,
                 );
             }
             "--audit-store" => audit_store = Some(PathBuf::from(value("--audit-store")?)),
@@ -45,7 +45,7 @@ fn parse_args() -> Result<Args, String> {
                 reminder_store = Some(PathBuf::from(value("--reminder-store")?));
             }
             "--raw" => raw = Some(PathBuf::from(value("--raw")?)),
-            other => return Err(format!("unknown argument: {other}")),
+            _ => return Err("unknown argument".to_owned()),
         }
     }
     let store = store.ok_or("--store is required")?;
@@ -57,6 +57,15 @@ fn parse_args() -> Result<Args, String> {
         *path == store || audit_store.as_ref().is_some_and(|audit| *path == *audit)
     }) {
         return Err("--reminder-store must differ from --store and --audit-store".to_owned());
+    }
+    if raw.as_ref().is_some_and(|path| {
+        *path == store
+            || audit_store.as_ref().is_some_and(|audit| *path == *audit)
+            || reminder_store
+                .as_ref()
+                .is_some_and(|reminder| *path == *reminder)
+    }) {
+        return Err("--raw must differ from the stores".to_owned());
     }
     Ok(Args {
         store,

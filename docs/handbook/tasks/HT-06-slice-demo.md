@@ -45,7 +45,8 @@ deterministiche dichiarate, non un modello: AI-01 increment 2 resta aperto.
 9. Esegui `just verify-store`: il report deve riportare `result: PASS`, con `refused` e `withheld` coerenti
    con i conteggi stampati in precedenza. Una `failure` va spiegata, non eliminata cambiando una soglia.
    In alternativa, per partire da store puliti senza usare comandi shell-specific, esegui `just slice 1`
-   e prosegui con i passi interattivi che stampa.
+   (un tag nuovo, per esempio `just slice 2`, per ogni corsa successiva) e prosegui con i passi
+   interattivi che stampa.
 10. Conserva il RAW in locale, fuori dal repo. Non copiare input reali.
 
 ## Comandi
