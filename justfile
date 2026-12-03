@@ -73,7 +73,7 @@ audit store="target/demo-audit.jsonl":
     cargo run -p regia-domain --features synthetic --example audit -- --audit-store {{store}} --circle {{DEMO_CIRCLE}}
 
 # Vista read-only dei reminder della cerchia e del proprietario demo: nessuna scrittura.
-# Per un istante riproducibile passare --now al comando `cargo run` diretto.
+# Per un istante riproducibile passare --now a `cargo run` diretto.
 reminders store="target/demo-reminders.jsonl":
     cargo run -p regia-domain --features synthetic --example reminders -- --reminder-store {{store}} --circle {{DEMO_CIRCLE}} --owner {{DEMO_OWNER}}
 
