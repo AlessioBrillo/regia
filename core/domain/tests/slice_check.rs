@@ -15,10 +15,10 @@ use std::{
 
 use regia_domain::{
     Approval, AreaId, Assertion, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId,
-    Confidentiality, Envelope, Object, PolicyContextHash, PolicyVersion, PrincipalId, ProposalHash,
-    Provenance, ReadDecision, ReadView, Reminder, ReminderRecord, Reversibility, RiskClass, Task,
-    Timestamp, TransitionContext, Withheld, Workflow, WorkflowEvent, WorkflowState,
-    policy_context_fingerprint, proposal_fingerprint, should_remind,
+    Confidentiality, Envelope, Object, ObjectId, PolicyContextHash, PolicyVersion, PrincipalId,
+    ProposalHash, Provenance, ReadDecision, ReadView, Reminder, ReminderRecord, Reversibility,
+    RiskClass, Task, Timestamp, TransitionContext, Withheld, Workflow, WorkflowEvent,
+    WorkflowState, policy_context_fingerprint, proposal_fingerprint, should_remind,
     synthetic::{
         ActionDraft, CaptureError, capture_text_in_circle, confirm_area,
         jsonl::{append_line, read_envelopes, read_lines},
@@ -337,6 +337,45 @@ fn act_approved(raw: &Path, audit: &Path, reminders: &Path, circle: CircleId, ta
     );
 }
 
+/// A complete, content-free audit/reminder pair in another circle: it must be withheld by a view
+/// scoped to the demo circle, not mistaken for a visible record or for a verification failure.
+fn write_foreign_circle_records(audit: &Path, reminders: &Path) -> (CircleId, PrincipalId) {
+    let circle = CircleId::new();
+    let owner = PrincipalId::new();
+    let action = ObjectId::new();
+    let event = AuditEvent::new(AuditRecord {
+        at: at(20),
+        actor: owner,
+        action,
+        target_circle: circle,
+        decision: AuditDecision::Allow,
+        approver: Some(PrincipalId::new()),
+        policy_version: PolicyVersion::new("demo-policy-v1").expect("policy version"),
+        result: AuditResult::Succeeded,
+        source_refs: vec![],
+    })
+    .expect("valid audit");
+    append_line(
+        audit,
+        &serde_json::to_string(&event).expect("serialise audit"),
+    )
+    .expect("append");
+    let reminder = Reminder::new(ReminderRecord {
+        action,
+        circle,
+        owner,
+        created_at: at(20),
+        due_at: at(200),
+    })
+    .expect("valid reminder");
+    append_line(
+        reminders,
+        &serde_json::to_string(&reminder).expect("serialise reminder"),
+    )
+    .expect("append");
+    (circle, owner)
+}
+
 #[test]
 fn slice_check_end_to_end() {
     let dir = target_dir();
@@ -362,8 +401,10 @@ fn slice_check_end_to_end() {
     act_withheld_approval(&raw, &audit, circle, &confirmed);
     act_approved(&raw, &audit, &reminders, circle, &confirmed);
 
-    assert_eq!(read_lines(&audit).expect("audit lines").len(), 3);
-    assert_eq!(read_lines(&reminders).expect("reminder lines").len(), 1);
+    let (foreign_circle, _foreign_owner) = write_foreign_circle_records(&audit, &reminders);
+    assert_ne!(foreign_circle, circle);
+    assert_eq!(read_lines(&audit).expect("audit lines").len(), 4);
+    assert_eq!(read_lines(&reminders).expect("reminder lines").len(), 2);
     let verification = verify_stores(VerifyInput {
         store: &store,
         circle,
@@ -376,9 +417,17 @@ fn slice_check_end_to_end() {
         "shared verifier failed: {:?}",
         verification.failures
     );
+    assert_eq!(verification.audit_visible, 3);
+    assert_eq!(verification.audit_withheld_circle, 1);
+    assert_eq!(verification.reminder_visible, 1);
+    assert_eq!(verification.reminder_withheld_circle, 1);
     note(
         &raw,
         "audit and reminder stores contain identifiers and times only",
+    );
+    note(
+        &raw,
+        "audit: 3 visible, 1 withheld circle; reminder: 1 visible, 1 withheld circle",
     );
     note(&raw, "slice-check: PASS");
 }
