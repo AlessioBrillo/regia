@@ -23,8 +23,12 @@ Questa demo **non è un prodotto**: è un eseguibile del dominio con dati sintet
 storage, sync, policy engine, chiavi o runtime di workflow. La decisione di policy è fornita da chi esegue il comando;
 il modello non autorizza nulla. Il *reminder* della catena G2 è un record di dominio content-free, emesso solo
 quando l'azione autorizzata raggiunge `completed` e solo se chi esegue passa `--due-at` e `--reminder-store`:
-non è uno scheduler e non introduce zone IANA (WF-05 resta aperto). Gli stati AR e gli ADR restano invariati:
-una demo non è evidenza di verifica.
+non è uno scheduler e non introduce zone IANA (WF-05 resta aperto). Gli ADR restano invariati; gli stati AR
+passano solo a `partial` con i limiti dichiarati nei requisiti. Una demo non è una verifica completa.
+
+Dopo l'aggiunta di `target_circle` e `approver` lo schema dell'audit è incompatibile con i file generati in
+precedenza: per una corsa pulita usa un tag nuovo (`just slice 2`). Le righe vecchie vengono contate come
+`refused`, non migrate né riscritte.
 
 ## Input e prerequisiti
 
@@ -44,10 +48,11 @@ una demo non è evidenza di verifica.
    `y`: la catena arriva a `completed`, l'output riporta `reminder: <id> due <...>` e
    `target/demo-reminders.jsonl` riceve una sola riga con identificatori, tempi e cerchio, senza testo.
    Se rispondi `n`, o se la policy nega, nessuna riga viene scritta: verifica che il file non cresca.
-6. Apri `target/demo-audit.jsonl`: verifica che contenga solo identificatori, tempi, decisione, versione di policy,
-   risultato e riferimenti a sorgenti. Il campo `actor` è il principal sintetico dichiarato, stampato anche
-   nell'output come `principal:`. Non deve contenere il testo catturato, né `CANARY-`. Lo stesso vale per il reminder
-   store.
+6. Apri `target/demo-audit.jsonl`: verifica che contenga solo identificatori, tempi, cerchio (`target_circle`),
+   decisione, approvatore (`approver`), versione di policy, risultato e riferimenti a sorgenti. Il campo `actor` è il
+   principal sintetico dichiarato, stampato anche nell'output come `principal:`. Con `allow` l'approvatore è presente;
+   con `deny` è `null` e l'output riporta `approver: none`. Non deve contenere il testo catturato, né `CANARY-`. Lo
+   stesso vale per il reminder store, che riporta `circle` e `owner`.
 7. Con `--policy allow` gli hash sono derivati dal contesto di policy e dal proposal reali: non compare alcun
    `warning` e i controlli di binding sono significativi. Il `warning` compare solo se passi esplicitamente i vecchi
    valori demo `--policy-hash demo-policy-v1` o `--proposal-hash demo-proposal-v1`. Un override da CLI non può
@@ -61,7 +66,11 @@ una demo non è evidenza di verifica.
 10. Esegui `just verify`: il report deve riportare `result: PASS`, con una riga di reminder per
     l'azione autorizzata e nessun contenuto negli store content-free. Se compare una `failure`, va
     spiegata con comando ed errore, non aggirata cambiando una soglia.
-11. Conserva il RAW in locale, fuori dal repo. Non copiare input reali.
+11. Esegui `just audit` e `just reminders`: le viste devono mostrare una riga per record visibile, con
+    tempi RFC 3339, cerchio, actor/owner, decisione/risultato, approvatore e i conteggi finali. I record di
+    altre cerchie devono comparire solo nei conteggi (`withheld circle`), non nelle righe. Le viste non scrivono
+    sugli store.
+12. Conserva il RAW in locale, fuori dal repo. Non copiare input reali.
 
 ## Comandi
 
@@ -102,6 +111,14 @@ cargo test -p regia-domain --test workflow --test idempotency
 
 # Report automatico sui tre store (cattura, audit, reminder):
 just verify
+
+# Viste read-only di audit e reminder: leggono, non scrivono, e non mostrano contenuto:
+just audit
+just reminders
+
+# Con i file di un tag nuovo, passa il percorso:
+just audit target/slice-2-audit.jsonl
+just reminders target/slice-2-reminders.jsonl
 ```
 
 `--audit-store` è un file JSONL in append, come lo store della demo: eseguire più volte aggiunge righe. Entrambi i file
@@ -125,9 +142,10 @@ L'ora resta a offset fisso: zone IANA e DST appartengono a WF-05, non a questo i
 - Conferma che il default è `deny` e che `n` non produce esecuzione
 - Conferma che con hash derivati non compare il `warning`, e che compare con i vecchi valori demo espliciti
 - RAW della risposta `y`, con gli stati attraversati fino a `completed`
-- Contenuto di `target/demo-audit.jsonl`: campi presenti, assenza di testo catturato e di `CANARY-`
+- Contenuto di `target/demo-audit.jsonl`: campi presenti (cerchia e approvatore compresi), assenza di testo catturato e di `CANARY-`
 - Contenuto di `target/demo-reminders.jsonl`: una riga per azione completata, solo identificatori e tempi, nessun `CANARY-`
 - RAW del report `just verify`, con `result: PASS` e i conteggi dei tre store
+- Output di `just audit` e `just reminders`, con le righe visibili e i conteggi di visibili/esteri/rifiutati
 - Conteggio `sources`/`withheld`/`refused lines`, i campi `principal`/`approver` e risultati dei due comandi di test
 
 ## Criteri di accettazione
@@ -136,6 +154,8 @@ L'ora resta a offset fisso: zone IANA e DST appartengono a WF-05, non a questo i
 - [ ] `--policy allow` + `y`: stato `completed`, audit `allow` / `succeeded`, sorgente citata
 - [ ] `--policy allow` + `n`: nessuna esecuzione, audit negato
 - [ ] L'audit non contiene payload, prompt, testo catturato o `CANARY-`
+- [ ] L'audit riporta `target_circle` e, per un `allow`, un approvatore; il `deny` ha `approver: none`
+- [ ] `just audit` e `just reminders` mostrano le righe visibili, i conteggi e nessun contenuto
 - [ ] Reminder emesso solo con `allow` + `y` + `completed`; nessuna riga con `deny` o `n`
 - [ ] Il reminder store contiene solo identificatori, tempi e cerchio; nessun testo catturato o `CANARY-`
 - [ ] Nessun `warning` con hash derivati; `warning` presente solo con i vecchi valori demo espliciti
@@ -143,7 +163,7 @@ L'ora resta a offset fisso: zone IANA e DST appartengono a WF-05, non a questo i
 - [ ] Test dei casi negativi eseguiti e verdi
 - [ ] Report automatico `PASS` (`just verify`); eventuali failure spiegate, non modulate
 - [ ] Nessun dato personale nei file prodotti
-- [ ] Nessun ADR accettato, nessuna decisione aperta ratificata, stati AR invariati
+- [ ] Nessun ADR accettato, nessuna decisione aperta ratificata, AR aggiornati solo a `partial`
 
 ## Dove finisce il risultato
 
