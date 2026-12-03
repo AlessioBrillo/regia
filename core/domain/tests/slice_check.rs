@@ -21,6 +21,7 @@ use regia_domain::{
     WorkflowState, policy_context_fingerprint, proposal_fingerprint, should_remind,
     synthetic::{
         ActionDraft, CaptureError, capture_text_in_circle, confirm_area,
+        inspect::{inspect_audit, inspect_reminders},
         jsonl::{append_line, read_envelopes, read_lines},
         propose_action_for_task, propose_area, search_envelopes,
         verify::{VerifyInput, verify_stores},
@@ -272,7 +273,13 @@ fn act_withheld_approval(raw: &Path, audit: &Path, circle: CircleId, task: &Task
     );
 }
 
-fn act_approved(raw: &Path, audit: &Path, reminders: &Path, circle: CircleId, task: &Task) {
+fn act_approved(
+    raw: &Path,
+    audit: &Path,
+    reminders: &Path,
+    circle: CircleId,
+    task: &Task,
+) -> PrincipalId {
     let (mut workflow, requester, proposal_hash, policy_hash) = prepare("allow", circle, task);
     let ctx = TransitionContext {
         now: at(10),
@@ -335,6 +342,7 @@ fn act_approved(raw: &Path, audit: &Path, reminders: &Path, circle: CircleId, ta
             reminder.due_at().0
         ),
     );
+    requester
 }
 
 /// A complete, content-free audit/reminder pair in another circle: it must be withheld by a view
@@ -399,7 +407,7 @@ fn slice_check_end_to_end() {
 
     act_default_deny(&raw, &audit, circle, &confirmed);
     act_withheld_approval(&raw, &audit, circle, &confirmed);
-    act_approved(&raw, &audit, &reminders, circle, &confirmed);
+    let owner = act_approved(&raw, &audit, &reminders, circle, &confirmed);
 
     let (foreign_circle, _foreign_owner) = write_foreign_circle_records(&audit, &reminders);
     assert_ne!(foreign_circle, circle);
@@ -429,5 +437,23 @@ fn slice_check_end_to_end() {
         &raw,
         "audit: 3 visible, 1 withheld circle; reminder: 1 visible, 1 withheld circle",
     );
+
+    let audit_view = inspect_audit(&audit, circle).expect("audit view");
+    assert_eq!(audit_view.visible.len(), 3);
+    assert_eq!(audit_view.withheld_circle, 1);
+    assert!(audit_view.is_clean());
+    let due_view = inspect_reminders(&reminders, circle, owner, at(100)).expect("reminder view");
+    assert_eq!(due_view.due.len(), 1);
+    assert_eq!(due_view.upcoming.len(), 0);
+    assert_eq!(due_view.withheld_circle, 1);
+    assert!(due_view.is_clean());
+    let upcoming_view =
+        inspect_reminders(&reminders, circle, owner, at(99)).expect("reminder view");
+    assert_eq!(upcoming_view.upcoming.len(), 1);
+    let rendered = format!("{}{}", audit_view.render(), due_view.render());
+    for token in ["Anna", "CANARY-", "payload", "prompt"] {
+        assert!(!rendered.contains(token), "{token}");
+    }
+    note(&raw, "read-only audit and reminder views: PASS");
     note(&raw, "slice-check: PASS");
 }

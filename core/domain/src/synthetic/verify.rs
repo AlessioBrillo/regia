@@ -17,11 +17,8 @@ use std::{collections::HashSet, fmt::Write as _, path::Path};
 use crate::{
     AuditDecision, AuditEvent, AuditResult, CircleId, PolicyVersion, ReadDecision, ReadView,
     Reminder, ReminderRecord, Withheld,
-    synthetic::jsonl::{read_envelopes, read_lines},
+    synthetic::jsonl::{read_content_free, read_envelopes},
 };
-
-/// Content tokens that must never reach a content-free store.
-const FORBIDDEN_TOKENS: [&str; 5] = ["Anna", "CANARY-", "payload", "prompt", "\"text\""];
 
 /// The stores to check. Audit and reminder stores are optional: a slice that has not yet
 /// reached approval has legitimately produced none of them.
@@ -178,19 +175,38 @@ pub fn verify_stores(input: VerifyInput<'_>) -> Result<VerifyReport, String> {
 
     let audit = if let Some(path) = input.audit_store {
         report.audit_checked = true;
-        let (records, refused) = read_content_free_lines::<AuditEvent>(path, "audit", &mut report)?;
-        report.audit_refused = refused;
-        Some(records)
+        let read = read_content_free::<AuditEvent>(path)?;
+        for line in &read.forbidden_lines {
+            report
+                .failures
+                .push(format!("audit: forbidden content on line {line}"));
+        }
+        report.audit_refused = read.refused;
+        if read.refused > 0 {
+            report
+                .failures
+                .push(format!("audit: {} refused lines", read.refused));
+        }
+        Some(read.values)
     } else {
         None
     };
 
     let reminders = if let Some(path) = input.reminder_store {
         report.reminder_checked = true;
-        let (records, refused) =
-            read_content_free_lines::<Reminder>(path, "reminder", &mut report)?;
-        report.reminder_refused = refused;
-        Some(records)
+        let read = read_content_free::<Reminder>(path)?;
+        for line in &read.forbidden_lines {
+            report
+                .failures
+                .push(format!("reminder: forbidden content on line {line}"));
+        }
+        report.reminder_refused = read.refused;
+        if read.refused > 0 {
+            report
+                .failures
+                .push(format!("reminder: {} refused lines", read.refused));
+        }
+        Some(read.values)
     } else {
         None
     };
@@ -287,38 +303,6 @@ fn check_reminder_records<'a>(
     }
     report.reminder_visible = visible.len();
     visible
-}
-
-/// Reads raw lines, rejects forbidden content before parsing and returns the parsed values with
-/// the number of refused lines.
-fn read_content_free_lines<T: serde::de::DeserializeOwned>(
-    path: &Path,
-    label: &str,
-    report: &mut VerifyReport,
-) -> Result<(Vec<T>, usize), String> {
-    let mut values = Vec::new();
-    let mut refused = 0usize;
-    for (index, line) in read_lines(path)?.iter().enumerate() {
-        for token in FORBIDDEN_TOKENS {
-            if line.contains(token) {
-                // The offending token is never echoed: the report stays content-free.
-                report
-                    .failures
-                    .push(format!("{label}: forbidden content on line {}", index + 1));
-                break;
-            }
-        }
-        match serde_json::from_str::<T>(line.trim_end_matches(['\r', '\n'])) {
-            Ok(value) => values.push(value),
-            Err(_) => refused += 1,
-        }
-    }
-    if refused > 0 {
-        report
-            .failures
-            .push(format!("{label}: {refused} refused lines"));
-    }
-    Ok((values, refused))
 }
 
 /// Every visible reminder must point to an allowed, succeeded audit in the same circle and must

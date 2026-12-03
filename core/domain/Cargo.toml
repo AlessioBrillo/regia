@@ -48,5 +48,13 @@ required-features = ["synthetic"]
 name = "verify"
 required-features = ["synthetic"]
 
+[[example]]
+name = "audit"
+required-features = ["synthetic"]
+
+[[example]]
+name = "reminders"
+required-features = ["synthetic"]
+
 [lints]
 workspace = true
