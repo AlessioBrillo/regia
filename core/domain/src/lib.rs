@@ -30,7 +30,8 @@ pub mod visibility;
 pub mod workflow;
 
 pub use audit::{
-    AuditDecision, AuditEvent, AuditRecord, AuditResult, BlankPolicyVersion, PolicyVersion,
+    AuditDecision, AuditEvent, AuditRecord, AuditResult, BlankPolicyVersion, MissingApprover,
+    PolicyVersion,
 };
 pub use entity::{
     Area, Circle, DateRole, DatedValue, Document, Event, Membership, Person, Role, Source,

@@ -352,25 +352,34 @@ mod tests {
         append_line(path, &line).expect("append");
     }
 
-    fn audit_event(decision: AuditDecision, result: AuditResult) -> (AuditEvent, crate::ObjectId) {
+    fn audit_event(
+        decision: AuditDecision,
+        result: AuditResult,
+        circle: CircleId,
+        actor: PrincipalId,
+    ) -> (AuditEvent, crate::ObjectId) {
         let action = crate::ObjectId::new();
+        let approver = (decision == AuditDecision::Allow).then_some(PrincipalId::new());
         let event = AuditEvent::new(AuditRecord {
             at: at(0),
-            actor: PrincipalId::new(),
+            actor,
             action,
+            target_circle: circle,
             decision,
+            approver,
             policy_version: PolicyVersion::new("demo-policy-v1").expect("version"),
             result,
             source_refs: vec![],
-        });
+        })
+        .expect("valid audit event");
         (event, action)
     }
 
-    fn reminder_for(action: crate::ObjectId) -> String {
+    fn reminder_for(action: crate::ObjectId, circle: CircleId, owner: PrincipalId) -> String {
         let value = Reminder::new(crate::ReminderRecord {
             action,
-            circle: CircleId::new(),
-            owner: PrincipalId::new(),
+            circle,
+            owner,
             created_at: at(0),
             due_at: at(60),
         })
@@ -499,14 +508,17 @@ mod tests {
         write_envelopes(&store, &[]);
         let audit = path("reminder-audit.jsonl");
         let reminders = path("reminders.jsonl");
-        let (event, action) = audit_event(AuditDecision::Allow, AuditResult::Succeeded);
+        let circle = CircleId::new();
+        let actor = PrincipalId::new();
+        let (event, action) =
+            audit_event(AuditDecision::Allow, AuditResult::Succeeded, circle, actor);
         write_audit(&audit, &event);
         let _ = fs::remove_file(&reminders);
-        append_line(&reminders, &reminder_for(action)).expect("append");
+        append_line(&reminders, &reminder_for(action, circle, actor)).expect("append");
 
         let consistent = verify_stores(VerifyInput {
             store: &store,
-            circle: CircleId::new(),
+            circle,
             audit_store: Some(&audit),
             reminder_store: Some(&reminders),
         })
@@ -514,10 +526,14 @@ mod tests {
         assert!(consistent.is_pass(), "{:?}", consistent.failures);
 
         let _ = fs::remove_file(&reminders);
-        append_line(&reminders, &reminder_for(crate::ObjectId::new())).expect("append");
+        append_line(
+            &reminders,
+            &reminder_for(crate::ObjectId::new(), circle, actor),
+        )
+        .expect("append");
         let inconsistent = verify_stores(VerifyInput {
             store: &store,
-            circle: CircleId::new(),
+            circle,
             audit_store: Some(&audit),
             reminder_store: Some(&reminders),
         })
@@ -538,19 +554,22 @@ mod tests {
         write_envelopes(&store, &[]);
         let audit = path("no-reminder-audit.jsonl");
         let reminders = path("no-reminder-reminders.jsonl");
-        let (plain, _) = audit_event(AuditDecision::Allow, AuditResult::Succeeded);
-        let (with_reminder, action) = audit_event(AuditDecision::Allow, AuditResult::Succeeded);
+        let circle = CircleId::new();
+        let actor = PrincipalId::new();
+        let (plain, _) = audit_event(AuditDecision::Allow, AuditResult::Succeeded, circle, actor);
+        let (with_reminder, action) =
+            audit_event(AuditDecision::Allow, AuditResult::Succeeded, circle, actor);
         let _ = fs::remove_file(&audit);
         for event in [plain, with_reminder] {
             let line = serde_json::to_string(&event).expect("serialise");
             append_line(&audit, &line).expect("append");
         }
         let _ = fs::remove_file(&reminders);
-        append_line(&reminders, &reminder_for(action)).expect("append");
+        append_line(&reminders, &reminder_for(action, circle, actor)).expect("append");
 
         let report = verify_stores(VerifyInput {
             store: &store,
-            circle: CircleId::new(),
+            circle,
             audit_store: Some(&audit),
             reminder_store: Some(&reminders),
         })
@@ -569,12 +588,15 @@ mod tests {
         write_envelopes(&store, &[]);
         let audit = path("window-audit.jsonl");
         let reminders = path("window-reminders.jsonl");
-        let (event, action) = audit_event(AuditDecision::Allow, AuditResult::Succeeded);
+        let circle = CircleId::new();
+        let actor = PrincipalId::new();
+        let (event, action) =
+            audit_event(AuditDecision::Allow, AuditResult::Succeeded, circle, actor);
         write_audit(&audit, &event);
         let valid = Reminder::new(ReminderRecord {
             action,
-            circle: CircleId::new(),
-            owner: PrincipalId::new(),
+            circle,
+            owner: actor,
             created_at: at(0),
             due_at: at(60),
         })
@@ -586,7 +608,7 @@ mod tests {
 
         let report = verify_stores(VerifyInput {
             store: &store,
-            circle: CircleId::new(),
+            circle,
             audit_store: Some(&audit),
             reminder_store: Some(&reminders),
         })

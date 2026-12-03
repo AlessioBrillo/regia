@@ -72,11 +72,14 @@ fn audit(
         at: at(10),
         actor,
         action: *workflow.id(),
+        target_circle: workflow.proposal().target_circle,
         decision,
+        approver: workflow.approval().map(|approval| approval.approver),
         policy_version: PolicyVersion::new("demo-policy-v1").unwrap(),
         result,
         source_refs: workflow.proposal().source_refs.clone(),
     })
+    .unwrap()
 }
 
 #[test]
@@ -130,12 +133,14 @@ fn approved_slice_records_an_allow_without_recording_content() {
     }
     assert_eq!(event.decision(), AuditDecision::Allow);
     assert_eq!(event.result(), AuditResult::Succeeded);
+    assert_eq!(event.target_circle(), &circle);
+    assert!(event.approver().is_some());
     assert_eq!(event.source_refs().len(), 1);
 }
 
 #[test]
 fn denied_slice_never_executes_and_records_a_deny() {
-    let (mut workflow, policy, fingerprint, requester, _circle) = setup();
+    let (mut workflow, policy, fingerprint, requester, circle) = setup();
     let ctx = TransitionContext {
         now: at(10),
         proposal_hash: &fingerprint,
@@ -154,6 +159,8 @@ fn denied_slice_never_executes_and_records_a_deny() {
     );
     assert_eq!(event.decision(), AuditDecision::Deny);
     assert_eq!(event.result(), AuditResult::NotAttempted);
+    assert_eq!(event.target_circle(), &circle);
+    assert_eq!(event.approver(), None);
     assert!(!serde_json::to_string(&event).unwrap().contains("CANARY-"));
 }
 

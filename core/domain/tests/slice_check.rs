@@ -200,11 +200,14 @@ fn write_audit(
         at: at(10),
         actor,
         action: *workflow.id(),
+        target_circle: workflow.proposal().target_circle,
         decision,
+        approver: workflow.approval().map(|approval| approval.approver),
         policy_version: PolicyVersion::new("demo-policy-v1").expect("policy version"),
         result,
         source_refs: workflow.proposal().source_refs.clone(),
-    });
+    })
+    .expect("allow has an approver");
     let line = serde_json::to_string(&event).expect("serialise audit");
     append_line(path, &line).expect("append audit");
 }
