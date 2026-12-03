@@ -464,15 +464,20 @@ fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
         withheld_label,
         withheld_circle,
     } = outcome;
+    // An allow is reached only through an explicit approval; a deny records no approver.
+    let audit_approver = (decision == AuditDecision::Allow).then_some(approver);
     let audit = AuditEvent::new(AuditRecord {
         at: now,
         actor: requester,
         action: action_id,
+        target_circle,
         decision,
+        approver: audit_approver,
         policy_version,
         result,
         source_refs,
-    });
+    })
+    .map_err(|e| e.to_string())?;
     let audit_line =
         serde_json::to_string(&audit).map_err(|e| format!("serialisation failed: {e}"))?;
     // The emission rule is shared with the domain tests. A denied, unapproved or merely
@@ -502,7 +507,11 @@ fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
     let _ = writeln!(output, "id: {action_id}");
     let _ = writeln!(output, "circle: {target_circle}");
     let _ = writeln!(output, "principal: {requester}");
-    let _ = writeln!(output, "approver: {approver}");
+    let approver_label = match audit_approver {
+        Some(value) => value.to_string(),
+        None => "none".to_owned(),
+    };
+    let _ = writeln!(output, "approver: {approver_label}");
     let _ = writeln!(output, "state: {state:?}");
     let _ = writeln!(output, "decision: {decision:?}  result: {result:?}");
     let _ = writeln!(output, "sources: {}", audit.source_refs().len());

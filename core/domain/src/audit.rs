@@ -1,7 +1,8 @@
 //! Minimal audit record shape (report §4.12, AR-12, R-11).
 //!
-//! An audit record states *that* a decision was taken and by whom, under which policy version,
-//! with which result and which sources it considered. It deliberately has no field for a prompt,
+//! An audit record states *that* a decision was taken, by whom, for which circle and with which
+//! approver, under which policy version, with which result and which sources it considered. It
+//! deliberately has no field for a prompt,
 //! a payload, a name or any other content: minimisation is structural, not a convention that a
 //! caller can forget. This is a data shape only; storage, retention, access control and the
 //! telemetry backend remain open in [ADR-010](../../docs/adr/010-telemetry-and-audit.md).
@@ -12,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     entity::Timestamp,
-    id::{ObjectId, PrincipalId},
+    id::{CircleId, ObjectId, PrincipalId},
     provenance::SourceRef,
 };
 
@@ -20,6 +21,11 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("policy version must not be blank")]
 pub struct BlankPolicyVersion;
+
+/// An `allow` decision was recorded without an approver.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("an allow decision requires an approver")]
+pub struct MissingApprover;
 
 /// Version of the policy that produced a decision, supplied by the caller.
 #[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -88,8 +94,12 @@ pub struct AuditRecord {
     pub actor: PrincipalId,
     /// Identity of the action or proposal.
     pub action: ObjectId,
+    /// Circle the action targets.
+    pub target_circle: CircleId,
     /// The deterministic decision.
     pub decision: AuditDecision,
+    /// Who approved the action, when an approval was given.
+    pub approver: Option<PrincipalId>,
     /// Policy version used for the decision.
     pub policy_version: PolicyVersion,
     /// Outcome after the decision.
@@ -106,7 +116,9 @@ pub struct AuditEvent {
     at: Timestamp,
     actor: PrincipalId,
     action: ObjectId,
+    target_circle: CircleId,
     decision: AuditDecision,
+    approver: Option<PrincipalId>,
     policy_version: PolicyVersion,
     result: AuditResult,
     source_refs: Vec<SourceRef>,
@@ -116,18 +128,30 @@ impl AuditEvent {
     /// Records an event. There is no update method: records are append-only.
     ///
     /// The record identity is the action identity: one decision produces one audit event.
-    #[must_use]
-    pub fn new(record: AuditRecord) -> Self {
-        Self {
+    ///
+    /// An `allow` must name its approver: the workflow reaches execution only through an explicit
+    /// approval event, even when the proposal declares `not_required`. A `deny` may have no
+    /// approver.
+    ///
+    /// # Errors
+    ///
+    /// [`MissingApprover`] if `decision` is [`AuditDecision::Allow`] and `approver` is `None`.
+    pub fn new(record: AuditRecord) -> Result<Self, MissingApprover> {
+        if record.decision == AuditDecision::Allow && record.approver.is_none() {
+            return Err(MissingApprover);
+        }
+        Ok(Self {
             id: record.action,
             at: record.at,
             actor: record.actor,
             action: record.action,
+            target_circle: record.target_circle,
             decision: record.decision,
+            approver: record.approver,
             policy_version: record.policy_version,
             result: record.result,
             source_refs: record.source_refs,
-        }
+        })
     }
 
     /// Record identity.
@@ -152,6 +176,18 @@ impl AuditEvent {
     #[must_use]
     pub const fn action(&self) -> &ObjectId {
         &self.action
+    }
+
+    /// Circle the action targets.
+    #[must_use]
+    pub const fn target_circle(&self) -> &CircleId {
+        &self.target_circle
+    }
+
+    /// Who approved the action, when an approval was given.
+    #[must_use]
+    pub const fn approver(&self) -> Option<PrincipalId> {
+        self.approver
     }
 
     /// The deterministic decision.
@@ -190,7 +226,9 @@ mod tests {
             at: Timestamp(OffsetDateTime::UNIX_EPOCH),
             actor: PrincipalId::new(),
             action: ObjectId::new(),
+            target_circle: CircleId::new(),
             decision: AuditDecision::Deny,
+            approver: None,
             policy_version: PolicyVersion::new("cedar-v1").unwrap(),
             result: AuditResult::NotAttempted,
             source_refs: vec![],
@@ -199,17 +237,19 @@ mod tests {
 
     #[test]
     fn record_has_no_content_fields() {
-        let event = AuditEvent::new(record());
+        let event = AuditEvent::new(record()).unwrap();
         let value = serde_json::to_value(&event).unwrap();
         for content_field in ["payload", "prompt", "text", "content", "name"] {
             assert!(value.get(content_field).is_none(), "{content_field}");
         }
+        assert!(value.get("target_circle").is_some());
+        assert!(value.get("approver").is_some());
         assert!(!serde_json::to_string(&event).unwrap().contains("CANARY-"));
     }
 
     #[test]
     fn unknown_fields_with_content_are_rejected() {
-        let mut value = serde_json::to_value(AuditEvent::new(record())).unwrap();
+        let mut value = serde_json::to_value(AuditEvent::new(record()).unwrap()).unwrap();
         value["payload"] = serde_json::json!("CANARY-9-9 hidden payload");
         assert!(serde_json::from_value::<AuditEvent>(value).is_err());
     }
@@ -224,8 +264,37 @@ mod tests {
     }
 
     #[test]
+    fn allow_without_approver_is_unrepresentable() {
+        let mut record = record();
+        record.decision = AuditDecision::Allow;
+        record.result = AuditResult::Succeeded;
+        assert_eq!(AuditEvent::new(record.clone()), Err(MissingApprover));
+        record.approver = Some(PrincipalId::new());
+        assert!(AuditEvent::new(record).is_ok());
+    }
+
+    #[test]
+    fn deny_without_approver_is_valid() {
+        let event = AuditEvent::new(record()).unwrap();
+        assert_eq!(event.approver(), None);
+    }
+
+    #[test]
+    fn circle_and_approver_roundtrip() {
+        let mut record = record();
+        record.target_circle = CircleId::new();
+        record.approver = Some(PrincipalId::new());
+        let event = AuditEvent::new(record).unwrap();
+        let json = serde_json::to_string(&event).unwrap();
+        let parsed: AuditEvent = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed.target_circle(), event.target_circle());
+        assert_eq!(parsed.approver(), event.approver());
+        assert_eq!(parsed, event);
+    }
+
+    #[test]
     fn json_roundtrip() {
-        let event = AuditEvent::new(record());
+        let event = AuditEvent::new(record()).unwrap();
         let json = serde_json::to_string(&event).unwrap();
         assert_eq!(event, serde_json::from_str::<AuditEvent>(&json).unwrap());
     }

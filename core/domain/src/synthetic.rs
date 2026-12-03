@@ -9,6 +9,8 @@
 //!
 //! `ponytail:` the PRNG is `splitmix64`, fine for fixtures and never for anything secret.
 
+/// Read-only, circle-scoped views of the content-free audit and reminder stores.
+pub mod inspect;
 /// Demo-only helpers for the examples' JSONL stores, including refused-line counting.
 pub mod jsonl;
 /// Read-only verification of the generated stores, shared by the test harness and the `verify`

@@ -5,6 +5,8 @@
 
 use std::{fs, io::Write as _, path::Path};
 
+use serde::de::DeserializeOwned;
+
 use crate::Envelope;
 
 /// Reads a JSONL file as raw lines, preserving each terminator (CRLF included).
@@ -23,6 +25,9 @@ pub fn read_lines(path: &Path) -> Result<Vec<String>, String> {
 
 /// Parses one raw line as an envelope, ignoring a trailing LF or CRLF.
 ///
+/// Content tokens that must never reach a content-free store or a rendered view.
+pub const FORBIDDEN_TOKENS: [&str; 5] = ["Anna", "CANARY-", "payload", "prompt", "\"text\""];
+
 /// A blank or malformed line yields `None`: the caller must count it as refused.
 #[must_use]
 pub fn parse_line(line: &str) -> Option<Envelope> {
@@ -58,6 +63,46 @@ pub fn read_envelopes(path: &Path) -> Result<JsonlReport, String> {
     let lines = read_lines(path)?;
     Ok(JsonlReport {
         entries: lines.iter().map(|line| parse_line(line)).collect(),
+    })
+}
+
+/// Parsed values from a content-free store, with counts of what was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContentFreeRead<T> {
+    /// Clean values in file order.
+    pub values: Vec<T>,
+    /// Malformed lines, counted rather than silently dropped.
+    pub refused: usize,
+    /// 1-based line numbers with forbidden content; the tokens themselves are never returned.
+    pub forbidden_lines: Vec<usize>,
+}
+
+/// Reads a content-free JSONL store.
+///
+/// Lines containing forbidden tokens are skipped before parsing: they must never reach a view or
+/// a report, and the offending token is never returned to the caller.
+///
+/// # Errors
+///
+/// Returns an error when the file cannot be read or is not valid UTF-8.
+pub fn read_content_free<T: DeserializeOwned>(path: &Path) -> Result<ContentFreeRead<T>, String> {
+    let mut values = Vec::new();
+    let mut refused = 0usize;
+    let mut forbidden_lines = Vec::new();
+    for (index, line) in read_lines(path)?.iter().enumerate() {
+        if FORBIDDEN_TOKENS.iter().any(|token| line.contains(token)) {
+            forbidden_lines.push(index + 1);
+            continue;
+        }
+        match serde_json::from_str::<T>(line.trim_end_matches(['\r', '\n'])) {
+            Ok(value) => values.push(value),
+            Err(_) => refused += 1,
+        }
+    }
+    Ok(ContentFreeRead {
+        values,
+        refused,
+        forbidden_lines,
     })
 }
 
@@ -132,6 +177,27 @@ mod tests {
         let file = path("missing.jsonl");
         let _ = fs::remove_file(&file);
         assert!(read_envelopes(&file).is_err());
+    }
+
+    #[test]
+    fn content_free_reader_skips_forbidden_and_counts_refused() {
+        let file = path("content-free.jsonl");
+        let _ = fs::remove_file(&file);
+        let clean = capture_text("Synthetic: call Bob", Timestamp(OffsetDateTime::UNIX_EPOCH))
+            .expect("synthetic capture");
+        let clean_line = serde_json::to_string(&Envelope::new(Object::Task(clean)).expect("valid"))
+            .expect("serialise");
+        fs::write(
+            &file,
+            format!("{clean_line}\nnot json\n{{\"payload\":\"CANARY-1-1 hidden\"}}\n"),
+        )
+        .expect("write");
+
+        let read = read_content_free::<Envelope>(&file).expect("read");
+        assert_eq!(read.values.len(), 1);
+        assert_eq!(read.refused, 1);
+        assert_eq!(read.forbidden_lines, [3]);
+        fs::remove_file(&file).expect("cleanup");
     }
 
     #[test]

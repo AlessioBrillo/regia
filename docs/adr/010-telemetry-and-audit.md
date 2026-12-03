@@ -27,9 +27,12 @@ Constraint: audit access is itself authorized and auditable.
 ## Evidence
 
 The minimal, content-free record shape is defined in
-[`core/domain/src/audit.rs`](../../core/domain/src/audit.rs): actor, action, decision, policy version, result and source
-references only. No storage, retention, access-control or telemetry-backend claim follows from that shape; the
-decision remains pending.
+[`core/domain/src/audit.rs`](../../core/domain/src/audit.rs): actor, action, target circle, decision, approver (when an
+approval was given), policy version, result and source references only. The demo verifier scopes audit and reminder
+records to the declared circle and re-applies the approver rule after deserialisation; the read-only
+[`inspect` views](../../core/domain/src/synthetic/inspect.rs) render identifiers, times and counts without content.
+This is evidence for AR-04, AR-07 and AR-12 at the domain/demo level only. No storage, retention, access-control or
+telemetry-backend claim follows from the shape or the views; the decision remains pending.
 
 ## Consequences
 

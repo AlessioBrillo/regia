@@ -31,6 +31,8 @@ docs:
 
 # Cerchio sintetico usato sia in cattura sia in query: nessun dato reale, nessuna decisione su policy.
 DEMO_CIRCLE := "01a21ee0-d408-7000-8000-000000000001"
+# Proprietario demo dei reminder: coincide con il --principal predefinito di `act`.
+DEMO_OWNER := "01a21ee0-d408-7000-8000-000000000002"
 
 # Demo end-to-end su dati sintetici: cattura e query citata con vista ristretta al cerchio.
 # Non è un prodotto e non ratifica ADR.
@@ -66,6 +68,15 @@ verify-store store="target/demo-store.jsonl":
 verify store="target/demo-store.jsonl" audit="target/demo-audit.jsonl" reminder="target/demo-reminders.jsonl":
     cargo run -p regia-domain --features synthetic --example verify -- --store {{store}} --circle {{DEMO_CIRCLE}} --audit-store {{audit}} --reminder-store {{reminder}} --raw target/verify-raw.txt
 
+# Vista read-only dell'audit della cerchia demo: nessuna scrittura, nessun contenuto.
+audit store="target/demo-audit.jsonl":
+    cargo run -p regia-domain --features synthetic --example audit -- --audit-store {{store}} --circle {{DEMO_CIRCLE}}
+
+# Vista read-only dei reminder della cerchia e del proprietario demo: nessuna scrittura.
+# Per un istante riproducibile passare --now a `cargo run` diretto.
+reminders store="target/demo-reminders.jsonl":
+    cargo run -p regia-domain --features synthetic --example reminders -- --reminder-store {{store}} --circle {{DEMO_CIRCLE}} --owner {{DEMO_OWNER}}
+
 # Entry point della slice: esegue la parte non interattiva e stampa i passi che richiedono una persona.
 # Nessun auto-approve. Gli store sono in append: per una corsa pulita passa un tag nuovo (per esempio `just slice 2`),
 # così non serve cancellare file con comandi shell-specific.
@@ -79,6 +90,8 @@ slice tag="1":
     @echo "  cargo run -p regia-domain --features synthetic --example act -- --store target/slice-{{tag}}-store.jsonl --circle {{DEMO_CIRCLE}} --audit-store target/slice-{{tag}}-audit.jsonl --reminder-store target/slice-{{tag}}-reminders.jsonl --q anna --policy allow --due-at 2027-01-01T00:00:00Z"
     @echo "  (sostituire la data con un istante futuro in formato RFC 3339)"
     @echo "  just verify target/slice-{{tag}}-store.jsonl target/slice-{{tag}}-audit.jsonl target/slice-{{tag}}-reminders.jsonl"
+    @echo "  just audit target/slice-{{tag}}-audit.jsonl"
+    @echo "  just reminders target/slice-{{tag}}-reminders.jsonl"
 
 # Verifica ripetibile della slice su dati sintetici: esito pass/fail e RAW in target/.
 # Cross-platform: chiama l'integration test, senza bash né cargo annidato.
