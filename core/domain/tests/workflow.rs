@@ -321,6 +321,25 @@ fn execution_revalidates_expiry_proposal_binding_and_policy_context() {
 }
 
 #[test]
+fn requester_cannot_approve_their_own_proposal() {
+    let policy = PolicyContextHash::new("policy-a").unwrap();
+    let fingerprint = ProposalHash::new("proposal-a").unwrap();
+    let mut workflow = Workflow::new(proposal(CircleId::new(), &policy));
+    evaluate(&mut workflow, &context(100, &fingerprint, &policy));
+
+    let mut approval = approval_for(&workflow, &fingerprint, 150, 500);
+    approval.approver = workflow.proposal().requester;
+    assert_eq!(
+        workflow.transition(
+            &WorkflowEvent::Approved { approval },
+            &context(200, &fingerprint, &policy)
+        ),
+        Err(TransitionError::SelfApproval)
+    );
+    assert_ne!(workflow.state(), WorkflowState::Approved);
+}
+
+#[test]
 fn proposal_validity_window_closes_before_execution() {
     let policy = PolicyContextHash::new("policy-a").unwrap();
     let fingerprint = ProposalHash::new("proposal-a").unwrap();

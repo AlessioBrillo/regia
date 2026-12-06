@@ -313,6 +313,9 @@ pub enum TransitionError {
     /// A required approval is missing; an inconsistent state is denied.
     #[error("no approval is attached to this workflow")]
     ApprovalMissing,
+    /// The requester tried to approve their own proposal.
+    #[error("the requester cannot approve their own proposal")]
+    SelfApproval,
 }
 
 /// A proposal together with the state derived from it.
@@ -459,6 +462,9 @@ impl Workflow {
         approval: &Approval,
         ctx: &TransitionContext<'_>,
     ) -> Result<(), TransitionError> {
+        if approval.approver == self.proposal.requester {
+            return Err(TransitionError::SelfApproval);
+        }
         if approval.at >= approval.expires_at {
             return Err(TransitionError::InvalidApprovalWindow);
         }
