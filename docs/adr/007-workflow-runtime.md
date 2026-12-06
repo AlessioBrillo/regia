@@ -16,7 +16,7 @@ B. Temporal or an equivalent durable-execution runtime.
 
 ## Evaluation method
 
-Spike WF-01 (report §4.7, not to be confused with workflow WF-01 of §5.1): input → extraction → approval → simulated external side effect → timeout → retry → reconciliation, on both. Compare recovery, timers, human waits, versioning, payload handling and operational cost.
+Spike WFE-01 (report §4.7, where it is called WF-01; not to be confused with workflow WF-01 of §5.1): input → extraction → approval → simulated external side effect → timeout → retry → reconciliation, on both. Compare recovery, timers, human waits, versioning, payload handling and operational cost.
 
 ## Decision
 
@@ -26,10 +26,13 @@ Constraint: idempotency of external effects is required with either choice.
 
 ## Evidence
 
-None yet. The `WF-03` state machine fixed by report §5.3 is implemented as a reference specification in
+None valid yet. The `WF-03` state machine fixed by report §5.3 is implemented as a reference specification in
 [`core/domain/src/workflow.rs`](../../core/domain/src/workflow.rs), with domain-level tests for cases W-02, W-05 and W-06.
-This records no choice between alternatives A and B; experiment plan:
-[WFE-01](../experiments/WFE-01-workflow-runtime.md) (planned, not executed).
+WFE-01 increment 1 ran on 2026-12-06 and was **withdrawn** the same day: W-03/W-04 never retried or duplicated a
+delivery, and its frozen rules were not followed (see the
+[withdrawal note](../experiments/wfe-01/results-increment-1-2026-12-06.md)). It is not evidence for either
+alternative. This records no choice between alternatives A and B; experiment plan:
+[WFE-01](../experiments/WFE-01-workflow-runtime.md).
 
 ## Consequences
 

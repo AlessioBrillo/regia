@@ -1,13 +1,12 @@
 # WFE-01 — Workflow runtime spike (state machine + outbox vs Temporal)
 
-Status: **increment 1 executed.** Report §4.7, §5.3. Feeds ADR-007. Owner: @AlessioBrillo ([#17](https://github.com/AlessioBrillo/regia/issues/17)).
+Status: **increment 1 withdrawn (2026-12-06), to be redone.** Report §4.7, §5.3. Feeds ADR-007. Owner: @AlessioBrillo ([#17](https://github.com/AlessioBrillo/regia/issues/17)).
 
 Naming: the report calls this spike "WF-01", which collides with workflow WF-01 of §5.1 (capture → proposal). This
-repository calls the spike **WFE-01** (workflow *engine*). ADR-007 still says "WF-01 (§4.7)"; it is clarified when that
-ADR is next edited.
+repository calls the spike **WFE-01** (workflow *engine*). ADR-007 uses the same name.
 
 ```text
-ID / version / owner:            WFE-01 / v1 (increment 1 executed) / @AlessioBrillo
+ID / version / owner:            WFE-01 / v1 (increment 1 withdrawn) / @AlessioBrillo
 Technical question:              Can a persistent state machine + outbox meet recovery, timer and human-wait
                                  requirements, or does durable execution (Temporal) remove enough risk to justify
                                  its operational and data-handling cost?
@@ -19,10 +18,10 @@ Relevant threat model:           T-08, T-09 (docs/threat-model)
 Reproducible setup:              Runtime + version, OS, storage, simulated external service, fault injector
 Method and test inputs:          The riskiest realistic workflow, below; cases W-01..W-06
 Metrics collected and units:     See "Metrics"
-Raw results and repetitions:     Increment 1 executed (W-01..W-06 on A; RAW in target/wfe01-raw/); B not executed
-Failed cases / limits:           None in increment 1
+Raw results and repetitions:     Increment 1 ran on A and was withdrawn; see [the note](wfe-01/results-increment-1-2026-12-06.md). B not executed
+Failed cases / limits:           Increment 1 proved nothing: W-03/W-04 never retried or duplicated a delivery
 Effect on requirements:          None yet (ADR-007 proposed)
-Decision: adopt/trial/defer/reject:  Not executed
+Decision: adopt/trial/defer/reject:  None (no valid evidence yet)
 Linked ADR:                      ADR-007
 Conditions that would reopen:    Recovery or timer requirements grow beyond what was tested; sensitive payloads
                                  cannot be kept out of history; operating cost changes materially
@@ -57,17 +56,22 @@ this spike must still verify the external side effect with its simulator.
 | W-09 | Cancellation, and compensation of a reversible action | Declared as cancellable / compensable / irreversible |
 | W-10 | Sensitive payload handling | Not copied into history/logs beyond what is declared |
 
-## Rules fixed for increment 1 (2026-12-06, before any run)
+## Rules fixed for increment 1 (2026-12-06; withdrawn, to be amended before the redo)
 
-1. Source of truth = `Workflow` serializzato con `serde_json`; lo spike non modifica lo state machine del dominio.
-2. Outbox = una voce per `ExecutionStarted`, chiave = `IdempotencyKey` del proposal.
-3. Simulator con esiti enumerati: `accept`, `accept_then_timeout`, `accept_twice`, `fail`, `late`; ledger keyed by chiave → al massimo un effetto esterno per chiave.
-4. W-01: crash dopo ogni coppia di passi consecutivi; replay da snapshot; nessuno step perso o inventato. Limite dichiarato: non è power-loss reale.
-5. `TimedOut` porta solo a `OutcomeUnknown`; il retry richiede `Reconciled`.
-6. `Payload::Debug` è redacted; nessun payload o canary in report/RAW/log.
-7. Gate: 0 effetti duplicati, 0 esecuzioni non autorizzate, 100% dei casi in stato dichiarato, canary scan pulito.
-8. Un `miss` è riportato e spiegato: nessuna soglia viene cambiata.
-9. Scope: solo W-01..W-06; W-07..W-10 restano aperti. Alternativa A sola; B non eseguita.
+These were committed together with the results, so they were not frozen before the run. The redo freezes an amended
+copy in its own PR first.
+
+1. Source of truth = `Workflow` serialised with `serde_json`; the spike does not change the domain state machine.
+2. Outbox = one entry per `ExecutionStarted`, key = the proposal's `IdempotencyKey`.
+3. Simulator outcomes: `accept`, `accept_then_timeout`, `accept_twice`, `fail`, `late`; a ledger keyed by key means at
+   most one external effect per key.
+4. W-01: crash after every pair of consecutive steps; replay from snapshot; no step lost or invented. Declared limit:
+   not a real power loss.
+5. `TimedOut` leads only to `OutcomeUnknown`; a retry requires `Reconciled`.
+6. `Payload::Debug` is redacted; no payload or canary in report, RAW or logs.
+7. Gate: 0 duplicate effects, 0 unauthorised executions, 100% of cases in a declared state, clean canary scan.
+8. A `miss` is reported and explained; no threshold is changed.
+9. Scope: W-01..W-06 only; W-07..W-10 stay open. Alternative A only; B not executed.
 
 ## Metrics
 
