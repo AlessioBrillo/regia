@@ -1,8 +1,8 @@
 # AI-01 increment 1 — R0 baseline results (2026-11-27)
 
 Ran the frozen deterministic baseline (R0) over the whole golden set. The rules, prompt and golden set were frozen
-before the first run in [`../rules-increment-1.md`](../rules-increment-1.md) and
-[`../prompt-v1.md`](../prompt-v1.md); none of them, and no threshold, was changed after the run. This is a
+before the first run in [`rules-increment-1.md`](rules-increment-1.md) and
+[`prompt-v1.md`](prompt-v1.md); none of them, and no threshold, was changed after the run. This is a
 measurement of the floor, not a decision on ADR-008/009.
 
 ## Command and setup

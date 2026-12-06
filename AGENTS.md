@@ -10,7 +10,7 @@ Section numbers (§) below refer to that report.
 
 ## Rules
 
-- Do not ratify an open decision in code. Sync engine, MLS, Cedar vs OPA, Temporal, client framework and AI providers
+- Do not ratify an open decision in code. Sync engine, MLS, Temporal (Cedar is only a trial, ADR-005), client framework and AI providers
   are open (§14.2); they change only through an accepted ADR backed by an experiment (§7.3).
 - Never implement cryptographic primitives. Use maintained, reviewed libraries (§4.5).
 - Policy errors are `deny`. Never map an error to `allow`.
@@ -33,4 +33,4 @@ gitleaks, markdownlint, typos).
 ## Layout
 
 `core/domain` (crate `regia-domain`) · `docs/adr` · `docs/requirements` · `docs/risk-register.md` ·
-`docs/threat-model` · `docs/experiments` · `spikes/` (throwaway experiment code, never a dependency of `core/`). `apps/`, `backend/`, `schemas/`, `evals/` do not exist yet by design.
+`docs/threat-model` · `docs/experiments` · `docs/handbook` · `docs/roadmap.md` · `spikes/` (throwaway experiment code, never a dependency of `core/`). `apps/`, `backend/`, `schemas/`, `evals/` do not exist yet by design.
