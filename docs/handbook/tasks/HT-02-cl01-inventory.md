@@ -35,7 +35,7 @@ Stabilire cosa si può provare oggi di CL-01 e documentare il gap dei dispositiv
 ## Comandi
 
 ```sh
-cargo run -p regia-domain --example dat01 -- 42 small > dataset.jsonl
+cargo run -p regia-domain --features synthetic --example dat01 -- 42 small > dataset.jsonl
 cargo run -p regia-spike-dat01 --release --example bench -- 10
 ```
 
