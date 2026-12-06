@@ -1970,6 +1970,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "regia-spike-wfe01"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "regia-domain",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "time",
+]
+
+[[package]]
 name = "regorus"
 version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
