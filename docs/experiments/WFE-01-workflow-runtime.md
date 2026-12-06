@@ -1,13 +1,13 @@
 # WFE-01 — Workflow runtime spike (state machine + outbox vs Temporal)
 
-Status: **plan, not executed.** Report §4.7, §5.3. Feeds ADR-007. Owner: @AlessioBrillo ([#17](https://github.com/AlessioBrillo/regia/issues/17)).
+Status: **increment 1 executed.** Report §4.7, §5.3. Feeds ADR-007. Owner: @AlessioBrillo ([#17](https://github.com/AlessioBrillo/regia/issues/17)).
 
 Naming: the report calls this spike "WF-01", which collides with workflow WF-01 of §5.1 (capture → proposal). This
 repository calls the spike **WFE-01** (workflow *engine*). ADR-007 still says "WF-01 (§4.7)"; it is clarified when that
 ADR is next edited.
 
 ```text
-ID / version / owner:            WFE-01 / v1 (plan) / @AlessioBrillo
+ID / version / owner:            WFE-01 / v1 (increment 1 executed) / @AlessioBrillo
 Technical question:              Can a persistent state machine + outbox meet recovery, timer and human-wait
                                  requirements, or does durable execution (Temporal) remove enough risk to justify
                                  its operational and data-handling cost?
@@ -17,11 +17,11 @@ Initial hypothesis/alternatives: A  Persistent state machine + transactional out
                                  No alternative is preferred; Temporal is not introduced merely because an agent exists.
 Relevant threat model:           T-08, T-09 (docs/threat-model)
 Reproducible setup:              Runtime + version, OS, storage, simulated external service, fault injector
-Method and test inputs:          The riskiest realistic workflow, below; cases W-01..W-10
+Method and test inputs:          The riskiest realistic workflow, below; cases W-01..W-06
 Metrics collected and units:     See "Metrics"
-Raw results and repetitions:     Not executed
-Failed cases / limits:           Not executed
-Effect on requirements:          Not executed
+Raw results and repetitions:     Increment 1 executed (W-01..W-06 on A; RAW in target/wfe01-raw/); B not executed
+Failed cases / limits:           None in increment 1
+Effect on requirements:          None yet (ADR-007 proposed)
 Decision: adopt/trial/defer/reject:  Not executed
 Linked ADR:                      ADR-007
 Conditions that would reopen:    Recovery or timer requirements grow beyond what was tested; sensitive payloads
