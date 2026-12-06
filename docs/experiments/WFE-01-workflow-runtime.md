@@ -57,6 +57,18 @@ this spike must still verify the external side effect with its simulator.
 | W-09 | Cancellation, and compensation of a reversible action | Declared as cancellable / compensable / irreversible |
 | W-10 | Sensitive payload handling | Not copied into history/logs beyond what is declared |
 
+## Rules fixed for increment 1 (2026-12-06, before any run)
+
+1. Source of truth = `Workflow` serializzato con `serde_json`; lo spike non modifica lo state machine del dominio.
+2. Outbox = una voce per `ExecutionStarted`, chiave = `IdempotencyKey` del proposal.
+3. Simulator con esiti enumerati: `accept`, `accept_then_timeout`, `accept_twice`, `fail`, `late`; ledger keyed by chiave → al massimo un effetto esterno per chiave.
+4. W-01: crash dopo ogni coppia di passi consecutivi; replay da snapshot; nessuno step perso o inventato. Limite dichiarato: non è power-loss reale.
+5. `TimedOut` porta solo a `OutcomeUnknown`; il retry richiede `Reconciled`.
+6. `Payload::Debug` è redacted; nessun payload o canary in report/RAW/log.
+7. Gate: 0 effetti duplicati, 0 esecuzioni non autorizzate, 100% dei casi in stato dichiarato, canary scan pulito.
+8. Un `miss` è riportato e spiegato: nessuna soglia viene cambiata.
+9. Scope: solo W-01..W-06; W-07..W-10 restano aperti. Alternativa A sola; B non eseguita.
+
 ## Metrics
 
 | Metric | Unit |
