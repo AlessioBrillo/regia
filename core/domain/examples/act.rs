@@ -302,21 +302,52 @@ fn select_task(args: &Args) -> Result<Selection, String> {
     })
 }
 
+/// The hash of the proposal as it is now. A hash given on the command line stays opaque (demo mode,
+/// flagged in the output); otherwise it is recomputed, never copied from an earlier value.
+fn rehash(workflow: &Workflow, fixed: Option<&ProposalHash>) -> Result<ProposalHash, String> {
+    match fixed {
+        Some(hash) => Ok(hash.clone()),
+        None => proposal_fingerprint(workflow.proposal())
+            .map_err(|e| format!("cannot derive proposal hash: {e}")),
+    }
+}
+
+/// Asks the person at the terminal; anything but `y` withholds the approval.
+fn ask_approval() -> Result<bool, String> {
+    print!("approve this action? [y/N] ");
+    io::stdout()
+        .flush()
+        .map_err(|e| format!("cannot flush stdout: {e}"))?;
+    let mut answer = String::new();
+    io::stdin()
+        .read_line(&mut answer)
+        .map_err(|e| format!("cannot read approval: {e}"))?;
+    Ok(answer.trim().eq_ignore_ascii_case("y"))
+}
+
 /// Advances the reference state machine; a denial is never mapped to an allow.
+///
+/// Time and the proposal hash are read again at every step, so an approval left waiting at the
+/// prompt expires for real and the hash checked before execution comes from the proposal itself.
 fn drive(
     workflow: &mut Workflow,
-    ctx: &TransitionContext<'_>,
+    clock: &dyn Fn() -> Timestamp,
+    hash_of: &dyn Fn(&Workflow) -> Result<ProposalHash, String>,
+    policy_hash: &PolicyContextHash,
     policy: PolicyChoice,
     approver: PrincipalId,
-    proposal_hash: &ProposalHash,
-    target_circle: CircleId,
     output: &mut String,
 ) -> Result<(AuditDecision, AuditResult), String> {
     macro_rules! step {
         ($event:expr) => {{
             let event = $event;
+            let ctx = TransitionContext {
+                now: clock(),
+                proposal_hash: &hash_of(workflow)?,
+                policy_context_hash: policy_hash,
+            };
             workflow
-                .transition(&event, ctx)
+                .transition(&event, &ctx)
                 .map_err(|e| format!("transition refused: {e}"))?;
             let _ = writeln!(output, "event: {event:?}  state: {:?}", workflow.state());
         }};
@@ -334,21 +365,14 @@ fn drive(
         }
         PolicyChoice::Allow => {
             step!(WorkflowEvent::ApprovalRequired);
-            print!("approve this action? [y/N] ");
-            io::stdout()
-                .flush()
-                .map_err(|e| format!("cannot flush stdout: {e}"))?;
-            let mut answer = String::new();
-            io::stdin()
-                .read_line(&mut answer)
-                .map_err(|e| format!("cannot read approval: {e}"))?;
-            if answer.trim().eq_ignore_ascii_case("y") {
+            if ask_approval()? {
+                let approved_at = clock();
                 let approval = Approval {
                     approver,
-                    at: ctx.now,
-                    expires_at: Timestamp(ctx.now.0 + Duration::minutes(5)),
-                    proposal_hash: proposal_hash.clone(),
-                    target_circle,
+                    at: approved_at,
+                    expires_at: Timestamp(approved_at.0 + Duration::minutes(5)),
+                    proposal_hash: hash_of(workflow)?,
+                    target_circle: workflow.proposal().target_circle,
                 };
                 step!(WorkflowEvent::Approved { approval });
                 step!(WorkflowEvent::ExecutionStarted);
@@ -434,6 +458,7 @@ fn prepare(task: &Task, args: &Args, now: Timestamp) -> Result<Prepared, String>
 /// The facts a caller needs to render, written to the audit store without content.
 struct Outcome {
     now: Timestamp,
+    at: Timestamp,
     requester: PrincipalId,
     approver: PrincipalId,
     action_id: ObjectId,
@@ -451,6 +476,7 @@ struct Outcome {
 fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
     let Outcome {
         now,
+        at,
         requester,
         approver,
         action_id,
@@ -467,7 +493,7 @@ fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
     // An allow is reached only through an explicit approval; a deny records no approver.
     let audit_approver = (decision == AuditDecision::Allow).then_some(approver);
     let audit = AuditEvent::new(AuditRecord {
-        at: now,
+        at,
         actor: requester,
         action: action_id,
         target_circle,
@@ -507,10 +533,8 @@ fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
     let _ = writeln!(output, "id: {action_id}");
     let _ = writeln!(output, "circle: {target_circle}");
     let _ = writeln!(output, "principal: {requester}");
-    let approver_label = match audit_approver {
-        Some(value) => value.to_string(),
-        None => "none".to_owned(),
-    };
+    let approver_label =
+        audit_approver.map_or_else(|| "none".to_owned(), |value| value.to_string());
     let _ = writeln!(output, "approver: {approver_label}");
     let _ = writeln!(output, "state: {state:?}");
     let _ = writeln!(output, "decision: {decision:?}  result: {result:?}");
@@ -605,32 +629,30 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let ctx = TransitionContext {
-        now,
-        proposal_hash: &proposal_hash,
-        policy_context_hash: &policy_hash,
-    };
+    let clock = || Timestamp(OffsetDateTime::now_utc());
+    let fixed = args.proposal_hash.is_some().then_some(&proposal_hash);
+    let hash_of = |w: &Workflow| rehash(w, fixed);
     let mut output = String::new();
-    let (decision, result) = match drive(
+    let driven = drive(
         &mut workflow,
-        &ctx,
+        &clock,
+        &hash_of,
+        &policy_hash,
         args.policy,
         args.approver,
-        &proposal_hash,
-        target_circle,
         &mut output,
-    ) {
-        Ok(v) => v,
-        Err(e) => {
-            eprintln!("act: {e}");
-            return ExitCode::FAILURE;
-        }
+    );
+    // A refusal is a deny and is audited like any other decision: no silent exit.
+    let (decision, result, failure) = match driven {
+        Ok((decision, result)) => (decision, result, None),
+        Err(e) => (AuditDecision::Deny, AuditResult::NotAttempted, Some(e)),
     };
 
     if let Err(e) = finish(
         &args,
         Outcome {
             now,
+            at: clock(),
             requester,
             approver: args.approver,
             action_id,
@@ -646,6 +668,10 @@ fn main() -> ExitCode {
         },
     ) {
         eprintln!("act: {e}");
+        return ExitCode::FAILURE;
+    }
+    if let Some(e) = failure {
+        eprintln!("act: {e} (denied and audited)");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
