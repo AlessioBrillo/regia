@@ -1,6 +1,6 @@
 [package]
 name = "regia-domain"
-description = "Regia domain core: typed IDs, confidentiality labels, server visibility and provenance."
+description = "Regia domain core: typed IDs, confidentiality labels, server visibility, provenance, objects, workflow state machine, audit and reminders."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -54,6 +54,22 @@ required-features = ["synthetic"]
 
 [[example]]
 name = "reminders"
+required-features = ["synthetic"]
+
+[[test]]
+name = "slice"
+required-features = ["synthetic"]
+
+[[test]]
+name = "reminder"
+required-features = ["synthetic"]
+
+[[test]]
+name = "fingerprint"
+required-features = ["synthetic"]
+
+[[test]]
+name = "slice_check"
 required-features = ["synthetic"]
 
 [lints]

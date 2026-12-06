@@ -16,8 +16,9 @@ test:
 # Stessi controlli Rust del gate, senza Docker.
 rust-checks:
     cargo fmt --all --check
-    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo clippy --workspace --all-targets --features regia-domain/synthetic --locked -- -D warnings
     cargo test --workspace --locked
+    cargo test -p regia-domain --features synthetic --locked
     cargo doc --workspace --no-deps --locked
 
 # Il gate vero: richiede Docker attivo (vedi .woodpecker/ci.yml).
