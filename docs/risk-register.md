@@ -19,6 +19,10 @@ Source: technical report v1.0 §11. Probability and impact are initial estimates
 | R-13 | Vision SLOs/thresholds unrealistic or unmeasured | Med-high | Med-high | No baseline or metric definition | Formal measurement protocol; recalibrate before claiming support | — |
 | R-14 | The graph becomes an unevolvable universal schema | Medium | High | Many generic types, special-case queries | Bounded contexts, explicit types, versioned schema, real use cases | 001, 002 |
 | R-15 | Unofficial integrations or over-broad scopes | Medium | High | Tokens with unnecessary permissions; fragile APIs | Official channels, minimal scopes, sandbox, expiry, terms review | — |
+| R-16 | An object is filed in the wrong area | Medium | Medium | Findable only in the wrong view; silent re-filing | Area is proposed with evidence and confirmed by the user; misfiling rate measured in AI-01 increment 2 | 008 |
+| R-17 | Voice capture leaks or is wrongly transcribed | Medium | High | Audio or transcript outside the device; wrong text acted on | Local offline STT only (`--network none`), transcript is the auditable intermediate, audio treated as sensitive derived data, WER measured in VOX-01 | 009 |
+| R-18 | Cloud model provider receives sensitive input | Low | High | Non-synthetic or restricted input reaches R4 | Router blocks canary, `restricted` and `secret` from any cloud runtime; synthetic input only; key from the environment | 008, 009 |
+| R-19 | Dependency advisories are ignored | Medium | Medium | chrono unmaintained advisories ignored in `deny.toml` | Documented ignore with no safe upgrade; re-check at each gate | — |
 
 ## Real data gate (report §11.1)
 

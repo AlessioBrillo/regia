@@ -1,6 +1,6 @@
 # Handbook del collaboratore
 
-Questa cartella è la parte **versionata** del materiale per chi entra nel progetto. Il paper di benvenuto, in linguaggio semplice, ha una [sorgente versionata](paper.md) da incollare in un Google Doc o esportare in PDF: `LINK AL DOC DA INSERIRE`. Se i due testi dissentono, **vale questo repo**: il Doc spiega, qui sono le regole.
+Questa cartella è la parte **versionata** del materiale per chi entra nel progetto. Il paper di benvenuto, in linguaggio semplice, ha una [sorgente versionata](paper.md) da incollare in un Google Doc o esportare in PDF: (link al Doc non ancora pubblicato). Se i due testi dissentono, **vale questo repo**: il Doc spiega, qui sono le regole.
 
 ## Stato
 
@@ -23,12 +23,12 @@ Il ruolo è **maintainer part-time** (2-4 ore a settimana). Le decisioni archite
 1. **Solo dati sintetici** finché il punto G3 non è deciso. Nessun dato personale in issue, PR, fixture, log o prompt.
 2. Ogni numero riportato deve avere un comando, le versioni degli strumenti e il RAW grezzo.
 3. Un errore di policy è `deny`: non trasformare un errore in un permissivo.
-4. Le scelte aperte (sync engine, MLS, Cedar vs OPA, Temporal, client framework, provider AI) non si chiudono a voce: servono un esperimento e un ADR.
+4. Le scelte aperte (sync engine, MLS, Cedar (in prova, ADR-005), Temporal, client framework, provider AI) non si chiudono a voce: servono un esperimento e un ADR.
 5. Ogni commit è firmato (GPG o SSH) e porta `Signed-off-by` (`git commit -s`).
 
 ## Primo giorno
 
-1. Leggi [CONTRIBUTING.md](../CONTRIBUTING.md) e il paper esterno.
+1. Leggi [CONTRIBUTING.md](../../CONTRIBUTING.md) e il paper esterno.
 2. Prendi la card `HT-01` in `docs/handbook/tasks/`.
 3. Segui la card, non improvvisare: se manca qualcosa, apri un'issue e chiedi.
 
