@@ -1,3 +1,7 @@
+//! WFE-01 increment 1 cases W-01..W-06 (withdrawn: W-03/W-04 never retry or duplicate; see docs/experiments/wfe-01/).
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use regia_domain::{
     ActionProposal, ActionType, Approval, ApprovalRequirement, CircleId, IdempotencyKey, ObjectId,
     Payload, PolicyContextHash, PrincipalId, ProposalHash, Reversibility, RiskClass, SourceId,
@@ -76,7 +80,7 @@ fn setup_workflow(key: &str) -> (WorkflowRunner, ProposalHash, PolicyContextHash
 
 #[test]
 fn w01_crash_resume() {
-    let (mut runner, fingerprint, policy) = setup_workflow("w01");
+    let (runner, fingerprint, policy) = setup_workflow("w01");
     let ctx = context(250, &fingerprint, &policy);
     let path = "target/wfe01-snapshot.json";
 
@@ -153,7 +157,7 @@ fn w05_approval_expires() {
 
 #[test]
 fn w06_policy_changed() {
-    let (mut runner, fingerprint, policy) = setup_workflow("w06");
+    let (mut runner, fingerprint, _) = setup_workflow("w06");
     let new_policy = PolicyContextHash::new("policy-b").unwrap();
     let ctx = context(250, &fingerprint, &new_policy);
     let mut simulator = ExternalSimulator::new();
