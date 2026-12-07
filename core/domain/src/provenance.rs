@@ -22,6 +22,13 @@ pub enum Locator {
         /// Exclusive end.
         end: u32,
     },
+    /// Time span `[start_ms, end_ms)` in an audio recording, in milliseconds.
+    TimeSpan {
+        /// Inclusive start.
+        start_ms: u32,
+        /// Exclusive end.
+        end_ms: u32,
+    },
 }
 
 /// A pointer from a value back to the source it was derived from.

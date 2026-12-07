@@ -80,10 +80,18 @@ fn assertion_name(assertion: Assertion) -> &'static str {
     }
 }
 
+/// `mm:ss.mmm` for a position in a recording.
+fn clock(ms: u32) -> String {
+    format!("{:02}:{:02}.{:03}", ms / 60_000, ms / 1000 % 60, ms % 1000)
+}
+
 fn format_locator(locator: Option<Locator>) -> String {
     match locator {
         Some(Locator::Page(page)) => format!("page {page}"),
         Some(Locator::CharSpan { start, end }) => format!("chars {start}..{end}"),
+        Some(Locator::TimeSpan { start_ms, end_ms }) => {
+            format!("voice {}-{}", clock(start_ms), clock(end_ms))
+        }
         Some(_) => "unknown".to_owned(),
         None => "none".to_owned(),
     }

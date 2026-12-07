@@ -99,3 +99,9 @@ slice tag="1":
 # Non è un prodotto, non ratifica ADR e non cambia soglie: controlla solo invarianti.
 slice-check:
     cargo test -p regia-domain --features synthetic --test slice_check -- --nocapture
+
+# Voce -> slice: trascrive un wav (16 kHz mono) con STT locale offline, poi lo cattura con la citazione temporale.
+# Richiede `spikes/vox01/scripts/setup.sh` (una volta, con rete) e Docker. Non sceglie un runtime: vedi VOX-01.
+voice wav lang runtime="whisper:base":
+    cargo run -p regia-spike-vox01 --release --example run -- --runtime {{runtime}} --wav {{wav}} --lang {{lang}} --transcripts-dir target/voice
+    cargo run -p regia-domain --features synthetic --example capture -- --transcript target/voice/$(basename {{wav}} .wav).json --store target/demo-store.jsonl --circle {{DEMO_CIRCLE}}
