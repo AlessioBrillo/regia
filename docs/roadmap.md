@@ -74,6 +74,11 @@ the same policy engine and source of truth. AR-16 is the G2 slice target. Nothin
 - **AI-01 runs:** R3 (Ollama) on the Arch box; R4 (Mistral EU) with synthetic input only, key from the environment.
   The router still blocks canary, `restricted` and `secret` cases from any cloud runtime.
 
+## Owner decision (2026-12-06)
+
+[VOX-01](experiments/VOX-01-voice-capture.md) is opened before the AI-01 R3/R4 runs, because voice is what makes the slice
+usable by a person. AI-01 increment 1 stays open. The STT runtime is not chosen: whisper.cpp and Vosk are compared.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced
