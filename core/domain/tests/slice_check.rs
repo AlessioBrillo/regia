@@ -16,11 +16,11 @@ use std::{
 use regia_domain::{
     Approval, AreaId, Assertion, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId,
     Confidentiality, Envelope, Object, ObjectId, PolicyContextHash, PolicyVersion, PrincipalId,
-    ProposalHash, Provenance, ReadDecision, ReadView, Reminder, ReminderRecord, Reversibility,
-    RiskClass, Task, Timestamp, TransitionContext, Withheld, Workflow, WorkflowEvent,
-    WorkflowState, policy_context_fingerprint, proposal_fingerprint, should_remind,
+    ProposalHash, ReadDecision, ReadView, Reminder, ReminderRecord, Reversibility, RiskClass, Task,
+    Timestamp, TransitionContext, Withheld, Workflow, WorkflowEvent, WorkflowState,
+    policy_context_fingerprint, proposal_fingerprint, should_remind,
     synthetic::{
-        ActionDraft, CaptureError, capture_text_in_circle, confirm_area,
+        ActionDraft, CaptureError, capture_text_in_circle, confirm_proposed,
         inspect::{inspect_audit, inspect_reminders},
         jsonl::{append_line, read_envelopes, read_lines},
         propose_action_for_task, propose_area, search_envelopes,
@@ -52,13 +52,11 @@ fn capture_and_review(raw: &Path, circle: CircleId) -> (Task, AreaId) {
     let proposed_fact = proposed.header.area.as_ref().expect("proposed area fact");
     assert_eq!(proposed_fact.assertion, Assertion::Proposed);
     assert!(proposed_fact.provenance.sources().next().is_some());
-    let confirmed = confirm_area(&captured, area, "chosen by user").expect("confirmed area");
+    let confirmed = confirm_proposed(&proposed).expect("confirmed area");
     let confirmed_fact = confirmed.header.area.as_ref().expect("confirmed area fact");
     assert_eq!(confirmed_fact.assertion, Assertion::Confirmed);
-    assert!(matches!(
-        confirmed_fact.provenance,
-        Provenance::Unsourced { .. }
-    ));
+    assert_eq!(confirmed_fact.provenance, proposed_fact.provenance);
+    assert!(confirmed_fact.provenance.sources().next().is_some());
     note(
         raw,
         format!("area: {area} [confirmed], proposal cites the capture"),

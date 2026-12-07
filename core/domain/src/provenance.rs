@@ -26,6 +26,7 @@ pub enum Locator {
 
 /// A pointer from a value back to the source it was derived from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct SourceRef {
     /// The source.
     pub source: SourceId,
