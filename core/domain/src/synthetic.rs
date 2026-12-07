@@ -481,6 +481,40 @@ pub fn capture_text_in_circle(
     circle: CircleId,
     captured_at: Timestamp,
 ) -> Result<Task, CaptureError> {
+    build_task(text, circle, captured_at, SourceId::new())
+}
+
+/// Like [`capture_text_in_circle`], but also returns the [`Source`] object the task cites, so the
+/// citation points at something that exists (AR-06).
+///
+/// # Errors
+///
+/// Same as [`capture_text_in_circle`].
+pub fn capture_text_with_source(
+    text: &str,
+    circle: CircleId,
+    captured_at: Timestamp,
+    captured_by: PrincipalId,
+) -> Result<(Source, Task), CaptureError> {
+    let source = Source {
+        id: SourceId::new(),
+        circle,
+        kind: SourceKind::Text,
+        captured_at,
+        captured_by,
+        confidentiality: Confidentiality::Circle,
+        server_visibility: ServerVisibility::EndToEndEncrypted,
+    };
+    let task = build_task(text, circle, captured_at, source.id)?;
+    Ok((source, task))
+}
+
+fn build_task(
+    text: &str,
+    circle: CircleId,
+    captured_at: Timestamp,
+    source: SourceId,
+) -> Result<Task, CaptureError> {
     if text.trim().is_empty() {
         return Err(CaptureError::BlankText);
     }
@@ -490,7 +524,7 @@ pub fn capture_text_in_circle(
     // `Locator::CharSpan` counts characters, not bytes: Italian text is non-ASCII.
     let end = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
     let source_ref = SourceRef {
-        source: SourceId::new(),
+        source,
         locator: Some(Locator::CharSpan { start: 0, end }),
         captured_at: captured_at.0,
     };
@@ -528,6 +562,9 @@ pub enum AreaError {
     /// A person's own choice still needs a stated reason.
     #[error("an area confirmation needs a non-blank reason")]
     BlankReason,
+    /// Only a proposed area can be confirmed as it stands.
+    #[error("the task has no proposed area to confirm")]
+    NotProposed,
 }
 
 /// Proposes an area for a captured task, citing the source of the captured text.
@@ -556,6 +593,22 @@ pub fn propose_area(task: &Task, area: AreaId) -> Result<Task, AreaError> {
         confidence: None,
     });
     Ok(proposed)
+}
+
+/// Confirms the area that was proposed, keeping the evidence the proposal cited (AR-06).
+///
+/// # Errors
+///
+/// [`AreaError::NotProposed`] when the task has no area, or its area is already confirmed.
+pub fn confirm_proposed(task: &Task) -> Result<Task, AreaError> {
+    let mut confirmed = task.clone();
+    match confirmed.header.area.as_mut() {
+        Some(area) if area.assertion == Assertion::Proposed => {
+            area.assertion = Assertion::Confirmed;
+            Ok(confirmed)
+        }
+        _ => Err(AreaError::NotProposed),
+    }
 }
 
 /// Confirms an area chosen by a person, recording the explicit reason for having no source.
@@ -1064,6 +1117,37 @@ mod tests {
         assert_eq!(fact.assertion, Assertion::Confirmed);
         assert!(matches!(fact.provenance, Provenance::Unsourced { .. }));
         assert!(Envelope::new(Object::Task(confirmed)).is_ok());
+    }
+
+    #[test]
+    fn capture_with_source_cites_a_source_that_exists() {
+        let at = Timestamp(OffsetDateTime::UNIX_EPOCH);
+        let circle = CircleId::new();
+        let (source, task) =
+            capture_text_with_source("Synthetic: call Anna", circle, at, PrincipalId::new())
+                .unwrap();
+        assert_eq!(
+            task.title.provenance.sources().next().unwrap().source,
+            source.id
+        );
+        assert_eq!(source.circle, circle);
+        assert_eq!(source.kind, SourceKind::Text);
+        assert!(Envelope::new(Object::Source(source)).is_ok());
+    }
+
+    #[test]
+    fn confirming_the_proposal_keeps_its_evidence() {
+        let at = Timestamp(OffsetDateTime::UNIX_EPOCH);
+        let task = capture_text("Synthetic: call Anna", at).unwrap();
+        let cited = task.title.provenance.sources().next().unwrap().clone();
+        assert_eq!(confirm_proposed(&task), Err(AreaError::NotProposed));
+
+        let proposed = propose_area(&task, AreaId::new()).unwrap();
+        let confirmed = confirm_proposed(&proposed).unwrap();
+        let fact = confirmed.header.area.as_ref().unwrap();
+        assert_eq!(fact.assertion, Assertion::Confirmed);
+        assert_eq!(fact.provenance.sources().next(), Some(&cited));
+        assert_eq!(confirm_proposed(&confirmed), Err(AreaError::NotProposed));
     }
 
     #[test]

@@ -11,8 +11,8 @@ use std::{
 };
 
 use regia_domain::{
-    CircleId, Envelope, Object, Timestamp,
-    synthetic::{capture_text_in_circle, jsonl::append_line},
+    CircleId, Envelope, Object, PrincipalId, Timestamp,
+    synthetic::{capture_text_with_source, jsonl::append_line},
 };
 use time::OffsetDateTime;
 
@@ -80,31 +80,38 @@ fn main() -> ExitCode {
     let text = text.trim_end_matches(['\r', '\n']);
 
     let circle = circle.unwrap_or_else(CircleId::new);
-    let task = match capture_text_in_circle(text, circle, Timestamp(OffsetDateTime::now_utc())) {
-        Ok(t) => t,
+    // Synthetic demo: the capturing principal is not a stored identity, so each capture gets a new one.
+    let captured = capture_text_with_source(
+        text,
+        circle,
+        Timestamp(OffsetDateTime::now_utc()),
+        PrincipalId::new(),
+    );
+    let (source, task) = match captured {
+        Ok(pair) => pair,
         Err(e) => {
             eprintln!("capture: refused: {e}");
             return ExitCode::FAILURE;
         }
     };
     let id = task.header.id;
-    let envelope = match Envelope::new(Object::Task(task)) {
-        Ok(e) => e,
-        Err(e) => {
-            eprintln!("capture: invalid object: {e}");
+    // Source first, so a reader of the store never sees a citation before what it cites.
+    for object in [Object::Source(source), Object::Task(task)] {
+        let line = match Envelope::new(object)
+            .map_err(|e| format!("invalid object: {e}"))
+            .and_then(|e| {
+                serde_json::to_string(&e).map_err(|e| format!("serialisation failed: {e}"))
+            }) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("capture: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        if let Err(e) = append_line(&store, &line) {
+            eprintln!("capture: {e}");
             return ExitCode::FAILURE;
         }
-    };
-    let line = match serde_json::to_string(&envelope) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("capture: serialisation failed: {e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    if let Err(e) = append_line(&store, &line) {
-        eprintln!("capture: {e}");
-        return ExitCode::FAILURE;
     }
     println!("captured {id} in circle {circle} -> {}", store.display());
     ExitCode::SUCCESS

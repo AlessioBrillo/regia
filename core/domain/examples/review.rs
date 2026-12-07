@@ -17,7 +17,7 @@ use std::{
 use regia_domain::{
     Area, AreaId, CircleId, Envelope, Object, ReadDecision, ReadView, Withheld,
     synthetic::{
-        confirm_area,
+        confirm_proposed,
         jsonl::{parse_line, read_lines},
         propose_area,
     },
@@ -212,7 +212,7 @@ fn review_line(
     if !ask_confirmation(&rendered)? {
         return Ok(LineOutcome::Skipped);
     }
-    let chosen = confirm_area(task, *area_id, "chosen by user")
+    let chosen = confirm_proposed(&proposed)
         .map_err(|e| format!("cannot confirm for {}: {e}", task.header.id))?;
     let envelope =
         Envelope::new(Object::Task(chosen)).map_err(|e| format!("invalid object: {e}"))?;

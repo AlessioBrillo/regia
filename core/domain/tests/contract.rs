@@ -72,6 +72,7 @@ const REFUSED: &[(&str, &str)] = &[
     ("event_ends_before_start", "ends before it starts"),
     ("extra_envelope_field", "unknown field `trace`"),
     ("extra_field", "unknown field `revision`"),
+    ("extra_source_ref_field", "unknown field `quote`"),
     ("future_schema_version", "unsupported schema version 1"),
     ("id_not_uuid_v7", "UUIDv7"),
     ("missing_provenance", "missing field `provenance`"),
