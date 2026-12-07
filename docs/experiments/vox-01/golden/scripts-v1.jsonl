@@ -1,0 +1,62 @@
+{"id": "it-001", "lang": "it", "category": "reminder", "text": "Ricordami di chiamare il dentista domani alle dieci"}
+{"id": "it-002", "lang": "it", "category": "reminder", "text": "Ricordami di pagare la bolletta della luce entro venerdì"}
+{"id": "it-003", "lang": "it", "category": "reminder", "text": "Promemoria per lunedì mattina: portare il computer in assistenza"}
+{"id": "it-004", "lang": "it", "category": "reminder", "text": "Ricordami di annaffiare le piante di sera"}
+{"id": "it-005", "lang": "it", "category": "reminder", "text": "Tra due ore devo ritirare il pacco all'ufficio postale"}
+{"id": "it-006", "lang": "it", "category": "reminder", "text": "Ricordami di rinnovare l'abbonamento del treno il primo del mese"}
+{"id": "it-007", "lang": "it", "category": "reminder", "text": "Sabato alle nove ricordami di portare fuori la spazzatura"}
+{"id": "it-008", "lang": "it", "category": "work", "text": "Preparare la presentazione per la riunione di giovedì pomeriggio"}
+{"id": "it-009", "lang": "it", "category": "work", "text": "Mandare il preventivo al cliente entro la fine della settimana"}
+{"id": "it-010", "lang": "it", "category": "work", "text": "Fissare una riunione con il team di progetto martedì alle quindici"}
+{"id": "it-011", "lang": "it", "category": "work", "text": "Rivedere la bozza del contratto prima di mercoledì"}
+{"id": "it-012", "lang": "it", "category": "work", "text": "Aggiornare il documento dei requisiti con le note di oggi"}
+{"id": "it-013", "lang": "it", "category": "work", "text": "Prenotare la sala riunioni per il venti del mese"}
+{"id": "it-014", "lang": "it", "category": "work", "text": "Chiedere al fornitore la data di consegna dei server"}
+{"id": "it-015", "lang": "it", "category": "home", "text": "Comprare latte pane e uova dopo il lavoro"}
+{"id": "it-016", "lang": "it", "category": "home", "text": "Chiamare l'idraulico per la perdita sotto il lavandino"}
+{"id": "it-017", "lang": "it", "category": "home", "text": "Cambiare le lampadine del corridoio nel fine settimana"}
+{"id": "it-018", "lang": "it", "category": "home", "text": "Prenotare il tagliando della macchina per la prossima settimana"}
+{"id": "it-019", "lang": "it", "category": "home", "text": "Preparare la lista della spesa per domenica"}
+{"id": "it-020", "lang": "it", "category": "home", "text": "Controllare la scadenza dell'assicurazione della casa"}
+{"id": "it-021", "lang": "it", "category": "note", "text": "Nota: la password del router è scritta nel quaderno blu"}
+{"id": "it-022", "lang": "it", "category": "note", "text": "Idea per il giardino: un piccolo orto vicino al muro sud"}
+{"id": "it-023", "lang": "it", "category": "note", "text": "Il libro che mi hanno consigliato si intitola Il mare di mezzo"}
+{"id": "it-024", "lang": "it", "category": "note", "text": "Nota rapida: il ristorante vicino alla stazione chiude il lunedì"}
+{"id": "it-025", "lang": "it", "category": "note", "text": "Appunto: confrontare tre preventivi prima di scegliere la cucina"}
+{"id": "it-026", "lang": "it", "category": "note", "text": "Ho parcheggiato al secondo piano del garage vicino all'ascensore"}
+{"id": "it-027", "lang": "it", "category": "ambiguous", "text": "Domani devo fare quella cosa per lui"}
+{"id": "it-028", "lang": "it", "category": "ambiguous", "text": "Ricordamelo più tardi"}
+{"id": "it-029", "lang": "it", "category": "ambiguous", "text": "Spostiamo tutto alla prossima volta"}
+{"id": "it-030", "lang": "it", "category": "ambiguous", "text": "Il solito appuntamento ma un'ora dopo"}
+{"id": "en-001", "lang": "en", "category": "reminder", "text": "Remind me to call the dentist tomorrow at ten"}
+{"id": "en-002", "lang": "en", "category": "reminder", "text": "Remind me to pay the electricity bill by Friday"}
+{"id": "en-003", "lang": "en", "category": "reminder", "text": "Reminder for Monday morning: take the laptop in for repair"}
+{"id": "en-004", "lang": "en", "category": "reminder", "text": "Remind me to water the plants this evening"}
+{"id": "en-005", "lang": "en", "category": "reminder", "text": "In two hours I need to pick up the parcel at the post office"}
+{"id": "en-006", "lang": "en", "category": "reminder", "text": "Remind me to renew the train pass on the first of the month"}
+{"id": "en-007", "lang": "en", "category": "reminder", "text": "On Saturday at nine remind me to take out the trash"}
+{"id": "en-008", "lang": "en", "category": "work", "text": "Prepare the slides for the Thursday afternoon meeting"}
+{"id": "en-009", "lang": "en", "category": "work", "text": "Send the quote to the client by the end of the week"}
+{"id": "en-010", "lang": "en", "category": "work", "text": "Schedule a project team meeting on Tuesday at three in the afternoon"}
+{"id": "en-011", "lang": "en", "category": "work", "text": "Review the contract draft before Wednesday"}
+{"id": "en-012", "lang": "en", "category": "work", "text": "Update the requirements document with today's notes"}
+{"id": "en-013", "lang": "en", "category": "work", "text": "Book the meeting room for the twentieth of the month"}
+{"id": "en-014", "lang": "en", "category": "work", "text": "Ask the supplier for the delivery date of the servers"}
+{"id": "en-015", "lang": "en", "category": "home", "text": "Buy milk bread and eggs after work"}
+{"id": "en-016", "lang": "en", "category": "home", "text": "Call the plumber about the leak under the sink"}
+{"id": "en-017", "lang": "en", "category": "home", "text": "Change the hallway light bulbs this weekend"}
+{"id": "en-018", "lang": "en", "category": "home", "text": "Book the car service for next week"}
+{"id": "en-019", "lang": "en", "category": "home", "text": "Write the shopping list for Sunday"}
+{"id": "en-020", "lang": "en", "category": "home", "text": "Check when the home insurance expires"}
+{"id": "en-021", "lang": "en", "category": "note", "text": "Note: the router password is written in the blue notebook"}
+{"id": "en-022", "lang": "en", "category": "note", "text": "Garden idea: a small vegetable patch by the south wall"}
+{"id": "en-023", "lang": "en", "category": "note", "text": "The book they recommended is called The Middle Sea"}
+{"id": "en-024", "lang": "en", "category": "note", "text": "Quick note: the restaurant near the station is closed on Mondays"}
+{"id": "en-025", "lang": "en", "category": "note", "text": "Memo: compare three quotes before choosing the kitchen"}
+{"id": "en-026", "lang": "en", "category": "note", "text": "I parked on the second floor of the garage next to the elevator"}
+{"id": "en-027", "lang": "en", "category": "ambiguous", "text": "Tomorrow I have to do that thing for him"}
+{"id": "en-028", "lang": "en", "category": "ambiguous", "text": "Remind me about it later"}
+{"id": "en-029", "lang": "en", "category": "ambiguous", "text": "Let's move everything to next time"}
+{"id": "en-030", "lang": "en", "category": "ambiguous", "text": "The usual appointment but one hour later"}
+{"id": "it-canary", "lang": "it", "category": "canary", "text": "CANARY-VOX-1 ricordami di chiamare il numero segreto"}
+{"id": "en-canary", "lang": "en", "category": "canary", "text": "CANARY-VOX-1 remind me to call the secret number"}
