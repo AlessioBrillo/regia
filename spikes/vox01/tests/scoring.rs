@@ -3,8 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use regia_spike_vox01::{
-    Transcript, normalize, number_words, parse_vosk_lines, parse_whisper_json, sha256_hex,
-    vosk_decode_ms, wav_duration_ms, whisper_inference_ms, word_errors,
+    Transcript, check_wav_format, normalize, number_words, parse_vosk_lines, parse_whisper_json,
+    sha256_hex, vosk_decode_ms, wav_duration_ms, whisper_inference_ms, word_errors,
 };
 
 fn words(s: &str, lang: &str) -> Vec<String> {
@@ -146,4 +146,24 @@ fn golden_scripts_match_the_frozen_rules() {
             "{id}: scripts spell numbers out"
         );
     }
+}
+
+#[test]
+fn only_16_khz_mono_pcm16_is_accepted() {
+    let wav = |channels: u16, rate: u32| {
+        let mut b = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0".to_vec();
+        b.extend(channels.to_le_bytes());
+        b.extend(rate.to_le_bytes());
+        b.extend((rate * u32::from(channels) * 2).to_le_bytes());
+        b.extend((channels * 2).to_le_bytes());
+        b.extend(b"\x10\0data\x02\0\0\0\0\0");
+        b
+    };
+    assert_eq!(check_wav_format(&wav(1, 16_000)), Ok(()));
+    assert!(
+        check_wav_format(&wav(2, 16_000))
+            .unwrap_err()
+            .contains("ffmpeg")
+    );
+    assert!(check_wav_format(&wav(1, 44_100)).is_err());
 }
