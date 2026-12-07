@@ -453,6 +453,9 @@ pub enum CaptureError {
     /// A canary marker must never enter a local store (AR-04).
     #[error("canary text must not be captured")]
     CanaryInput,
+    /// A voice citation needs a time span that ends after it starts.
+    #[error("a voice time span must end after it starts")]
+    EmptySpan,
 }
 
 /// Captures synthetic text as one proposed `Task` whose header and title cite the text.
@@ -481,7 +484,7 @@ pub fn capture_text_in_circle(
     circle: CircleId,
     captured_at: Timestamp,
 ) -> Result<Task, CaptureError> {
-    build_task(text, circle, captured_at, SourceId::new())
+    build_task(text, circle, captured_at, SourceId::new(), None)
 }
 
 /// Like [`capture_text_in_circle`], but also returns the [`Source`] object the task cites, so the
@@ -505,7 +508,42 @@ pub fn capture_text_with_source(
         confidentiality: Confidentiality::Circle,
         server_visibility: ServerVisibility::EndToEndEncrypted,
     };
-    let task = build_task(text, circle, captured_at, source.id)?;
+    let task = build_task(text, circle, captured_at, source.id, None)?;
+    Ok((source, task))
+}
+
+/// Captures the transcript of a voice note: a `Source` of kind `Voice` and a task whose citation is the
+/// time span of the audio. The audio itself is never stored here; the transcript stays the auditable
+/// intermediate.
+///
+/// # Errors
+///
+/// [`CaptureError::EmptySpan`] when the span is empty or reversed, otherwise as
+/// [`capture_text_in_circle`] (a canary in the transcript is refused like typed text).
+pub fn capture_voice_in_circle(
+    transcript: &str,
+    span_ms: (u32, u32),
+    circle: CircleId,
+    captured_at: Timestamp,
+    captured_by: PrincipalId,
+) -> Result<(Source, Task), CaptureError> {
+    if span_ms.1 <= span_ms.0 {
+        return Err(CaptureError::EmptySpan);
+    }
+    let source = Source {
+        id: SourceId::new(),
+        circle,
+        kind: SourceKind::Voice,
+        captured_at,
+        captured_by,
+        confidentiality: Confidentiality::Circle,
+        server_visibility: ServerVisibility::EndToEndEncrypted,
+    };
+    let locator = Locator::TimeSpan {
+        start_ms: span_ms.0,
+        end_ms: span_ms.1,
+    };
+    let task = build_task(transcript, circle, captured_at, source.id, Some(locator))?;
     Ok((source, task))
 }
 
@@ -514,6 +552,7 @@ fn build_task(
     circle: CircleId,
     captured_at: Timestamp,
     source: SourceId,
+    locator: Option<Locator>,
 ) -> Result<Task, CaptureError> {
     if text.trim().is_empty() {
         return Err(CaptureError::BlankText);
@@ -525,7 +564,7 @@ fn build_task(
     let end = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
     let source_ref = SourceRef {
         source,
-        locator: Some(Locator::CharSpan { start: 0, end }),
+        locator: locator.or(Some(Locator::CharSpan { start: 0, end })),
         captured_at: captured_at.0,
     };
     let sourced = || Provenance::Sourced {
@@ -1133,6 +1172,53 @@ mod tests {
         assert_eq!(source.circle, circle);
         assert_eq!(source.kind, SourceKind::Text);
         assert!(Envelope::new(Object::Source(source)).is_ok());
+    }
+
+    #[test]
+    fn voice_capture_cites_a_time_span_of_a_voice_source() {
+        let at = Timestamp(OffsetDateTime::UNIX_EPOCH);
+        let circle = CircleId::new();
+        let (source, task) = capture_voice_in_circle(
+            "Synthetic: remind me to call Anna",
+            (3000, 7250),
+            circle,
+            at,
+            PrincipalId::new(),
+        )
+        .unwrap();
+        assert_eq!(source.kind, SourceKind::Voice);
+        let cited = task.title.provenance.sources().next().unwrap().clone();
+        assert_eq!(cited.source, source.id);
+        assert_eq!(
+            cited.locator,
+            Some(Locator::TimeSpan {
+                start_ms: 3000,
+                end_ms: 7250
+            })
+        );
+        let envelope = Envelope::new(Object::Task(task)).unwrap();
+        let found = search_envelopes([Some(&envelope)], "anna");
+        assert_eq!(found.matches.len(), 1);
+        assert_eq!(found.matches[0].sources[0].locator, cited.locator);
+    }
+
+    #[test]
+    fn voice_capture_refuses_a_canary_and_an_empty_span() {
+        let at = Timestamp(OffsetDateTime::UNIX_EPOCH);
+        let by = PrincipalId::new();
+        let circle = CircleId::new();
+        assert_eq!(
+            capture_voice_in_circle("CANARY-VOX-1 call", (0, 10), circle, at, by).unwrap_err(),
+            CaptureError::CanaryInput
+        );
+        assert_eq!(
+            capture_voice_in_circle("Synthetic: call", (10, 10), circle, at, by).unwrap_err(),
+            CaptureError::EmptySpan
+        );
+        assert_eq!(
+            capture_voice_in_circle("  ", (0, 10), circle, at, by).unwrap_err(),
+            CaptureError::BlankText
+        );
     }
 
     #[test]

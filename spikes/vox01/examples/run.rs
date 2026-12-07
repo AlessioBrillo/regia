@@ -2,7 +2,7 @@
 //!
 //! `cargo run -p regia-spike-vox01 --release --example run -- --runtime whisper:base --cond clean [--reps 3]
 //!  [--limit N] [--audio-dir target/vox01/audio] [--models-dir target/vox01/models] [--out raw.jsonl]
-//!  [--transcripts-dir DIR]`
+//!  [--transcripts-dir DIR]`, or `--wav FILE --lang it|en --transcripts-dir DIR` for one file (no scoring).
 //! Runtimes: `whisper:base`, `whisper:small`, `vosk:small`. Every transcription is `docker run --network none`
 //! with the audio mounted read-only. Setup (images, models, TTS audio) is `scripts/setup.sh`, which needs a network;
 //! this runner never does. The canary transcript is never written anywhere, only its error counts.
@@ -163,15 +163,31 @@ fn main() -> Result<(), String> {
     let whisper_image = std::env::var("VOX_WHISPER_IMAGE")
         .unwrap_or_else(|_| "ghcr.io/ggml-org/whisper.cpp:main".into());
     let vosk_image = std::env::var("VOX_VOSK_IMAGE").unwrap_or_else(|_| "regia-vox-vosk:1".into());
-    let audio_abs = fs::canonicalize(audio.join(&cond)).map_err(|e| format!("audio dir: {e}"))?;
+    // `--wav FILE --lang it|en` transcribes one file of your own (for `just voice`): no scoring.
+    let wav = arg("--wav").map(PathBuf::from);
+    let audio_dir = wav.as_ref().map_or_else(
+        || audio.join(&cond),
+        |w| w.parent().map(Path::to_path_buf).unwrap_or_default(),
+    );
+    let audio_abs = fs::canonicalize(audio_dir).map_err(|e| format!("audio dir: {e}"))?;
     let models_abs = fs::canonicalize(&models).map_err(|e| format!("models dir: {e}"))?;
 
-    let text = fs::read_to_string(&scripts).map_err(|e| e.to_string())?;
-    let rows: Vec<serde_json::Value> = text
-        .lines()
-        .take(limit)
-        .map(|l| serde_json::from_str(l).map_err(|e| e.to_string()))
-        .collect::<Result<_, _>>()?;
+    let rows: Vec<serde_json::Value> = if let Some(w) = &wav {
+        let stem = w
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .ok_or("--wav needs a file")?;
+        let lang = arg("--lang").ok_or("--wav needs --lang it|en")?;
+        vec![json!({"id": stem, "lang": lang, "category": "adhoc", "text": ""})]
+    } else {
+        fs::read_to_string(&scripts)
+            .map_err(|e| e.to_string())?
+            .lines()
+            .take(limit)
+            .map(|l| serde_json::from_str(l).map_err(|e| e.to_string()))
+            .collect::<Result<_, _>>()?
+    };
+    let reps = if wav.is_some() { 1 } else { reps };
     let mut raw = out_path
         .as_ref()
         .map(|p| fs::File::create(p).map_err(|e| e.to_string()))
@@ -259,6 +275,9 @@ fn main() -> Result<(), String> {
                 .map(|s: &Segment| s.text.as_str())
                 .collect::<Vec<_>>()
                 .join(" ");
+            if wav.is_some() {
+                println!("transcript: {hyp_text}");
+            }
             let (e, n) = word_errors(&reference, &normalize(&hyp_text, lang));
             let acc = errs.entry(lang.to_owned()).or_default();
             acc.0 += e;
@@ -292,6 +311,13 @@ fn main() -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             }
         }
+    }
+    if wav.is_some() {
+        return if crashes == 0 {
+            Ok(())
+        } else {
+            Err("transcription failed".into())
+        };
     }
     println!("runtime {runtime}  condition {cond}  runs {runs}  crashes {crashes}");
     for (lang, (e, n)) in &errs {
