@@ -31,6 +31,7 @@ required-features = ["synthetic"]
 [[example]]
 name = "capture"
 required-features = ["synthetic"]
+test = true
 
 [[example]]
 name = "query"

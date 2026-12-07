@@ -89,24 +89,37 @@ fn read_text(given: Option<String>) -> Result<String, String> {
     Ok(text.trim_end_matches(['\r', '\n']).to_owned())
 }
 
-/// A voice note: the segments joined into one text, and the span from the first start to the last end.
+/// A voice note: the non-blank segments joined into one text, and the span from the first start to the latest end.
 fn read_voice(path: &std::path::Path) -> Result<(String, (u32, u32)), String> {
     let raw = std::fs::read_to_string(path).map_err(|e| format!("cannot read transcript: {e}"))?;
     let file: TranscriptFile =
         serde_json::from_str(&raw).map_err(|e| format!("invalid transcript: {e}"))?;
-    let (first, last) = file
-        .segments
-        .first()
-        .zip(file.segments.last())
-        .ok_or("transcript has no segments")?;
-    let span = (first.start_ms, last.end_ms);
-    let text = file
-        .segments
+    join_segments(&file.segments)
+}
+
+/// Refuses segments that end before they start or go back in time: the cited span would be wrong.
+fn join_segments(segments: &[Segment]) -> Result<(String, (u32, u32)), String> {
+    let spoken: Vec<&Segment> = segments
+        .iter()
+        .filter(|s| !s.text.trim().is_empty())
+        .collect();
+    let first = spoken.first().ok_or("transcript has no spoken segments")?;
+    if spoken.iter().any(|s| s.end_ms < s.start_ms)
+        || spoken.windows(2).any(|w| w[1].start_ms < w[0].start_ms)
+    {
+        return Err("invalid transcript: segments are out of order".to_owned());
+    }
+    let end = spoken
+        .iter()
+        .map(|s| s.end_ms)
+        .max()
+        .unwrap_or(first.end_ms);
+    let text = spoken
         .iter()
         .map(|s| s.text.trim())
         .collect::<Vec<_>>()
         .join(" ");
-    Ok((text, span))
+    Ok((text, (first.start_ms, end)))
 }
 
 fn main() -> ExitCode {
@@ -168,4 +181,30 @@ fn main() -> ExitCode {
     }
     println!("captured {id} in circle {circle} -> {}", store.display());
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn seg(start_ms: u32, end_ms: u32, text: &str) -> Segment {
+        Segment {
+            start_ms,
+            end_ms,
+            text: text.to_owned(),
+        }
+    }
+
+    #[test]
+    fn segments_are_joined_without_blanks_and_must_be_ordered() {
+        let ok = [
+            seg(0, 500, " "),
+            seg(500, 900, "call"),
+            seg(800, 850, "Anna"),
+        ];
+        assert_eq!(join_segments(&ok), Ok(("call Anna".to_owned(), (500, 900))));
+        assert!(join_segments(&[seg(900, 950, "b"), seg(100, 200, "a")]).is_err());
+        assert!(join_segments(&[seg(200, 100, "a")]).is_err());
+        assert!(join_segments(&[seg(0, 10, "  ")]).is_err());
+    }
 }
