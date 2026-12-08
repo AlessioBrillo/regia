@@ -25,7 +25,9 @@ Constraint: publish a device/OS support matrix and a deterministic fallback.
 
 ## Evidence
 
-None yet.
+Voice only: [VOX-01 increment 1](../experiments/vox-01/results-increment-1.md) (2026-12-08). On one desktop with TTS audio,
+Vosk small passed the speed gate and whisper.cpp base and small did not; a spoken canary was not detected in Italian.
+Other task families: none yet.
 
 ## Consequences
 

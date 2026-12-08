@@ -1,13 +1,13 @@
 # VOX-01 — Voice capture (local, offline speech-to-text)
 
-Status: **plan; rules frozen in [`vox-01/rules-increment-1.md`](vox-01/rules-increment-1.md); nothing executed.**
+Status: **increment 1 executed 2026-12-08 ([results](vox-01/results-increment-1.md)); gate 3 missed for Italian; human readings pending.** Rules: [`vox-01/rules-increment-1.md`](vox-01/rules-increment-1.md).
 Feeds ADR-009 (providers and runtimes) and AR-16 (one capture surface, voice or text). Owner: @AlessioBrillo.
 
 Scheduling: the owner opened this card on 2026-12-06, **before** the AI-01 R3/R4 runs, because voice is what makes the
 slice usable by a person. AI-01 increment 1 stays open; this does not close or replace it.
 
 ```text
-ID / version / owner:            VOX-01 / v1 (rules frozen, not executed) / @AlessioBrillo
+ID / version / owner:            VOX-01 / v1 (increment 1 executed) / @AlessioBrillo
 Technical question:              Can a local, offline speech-to-text runtime turn short Italian and English voice notes
                                  into text accurate and fast enough to feed the existing capture -> review -> cited
                                  query slice, without the audio leaving the device?
@@ -21,9 +21,9 @@ Reproducible setup:              Docker containers with `--network none`; images
 Method and test inputs:          62 synthetic scripts (golden/scripts-v1.jsonl), rendered with an offline TTS in two
                                  conditions (clean, noisy); plus human readings of the same scripts (metric only)
 Metrics collected and units:     WER (%), inference RTF (s/s), cold wall time (s), peak RAM (MiB), model size (MiB)
-Raw results and repetitions:     Not executed
-Failed cases / limits:           Not executed
-Effect on requirements:          None yet
+Raw results and repetitions:     1116 runs, 3 per file; vox-01/raw-increment-1/
+Failed cases / limits:           Italian spoken canary not detected; whisper.cpp too slow; shared machine
+Effect on requirements:          AR-16 feasible with local STT; R-17 stays open
 Decision: adopt/trial/defer/reject:  None
 Linked ADR:                      ADR-009
 Conditions that would reopen:    A runtime or model release changes the figures materially; real device audio behaves
