@@ -263,6 +263,24 @@ pub fn vosk_decode_ms(stderr: &str) -> Option<f64> {
         .find_map(|l| l.strip_prefix("decode_ms=")?.trim().parse().ok())
 }
 
+/// The rules fix the input to 16 kHz mono PCM16; another format would silently degrade a runtime.
+///
+/// # Errors
+/// Not a WAV file or another format; the message says how to convert it.
+pub fn check_wav_format(bytes: &[u8]) -> Result<(), String> {
+    wav_duration_ms(bytes)?;
+    // PCM (1), 1 channel, 16000 Hz, 32000 bytes/s, block 2, 16 bit.
+    let wanted: &[u8] = &[1, 0, 1, 0, 0x80, 0x3e, 0, 0, 0, 0x7d, 0, 0, 2, 0, 16, 0];
+    let fmt = bytes.windows(4).position(|w| w == b"fmt ");
+    if fmt.and_then(|i| bytes.get(i + 8..i + 24)) == Some(wanted) {
+        return Ok(());
+    }
+    Err(
+        "not 16 kHz mono PCM16; convert with: ffmpeg -i IN -ar 16000 -ac 1 -c:a pcm_s16le OUT.wav"
+            .to_owned(),
+    )
+}
+
 /// Audio duration in ms from a RIFF/WAVE file: scans chunks for `fmt ` and `data` (PCM only).
 ///
 /// # Errors

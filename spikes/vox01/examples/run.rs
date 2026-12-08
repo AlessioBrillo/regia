@@ -5,7 +5,8 @@
 //!  [--transcripts-dir DIR]`, or `--wav FILE --lang it|en --transcripts-dir DIR` for one file (no scoring).
 //! Runtimes: `whisper:base`, `whisper:small`, `vosk:small`. Every transcription is `docker run --network none`
 //! with the audio mounted read-only. Setup (images, models, TTS audio) is `scripts/setup.sh`, which needs a network;
-//! this runner never does. The canary transcript is never written anywhere, only its error counts.
+//! this runner never does. The canary transcript is never written anywhere: only its error counts and whether the
+//! marker word was heard. A speed gate without a timing for every run is `NO DATA` and exits non-zero.
 
 #![allow(
     clippy::unwrap_used,
@@ -27,8 +28,8 @@ use std::{
 };
 
 use regia_spike_vox01::{
-    Segment, Transcript, normalize, parse_vosk_lines, parse_whisper_json, sha256_hex,
-    vosk_decode_ms, wav_duration_ms, whisper_inference_ms, word_errors,
+    Segment, Transcript, check_wav_format, normalize, parse_vosk_lines, parse_whisper_json,
+    sha256_hex, vosk_decode_ms, wav_duration_ms, whisper_inference_ms, word_errors,
 };
 use serde_json::json;
 
@@ -161,7 +162,9 @@ fn main() -> Result<(), String> {
         .split_once(':')
         .ok_or("runtime needs a model: whisper:base")?;
     let whisper_image = std::env::var("VOX_WHISPER_IMAGE")
-        .unwrap_or_else(|_| "ghcr.io/ggml-org/whisper.cpp:main".into());
+        .unwrap_or_else(|_| {
+        "ghcr.io/ggml-org/whisper.cpp@sha256:3035ceb84e41a5b80466faeb92fc154d3ed2325ccb6b17d1369bf5afbbe68597".into()
+    });
     let vosk_image = std::env::var("VOX_VOSK_IMAGE").unwrap_or_else(|_| "regia-vox-vosk:1".into());
     // `--wav FILE --lang it|en` transcribes one file of your own (for `just voice`): no scoring.
     let wav = arg("--wav").map(PathBuf::from);
@@ -178,6 +181,10 @@ fn main() -> Result<(), String> {
             .and_then(|s| s.to_str())
             .ok_or("--wav needs a file")?;
         let lang = arg("--lang").ok_or("--wav needs --lang it|en")?;
+        // Reaches a `sh -c` line below, and Vosk would silently use English for anything else.
+        if lang != "it" && lang != "en" {
+            return Err("--lang must be it or en".to_owned());
+        }
         vec![json!({"id": stem, "lang": lang, "category": "adhoc", "text": ""})]
     } else {
         fs::read_to_string(&scripts)
@@ -200,6 +207,7 @@ fn main() -> Result<(), String> {
 
     // (lang) -> samples for the scoreboard
     let mut errs: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+    let mut by_category: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
     let (mut rtf, mut wall, mut ram, mut crashes, mut runs) = (vec![], vec![], 0.0_f64, 0, 0);
     let mut command_logged = false;
     for row in &rows {
@@ -210,6 +218,7 @@ fn main() -> Result<(), String> {
         );
         let wav_path = audio_abs.join(format!("{id}.wav"));
         let bytes = fs::read(&wav_path).map_err(|e| format!("{id}.wav: {e}"))?;
+        check_wav_format(&bytes).map_err(|e| format!("{id}.wav: {e}"))?;
         let audio_ms = wav_duration_ms(&bytes)?;
         let reference = normalize(row["text"].as_str().unwrap(), lang);
         for rep in 0..reps {
@@ -217,7 +226,7 @@ fn main() -> Result<(), String> {
             let in_audio = format!("/audio/{id}.wav");
             let (args, run, segs, inference) = if kind == "whisper" {
                 let sh = format!(
-                    "whisper-cli -m /models/ggml-{model}.bin -l {lang} -f {in_audio} -oj -of /tmp/o >&2 && cat /tmp/o.json"
+                    "whisper-cli -t {CPUS} -m /models/ggml-{model}.bin -l {lang} -f {in_audio} -oj -of /tmp/o >&2 && cat /tmp/o.json"
                 );
                 let tail = [
                     "--entrypoint".into(),
@@ -275,11 +284,21 @@ fn main() -> Result<(), String> {
                 .map(|s: &Segment| s.text.as_str())
                 .collect::<Vec<_>>()
                 .join(" ");
+            let heard = normalize(&hyp_text, lang);
+            let marker = heard.iter().any(|w| w == "canary");
             if wav.is_some() {
+                if marker {
+                    return Err("refused: canary marker heard, nothing written".to_owned());
+                }
                 println!("transcript: {hyp_text}");
             }
-            let (e, n) = word_errors(&reference, &normalize(&hyp_text, lang));
+            let (e, n) = word_errors(&reference, &heard);
             let acc = errs.entry(lang.to_owned()).or_default();
+            acc.0 += e;
+            acc.1 += n;
+            let acc = by_category
+                .entry((lang.to_owned(), cat.to_owned()))
+                .or_default();
             acc.0 += e;
             acc.1 += n;
             if let Some(ms) = inference {
@@ -290,7 +309,7 @@ fn main() -> Result<(), String> {
             emit(
                 json!({"id": id, "lang": lang, "category": cat, "rep": rep, "status": "ok", "errors": e,
                 "ref_words": n, "audio_ms": audio_ms, "wall_ms": run.wall_ms, "inference_ms": inference,
-                "peak_mib": run.peak_mib}),
+                "peak_mib": run.peak_mib, "marker_heard": (cat == "canary").then_some(marker)}),
             );
             // The canary is scored but its transcript is never stored.
             if rep == reps - 1
@@ -326,16 +345,33 @@ fn main() -> Result<(), String> {
             100.0 * *e as f64 / (*n).max(1) as f64
         );
     }
+    for ((lang, cat), (e, n)) in &by_category {
+        println!(
+            "  {lang}/{cat}: WER {:.1}% ({e}/{n} words)",
+            100.0 * *e as f64 / (*n).max(1) as f64
+        );
+    }
     let median_rtf = pct(&rtf, 0.5);
+    let timed_all = runs > 0 && rtf.len() == runs;
     println!(
         "  inference RTF median {median_rtf:.3} p95 {:.3}  [gate: median <= 1.0 -> {}]",
         pct(&rtf, 0.95),
-        if median_rtf <= 1.0 { "ok" } else { "TOO SLOW" }
+        match (timed_all, median_rtf <= 1.0) {
+            (false, _) => "NO DATA",
+            (true, true) => "ok",
+            (true, false) => "TOO SLOW",
+        }
     );
     println!(
         "  cold wall time p50 {:.1}s p95 {:.1}s  peak RAM (sampled) {ram:.0} MiB",
         pct(&wall, 0.5),
         pct(&wall, 0.95)
     );
+    if !timed_all {
+        return Err(format!(
+            "{} of {runs} runs have no timing",
+            runs - rtf.len()
+        ));
+    }
     Ok(())
 }
