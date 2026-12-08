@@ -56,6 +56,7 @@ CRY-01, POL-01, WFE-01, CL-01 as they land).
 | T-11 | Backups and logs holding deleted or unencrypted data | Redaction by default, no content in telemetry attributes, retention bounded, deletion reaches backups or is documented as not reaching them | Log-leak tests AR-12; restore-and-delete exercise (§8.2 gate 5) | R-11 | 010 | open |
 | T-12 | Legitimate user with excessive privileges | Least privilege, roles from the policy taxonomy, privileged access audited and itself auditable | POL-01 negative matrix; audit review | R-03 | 005 | open |
 | T-13 | Data loss, corruption or partial restore | Verified export/import round-trip, crash-safe writes, rebuildable indexes, tested restore | DAT-01 S-07/S-11; export round-trip AR-11 | R-01 | 002, 003 | open |
+| T-14 | Voice note leaves the device, or is wrongly transcribed and acted on | Local offline STT only; audio never copied into the store; transcript is the reviewable intermediate with a time-span citation; actions still need approval. A spoken marker is not reliably detected in the transcript | [VOX-01](../experiments/VOX-01-voice-capture.md), HT-09 | R-17 | 009 | open |
 
 ## Plaintext map (report §4.5)
 

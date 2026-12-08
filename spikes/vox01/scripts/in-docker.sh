@@ -40,9 +40,11 @@ case "$mode" in
     lang="${2:?it or en}"
     stem="$(basename "$wav" .wav)"
     sync_inputs
+    # A voice recording must not stay behind in the volume, also when the transcription fails or is refused.
+    trap 'docker run --rm -v "$VOL:$MNT" rust:1.98.1 rm -f "$MNT/adhoc/$stem.wav"' EXIT
     docker run --rm -i -v "$VOL:$MNT" rust:1.98.1 sh -c "cat > '$MNT/adhoc/$stem.wav'" < "$wav"
     runner --runtime "${3:-whisper:base}" --wav "$MNT/adhoc/$stem.wav" --lang "$lang" --transcripts-dir target/voice
-    in_container sh -c "rm '$MNT/adhoc/$stem.wav'; cargo run -q --locked -p regia-domain --features synthetic \
+    in_container sh -c "cargo run -q --locked -p regia-domain --features synthetic \
       --example capture -- --transcript 'target/voice/$stem.json' --store target/demo-store.jsonl --circle $CIRCLE"
     ;;
   bench)
