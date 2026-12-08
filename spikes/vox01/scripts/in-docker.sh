@@ -22,7 +22,7 @@ in_container() {
   tty=""
   [ -t 0 ] && tty="-t"
   docker run --rm -i $tty -v "$HOST:/src" -v "$VOL:$MNT" -v regia-target:/tgt \
-    -v regia-cargo:/usr/local/cargo/registry -v /var/run/docker.sock:/var/run/docker.sock \
+    -v regia-cargo:/usr/local/cargo/registry -v regia-rustup:/usr/local/rustup -v /var/run/docker.sock:/var/run/docker.sock \
     -e CARGO_TARGET_DIR=/tgt -w /src regia-vox-runner:1 "$@"
 }
 runner() {

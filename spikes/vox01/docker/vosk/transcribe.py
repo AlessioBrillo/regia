@@ -1,4 +1,4 @@
-"""Prints one Vosk Result() JSON per line on stdout and `decode_ms=<n>` on stderr. Usage: transcribe.py MODEL WAV"""
+"""Prints one Vosk Result() JSON per line (Vosk returns indented JSON, so it is re-serialised) on stdout and `decode_ms=<n>` on stderr. Usage: transcribe.py MODEL WAV"""
 import json
 import sys
 import time
@@ -18,6 +18,6 @@ with wave.open(wav_path, "rb") as wav:
         if not data:
             break
         if rec.AcceptWaveform(data):
-            print(rec.Result(), flush=True)
-    print(rec.FinalResult(), flush=True)
+            print(json.dumps(json.loads(rec.Result())), flush=True)
+    print(json.dumps(json.loads(rec.FinalResult())), flush=True)
     print(f"decode_ms={(time.perf_counter() - start) * 1000:.1f}", file=sys.stderr)

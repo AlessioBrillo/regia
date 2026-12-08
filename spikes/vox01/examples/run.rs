@@ -226,7 +226,7 @@ fn main() -> Result<(), String> {
             let in_audio = format!("/audio/{id}.wav");
             let (args, run, segs, inference) = if kind == "whisper" {
                 let sh = format!(
-                    "whisper-cli -m /models/ggml-{model}.bin -l {lang} -f {in_audio} -oj -of /tmp/o >&2 && cat /tmp/o.json"
+                    "whisper-cli -t {CPUS} -m /models/ggml-{model}.bin -l {lang} -f {in_audio} -oj -of /tmp/o >&2 && cat /tmp/o.json"
                 );
                 let tail = [
                     "--entrypoint".into(),

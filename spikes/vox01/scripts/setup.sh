@@ -12,13 +12,19 @@ mkdir -p "$OUT/models" "$OUT/audio"
 docker build -t regia-vox-vosk:1 spikes/vox01/docker/vosk
 docker build -t regia-vox-piper:1 spikes/vox01/docker/piper
 docker pull "$WHISPER"
+# A cut transfer must not leave a file that the next run takes for complete: resume into .part, then rename.
+fetch() {
+  [ -f "$2" ] && return 0
+  curl -fL --no-progress-meter --retry 10 --retry-all-errors --speed-limit 1000 --speed-time 30 -C -     -o "$2.part" "$1"
+  mv "$2.part" "$2"
+}
 for m in base small; do
-  [ -f "$OUT/models/ggml-$m.bin" ] || curl -fL -o "$OUT/models/ggml-$m.bin" \
-    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m.bin"
+  fetch "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m.bin" "$OUT/models/ggml-$m.bin"
 done
 for m in vosk-model-small-it-0.22 vosk-model-small-en-us-0.15; do
-  [ -d "$OUT/models/$m" ] || { curl -fL -o "$OUT/$m.zip" "https://alphacephei.com/vosk/models/$m.zip" \
-    && (cd "$OUT/models" && unzip -q "../$m.zip"); }
+  [ -d "$OUT/models/$m" ] && continue
+  fetch "https://alphacephei.com/vosk/models/$m.zip" "$OUT/$m.zip"
+  rm -rf "$OUT/unzip" && unzip -q "$OUT/$m.zip" -d "$OUT/unzip" && mv "$OUT/unzip/$m" "$OUT/models/"
 done
 docker run --rm -v "$HOST/docs/experiments/vox-01/golden:/in:ro" -v "$HOST/$OUT/audio:/out" regia-vox-piper:1 \
   /in/scripts-v1.jsonl /out
