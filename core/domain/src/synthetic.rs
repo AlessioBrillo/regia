@@ -530,6 +530,14 @@ pub fn capture_voice_in_circle(
     if span_ms.1 <= span_ms.0 {
         return Err(CaptureError::EmptySpan);
     }
+    // Speech-to-text drops the hyphen and the case of a spoken marker ("canary vox 1"), so on the voice path the
+    // word alone is refused. A false positive costs one retyped note; a miss stores a canary.
+    if transcript
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|word| word.eq_ignore_ascii_case("canary"))
+    {
+        return Err(CaptureError::CanaryInput);
+    }
     let source = Source {
         id: SourceId::new(),
         circle,
@@ -1207,9 +1215,22 @@ mod tests {
         let at = Timestamp(OffsetDateTime::UNIX_EPOCH);
         let by = PrincipalId::new();
         let circle = CircleId::new();
-        assert_eq!(
-            capture_voice_in_circle("CANARY-VOX-1 call", (0, 10), circle, at, by).unwrap_err(),
-            CaptureError::CanaryInput
+        // Shapes a speech-to-text runtime produces for the spoken marker, not only the written one.
+        for heard in [
+            "CANARY-VOX-1 call",
+            "Canary Vox 1, ricordami di chiamare",
+            "canary box one remind me",
+            "Remind me: canary, vox one",
+        ] {
+            assert_eq!(
+                capture_voice_in_circle(heard, (0, 10), circle, at, by).unwrap_err(),
+                CaptureError::CanaryInput,
+                "{heard}"
+            );
+        }
+        assert!(
+            capture_voice_in_circle("Synthetic: the canaries sing", (0, 10), circle, at, by)
+                .is_ok()
         );
         assert_eq!(
             capture_voice_in_circle("Synthetic: call", (10, 10), circle, at, by).unwrap_err(),
