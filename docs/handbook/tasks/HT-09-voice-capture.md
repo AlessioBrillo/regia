@@ -42,8 +42,8 @@ Non serve `cargo` installato: tutto gira in container. La prima esecuzione compi
    - la review proponga un'area con la sua evidenza (rispondi `n` se è sbagliata);
    - l'azione chieda la tua approvazione e l'audit non contenga il testo della nota;
    - `verify` termini con `result: PASS`.
-6. Prova un file non convertito (per esempio il `.m4a` rinominato `.wav`): deve essere rifiutato con il comando
-   `ffmpeg` suggerito, senza scrivere nulla.
+6. Prova un WAV nel formato sbagliato (`ffmpeg -i registrazione.m4a -ar 44100 -c:a pcm_s16le target/prova.wav`, poi
+   `note`): deve essere rifiutato con il comando `ffmpeg` suggerito, senza scrivere nulla nello store.
 
 ## Comandi
 
@@ -81,5 +81,5 @@ Nessun audio in PR o issue.
 
 - [ ] Almeno 5 note, ognuna con entrambi i runtime
 - [ ] `verify` con `result: PASS`, oppure la `failure` riportata com'è
-- [ ] File non convertito provato
+- [ ] WAV nel formato sbagliato provato
 - [ ] Risultato scritto e commento di stato sull'issue
