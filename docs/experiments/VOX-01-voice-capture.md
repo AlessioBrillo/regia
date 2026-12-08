@@ -15,7 +15,7 @@ Linked vision requirement:       AR-16 (voice or text input); AR-04, AR-05; R-17
 Initial hypothesis/alternatives: A  whisper.cpp, multilingual models `base` and `small`
                                  B  Vosk, small Italian and small English models
                                  No alternative is preferred. Cloud STT is out of scope for this card.
-Relevant threat model:           Audio and transcripts are sensitive derived data (docs/threat-model, voice row)
+Relevant threat model:           Audio and transcripts are sensitive derived data (docs/threat-model, T-14)
 Reproducible setup:              Docker containers with `--network none`; images and models pinned by digest/sha256
                                  in the RAW; CPU only; machine and limits recorded per run
 Method and test inputs:          62 synthetic scripts (golden/scripts-v1.jsonl), rendered with an offline TTS in two
