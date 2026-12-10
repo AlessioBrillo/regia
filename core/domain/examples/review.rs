@@ -18,7 +18,7 @@ use regia_domain::{
     Area, AreaId, CircleId, Envelope, Object, ReadDecision, ReadView, Withheld,
     synthetic::{
         confirm_proposed,
-        jsonl::{parse_line, read_lines},
+        jsonl::{parse_line, read_lines, rewrite_lines},
         propose_area,
     },
 };
@@ -133,40 +133,6 @@ fn ask_confirmation(rendered: &str) -> Result<bool, String> {
     Ok(answer.trim().eq_ignore_ascii_case("y"))
 }
 
-fn rewrite_store(
-    store: &Path,
-    lines: &[String],
-    replacements: &HashMap<usize, String>,
-) -> Result<(), String> {
-    // Untouched lines keep their original bytes and terminators (CRLF included).
-    let updated = lines
-        .iter()
-        .enumerate()
-        .map(|(i, line)| {
-            replacements
-                .get(&i)
-                .cloned()
-                .unwrap_or_else(|| line.clone())
-        })
-        .collect::<String>();
-    let temp = PathBuf::from(format!("{}.{}.tmp", store.display(), std::process::id()));
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(&temp)
-        .map_err(|e| format!("cannot write {}: {e}", temp.display()))?;
-    file.write_all(updated.as_bytes())
-        .map_err(|e| format!("cannot write {}: {e}", temp.display()))?;
-    file.sync_all()
-        .map_err(|e| format!("cannot sync {}: {e}", temp.display()))?;
-    drop(file);
-    fs::rename(&temp, store).map_err(|e| {
-        let _ = fs::remove_file(&temp);
-        format!("cannot replace {}: {e}", store.display())
-    })
-}
-
 enum LineOutcome {
     Refused,
     Withheld,
@@ -264,15 +230,7 @@ fn main() -> ExitCode {
             LineOutcome::NoProposal => no_proposal += 1,
             LineOutcome::Skipped => skipped += 1,
             LineOutcome::Confirmed(new_line) => {
-                // Keep the terminator of the line being replaced.
-                let ending = if line.ends_with("\r\n") {
-                    "\r\n"
-                } else if line.ends_with('\n') {
-                    "\n"
-                } else {
-                    ""
-                };
-                replacements.insert(index, format!("{new_line}{ending}"));
+                replacements.insert(index, new_line);
                 confirmed += 1;
             }
         }
@@ -280,7 +238,7 @@ fn main() -> ExitCode {
 
     // Never touch the store when nothing was confirmed: an empty store must stay empty.
     if !replacements.is_empty()
-        && let Err(e) = rewrite_store(&args.store, &lines, &replacements)
+        && let Err(e) = rewrite_lines(&args.store, &lines, &replacements)
     {
         eprintln!("review: {e}");
         return ExitCode::FAILURE;

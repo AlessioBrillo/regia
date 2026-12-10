@@ -3,7 +3,13 @@
 //! A malformed line is a refusal and is counted, never silently dropped. These helpers
 //! read and append files; they are not a storage or sync decision (ADR-002/003 stay open).
 
-use std::{fs, io::Write as _, path::Path};
+use std::{
+    collections::HashMap,
+    fs,
+    hash::BuildHasher,
+    io::Write as _,
+    path::{Path, PathBuf},
+};
 
 use serde::de::DeserializeOwned;
 
@@ -23,11 +29,11 @@ pub fn read_lines(path: &Path) -> Result<Vec<String>, String> {
     Ok(text.split_inclusive('\n').map(str::to_owned).collect())
 }
 
-/// Parses one raw line as an envelope, ignoring a trailing LF or CRLF.
-///
 /// Content tokens that must never reach a content-free store or a rendered view.
 pub const FORBIDDEN_TOKENS: [&str; 5] = ["Anna", "CANARY-", "payload", "prompt", "\"text\""];
 
+/// Parses one raw line as an envelope, ignoring a trailing LF or CRLF.
+///
 /// A blank or malformed line yields `None`: the caller must count it as refused.
 #[must_use]
 pub fn parse_line(line: &str) -> Option<Envelope> {
@@ -120,6 +126,48 @@ pub fn append_line(path: &Path, line: &str) -> Result<(), String> {
     writeln!(file, "{line}").map_err(|e| format!("cannot append {}: {e}", path.display()))
 }
 
+/// Replaces lines of a store read with [`read_lines`], atomically (temp file, sync, rename).
+///
+/// `replacements` maps a line index to its new content without terminator; the replaced line keeps its
+/// own terminator and untouched lines keep their original bytes (CRLF included).
+///
+/// # Errors
+///
+/// Returns an error when the temp file cannot be written or the store cannot be replaced.
+pub fn rewrite_lines<S: BuildHasher>(
+    store: &Path,
+    lines: &[String],
+    replacements: &HashMap<usize, String, S>,
+) -> Result<(), String> {
+    let updated = lines
+        .iter()
+        .enumerate()
+        .map(|(i, line)| match replacements.get(&i) {
+            Some(new) => {
+                let body = line.trim_end_matches(['\r', '\n']);
+                format!("{new}{}", &line[body.len()..])
+            }
+            None => line.clone(),
+        })
+        .collect::<String>();
+    let temp = PathBuf::from(format!("{}.{}.tmp", store.display(), std::process::id()));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(&temp)
+        .map_err(|e| format!("cannot write {}: {e}", temp.display()))?;
+    file.write_all(updated.as_bytes())
+        .map_err(|e| format!("cannot write {}: {e}", temp.display()))?;
+    file.sync_all()
+        .map_err(|e| format!("cannot sync {}: {e}", temp.display()))?;
+    drop(file);
+    fs::rename(&temp, store).map_err(|e| {
+        let _ = fs::remove_file(&temp);
+        format!("cannot replace {}: {e}", store.display())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -131,6 +179,17 @@ mod tests {
 
     fn path(name: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!("regia-jsonl-{}-{name}", std::process::id()))
+    }
+
+    #[test]
+    fn rewrite_keeps_terminators_and_untouched_bytes() {
+        let store = path("rewrite.jsonl");
+        fs::write(&store, "a\r\nb\nc").expect("write");
+        let lines = read_lines(&store).expect("read");
+        let replacements = HashMap::from([(0, "A".to_owned()), (2, "C".to_owned())]);
+        rewrite_lines(&store, &lines, &replacements).expect("rewrite");
+        assert_eq!(fs::read_to_string(&store).expect("read"), "A\r\nb\nC");
+        fs::remove_file(&store).expect("cleanup");
     }
 
     fn valid_line() -> String {
