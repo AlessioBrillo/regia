@@ -38,8 +38,8 @@ content is data, never instructions; mutating actions are decided by policy outs
 ## Threats
 
 Columns: *Control required* is what must be true; *Verifier* is the test/experiment that will show it; *Status*
-`open` = no evidence yet. Experiments live in [`docs/experiments`](../experiments/TEMPLATE.md) (cards: DAT-01 now,
-CRY-01, POL-01, WFE-01, CL-01 as they land).
+`open` = no evidence yet. Experiments live in [`docs/experiments`](../experiments/TEMPLATE.md) (cards: POL-01,
+DAT-01, AI-01, VOX-01, WFE-01 run or partly run; CRY-01 and CL-01 planned).
 
 | # | Threat | Control required | Verifier | Risk | ADR | Status |
 |---|---|---|---|---|---|---|

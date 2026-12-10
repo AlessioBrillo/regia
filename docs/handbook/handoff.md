@@ -14,7 +14,7 @@ Scopo: rendere esplicito chi fa cosa, così una prova non diventa un'opinione e 
 
 | Tipo di risultato | Dove | Esempio |
 |---|---|---|
-| Evidenza di una prova | `docs/experiments/<ID>/results-<data>.md` | `results-2026-11-26.md` |
+| Evidenza di una prova | `docs/experiments/<ID>/results-increment-<n>.md` (o `results-human-<data>.md` per le letture umane) | `results-increment-1.md` |
 | Stato, blocco, domanda | commento sull'issue, con label `needs-owner` | "bloccato: nessun client eseguibile" |
 | Modifica a codice, docs o template | PR con titolo Conventional Commit | `docs(handbook): ...` |
 | Dati del pilota G3 | report separato, fuori dal repo, finché la decisione non è presa | non allegare a una PR |

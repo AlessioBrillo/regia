@@ -27,7 +27,10 @@ Constraint: publish a device/OS support matrix and a deterministic fallback.
 
 Voice only: [VOX-01 increment 1](../experiments/vox-01/results-increment-1.md) (2026-12-08). On one desktop with TTS audio,
 Vosk small passed the speed gate and whisper.cpp base and small did not; a spoken canary was not detected in Italian.
-Other task families: none yet.
+Intent extraction: the R0 deterministic baseline only
+([results 2026-11-27](../experiments/ai-01/results-increment-1-r0-2026-11-27.md)); R3/R4 not run. Since 2026-12-10 the
+demo slice proposes a due date from a captured note with `norm-1` + R0 (offline, deterministic) and a person confirms
+it: that is the deterministic offline path of report §6.1, not a runtime choice.
 
 ## Consequences
 

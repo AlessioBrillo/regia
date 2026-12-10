@@ -20,6 +20,7 @@ rust-checks:
     cargo test --workspace --locked
     cargo test -p regia-domain --features synthetic --locked
     cargo doc --workspace --no-deps --locked
+    cargo doc --workspace --features regia-domain/synthetic --no-deps --locked
 
 # Il gate vero: richiede Docker attivo (vedi .woodpecker/ci.yml).
 gate:

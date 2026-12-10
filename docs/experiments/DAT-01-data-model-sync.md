@@ -1,10 +1,10 @@
 # DAT-01 — Data model and sync benchmark
 
-Status: **increment 1 executed** (S-01..S-05, S-07, S-11 on alternatives A and B; results in [`dat-01/`](dat-01/)). Increment 2 in progress: clocks, a real process kill for S-07 and S-12 landed in #31; S-09 and S-10 are in [`dat-01/results-increment-2.md`](dat-01/results-increment-2.md); S-06, S-08 and alternative C ran in increment 3 ([`dat-01/results-increment-3.md`](dat-01/results-increment-3.md)); S-07 and S-12 were not run on C. Increment 4 re-ran all three after alternative B's wire encoding changed ([`dat-01/results-increment-4.md`](dat-01/results-increment-4.md)). No alternative is selected. Report §4.3, §4.4, §7.3.
+Status: **increments 1-4 executed; no alternative selected; CL-01 is a precondition for ADR-002/003.** Increment 1: S-01..S-05, S-07, S-11 on alternatives A and B (results in [`dat-01/`](dat-01/)). Increment 2: clocks, a real process kill for S-07 and S-12 landed in #31; S-09 and S-10 are in [`dat-01/results-increment-2.md`](dat-01/results-increment-2.md); S-06, S-08 and alternative C ran in increment 3 ([`dat-01/results-increment-3.md`](dat-01/results-increment-3.md)); S-07 and S-12 were not run on C. Increment 4 re-ran all three after alternative B's wire encoding changed ([`dat-01/results-increment-4.md`](dat-01/results-increment-4.md)). No alternative is selected. Report §4.3, §4.4, §7.3.
 Feeds ADR-002 and ADR-003. Owner: @AlessioBrillo ([#17](https://github.com/AlessioBrillo/regia/issues/17)).
 
 ```text
-ID / version / owner:            DAT-01 / v1 (plan) / @AlessioBrillo
+ID / version / owner:            DAT-01 / v1 (increments 1-4 executed) / @AlessioBrillo
 Technical question:              Which structure is the single source of truth for each object, and which
                                  data-model + sync combination preserves user intent, converges, isolates
                                  circles and recovers from crashes?
@@ -17,10 +17,10 @@ Relevant threat model:           T-02, T-03, T-04, T-13 (docs/threat-model)
 Reproducible setup:              Dataset below; OS/device/versions recorded per run in the results table
 Method and test inputs:          Scenarios S-01..S-12 over the dataset, 2 and 5 clients
 Metrics collected and units:     See "Metrics"
-Raw results and repetitions:     Not executed. Minimum 10 repetitions per scenario, raw logs kept
-Failed cases / limits:           Not executed
-Effect on requirements:          Not executed
-Decision: adopt/trial/defer/reject:  Not executed
+Raw results and repetitions:     Minimum 10 repetitions per scenario, raw logs kept: dat-01/results-*.md, bench-raw-*.txt
+Failed cases / limits:           All three alternatives miss the S-08 byte criterion (a metric, owner note 2026-11-30)
+Effect on requirements:          AR-02, AR-03 still open: no alternative is rejected by a gate
+Decision: adopt/trial/defer/reject:  None yet; ADR-002/003 proposed until CL-01
 Linked ADR:                      ADR-002, ADR-003
 Conditions that would reopen:    A scenario outside S-01..S-12 loses data silently; a new candidate
                                  library; a change of the schema's authority model
@@ -85,7 +85,7 @@ Same status as above: spike constraints, frozen before any increment 4 run. This
 - **Alternative B wire:** a tagged compact encoding (`postcard` 1.1.3) replaces the untagged JSON of increment 3. The SQLite store, its JSON `vv` column, the conflict rules and the schema rules are unchanged. Unknown tags are refused, never decoded as JSON.
 - **S-08 workload unchanged:** 5 clients, 1000 offline operations each, seeds `1..=10`. The payload denominator stays "ids, field names and values" (`spikes/dat01/src/backlog.rs`); protocol metadata is still excluded.
 - **All three alternatives** A, B and C run under these same rules, on one recorded host. Timings remain in-process lower bounds; byte counts are deterministic.
-- **The byte criterion stays frozen at 10x** under the increment 3 rules: a miss is still reported as a miss and no threshold is changed. Its interpretation is tracked separately in [the S-08 criterion note](dat-01/decision-s08-byte-criterion.md) and remains an owner decision.
+- **The byte criterion stays frozen at 10x** under the increment 3 rules: a miss is still reported as a miss and no threshold is changed. Its interpretation is tracked separately in [the S-08 criterion note](dat-01/decision-s08-byte-criterion.md); the owner recorded it on 2026-11-30 (a reported metric, not a gate on its own).
 - No ADR is accepted by this increment; ADR-002/003 stay `proposed`.
 
 Harness: [`spikes/dat01`](../../spikes/dat01). Increment 1 runs both alternatives through one trait and one

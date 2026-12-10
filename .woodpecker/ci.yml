@@ -24,6 +24,8 @@ steps:
       - cargo test --workspace --locked
       - cargo test -p regia-domain --features synthetic --locked
       - cargo doc --workspace --no-deps --locked
+      # The demo slice lives behind `synthetic`: check its docs too.
+      - cargo doc --workspace --features regia-domain/synthetic --no-deps --locked
 
   - name: supply-chain
     image: *rust_image

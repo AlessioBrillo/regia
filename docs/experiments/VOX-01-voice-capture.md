@@ -33,8 +33,10 @@ Conditions that would reopen:    A runtime or model release changes the figures 
 ## What the slice does with the result
 
 The spike writes a transcript file: `{audio_sha256, runtime, lang, segments: [{start_ms, end_ms, text}]}`. The domain
-example `capture --transcript` (separate increment) turns it into a `Source` of kind `voice` and a task whose citation
-carries a time span. The text transcript stays the auditable intermediate; the audio is never copied into the store.
+example `capture --transcript` (#76, #78) turns it into a `Source` of kind `voice` and a task whose citation carries a
+time span. Since #85/#88, `extract` proposes a due date from the transcript (`norm-1` rewrites spoken numbers, then R0)
+for a person to confirm, and `act` schedules the reminder at that date. The text transcript stays the auditable
+intermediate; the audio is never copied into the store.
 
 ## Out of scope
 
