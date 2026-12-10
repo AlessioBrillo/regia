@@ -26,7 +26,8 @@ Constraint: no over-abstract adapter before two real runtimes exist.
 
 ## Evidence
 
-None yet.
+Partial: the AI-01 task contract, router and R0 baseline ([results 2026-11-27](../experiments/ai-01/results-increment-1-r0-2026-11-27.md),
+117/124, 0 dangerous). R3/R4 have not run, so the gateway has been exercised with one local runtime only.
 
 ## Consequences
 

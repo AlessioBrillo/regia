@@ -5,8 +5,8 @@
 //! declaration per object, first-class provenance, area assignment (independent of circles)
 //! and content-free reminder records, plus the logical entity schema v0
 //! ([`Envelope`]): a wire contract, *not* a storage decision (ADR-002/003).
-//! Sync, policy engine and cryptography are deliberately absent from the production API: they
-//! are open ADRs. The `synthetic` feature adds demo-only SHA-256 fingerprints for the `act`
+//! Sync and cryptography are deliberately absent from the production API: they are open ADRs.
+//! The policy engine (ADR-005, accepted as a Cedar trial) is not wired into this crate either. The `synthetic` feature adds demo-only SHA-256 fingerprints for the `act`
 //! example; it is not a product contract.
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]

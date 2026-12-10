@@ -30,7 +30,7 @@ cargo run -p regia-spike-dat01 --example backlog --release --locked -- 10 1000
 | S-06 migration, v0/v1 mixed sync | pass | pass | pass |
 | S-07, S-12 (real process kill, several processes) | pass | pass | pass on A/B storage; C inherits A+B |
 
-The frozen rule from increment 3 is applied literally: `examples/backlog.rs` still asserts the thresholds and still panics on a miss. **No threshold was changed and no miss was re-labelled.** The interpretation of the byte criterion is a separate, still-open owner decision recorded in [`decision-s08-byte-criterion.md`](decision-s08-byte-criterion.md).
+The frozen rule from increment 3 is applied literally: `examples/backlog.rs` still asserts the thresholds and still panics on a miss. **No threshold was changed and no miss was re-labelled.** The interpretation of the byte criterion is a separate owner decision, recorded on 2026-11-30 (after this paragraph was written) in [`decision-s08-byte-criterion.md`](decision-s08-byte-criterion.md).
 
 S-08 detail (10 seeds; the p95 of ten values is the largest, the median is the mean of the two middle values, as in increment 3):
 

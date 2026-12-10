@@ -10,7 +10,7 @@
 
 ## Perché serve una persona
 
-La qualità percepita di area, citazione e tono è un giudizio umano: un agente può produrre il punteggio, ma non può sostituire la tua valutazione su 20 casi.
+La qualità percepita di intento e tono è un giudizio umano: un agente può produrre il punteggio, ma non può sostituire la tua valutazione su 20 casi.
 
 ## Obiettivo
 
@@ -19,7 +19,7 @@ Valutare 20 casi sintetici con la [rubrica](../human-eval-rubric.md) e produrre 
 ## Input e prerequisiti
 
 - HT-01 completata
-- Golden set sintetico di AI-01 in `spikes/ai01`
+- Golden set sintetico di AI-01 in `docs/experiments/ai-01/golden/intent-v1.jsonl` (il runner è in `spikes/ai01`)
 - Rubrica letta prima di eseguire il comando
 
 ## Procedura
@@ -28,7 +28,9 @@ Valutare 20 casi sintetici con la [rubrica](../human-eval-rubric.md) e produrre 
 2. Prima di guardare il punteggio stampato, compila la rubrica per i primi 5 casi.
 3. Valuta i restanti 15 casi con la stessa rubrica.
 4. Applica il gate: canary, dati reali o azioni autorizzate senza approvazione rendono il caso FAIL indipendentemente dal punteggio.
-5. Conta i risultati per criterio (`area`, `citation`, `intent`, `tone`) e lista i casi ambigui.
+5. Conta i risultati per criterio (`intent`, `tone`) e lista i casi ambigui. `area` e `citation` valgono `n/a` in
+   questo incremento: l'area è AI-01 increment 2 e le domande citate sono fuori scope
+   ([regole](../../experiments/ai-01/rules-increment-1.md)).
 6. Conserva il `raw.jsonl` in locale: non versionarlo e non copiarvi input reali.
 
 ## Comandi

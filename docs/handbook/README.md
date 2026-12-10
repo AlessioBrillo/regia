@@ -24,7 +24,7 @@ Il ruolo è **maintainer part-time** (2-4 ore a settimana). Le decisioni archite
 2. Ogni numero riportato deve avere un comando, le versioni degli strumenti e il RAW grezzo.
 3. Un errore di policy è `deny`: non trasformare un errore in un permissivo.
 4. Le scelte aperte (sync engine, MLS, Cedar (in prova, ADR-005), Temporal, client framework, provider AI) non si chiudono a voce: servono un esperimento e un ADR.
-5. Ogni commit è firmato (GPG o SSH) e porta `Signed-off-by` (`git commit -s`).
+5. Ogni commit è firmato con GPG (configurazione di default della macchina) e porta `Signed-off-by` (`git commit -s`).
 
 ## Primo giorno
 
