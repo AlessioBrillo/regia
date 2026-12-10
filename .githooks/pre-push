@@ -9,13 +9,10 @@ zero="0000000000000000000000000000000000000000"
 
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue
-  # New branch: check only commits not already on a remote (GitHub-signed merge commits
-  # are verified server-side by the required_signatures ruleset and are unknown locally).
-  if [ "$remote_sha" = "$zero" ]; then
-    range=("$local_sha" --not --remotes)
-  else
-    range=("$remote_sha..$local_sha")
-  fi
+  # Check only commits not already on a remote: GitHub-signed squash commits are verified
+  # server-side by the required_signatures ruleset and cannot be checked locally. This also
+  # covers a rebased branch pushed with --force-with-lease, whose old tip is not an ancestor.
+  range=("$local_sha" --not --remotes)
 
   bad=0
 
