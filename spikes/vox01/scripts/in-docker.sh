@@ -3,6 +3,7 @@
 # Usage, after scripts/setup.sh:
 #   in-docker.sh note FILE.wav it|en [runtime]   transcribe one voice note (default vosk:small) and capture it
 #   in-docker.sh bench runtime clean|noisy [...]  one VOX-01 configuration, RAW in target/vox01
+#   in-docker.sh extract                         propose a due date for each captured note, a person confirms it
 #   in-docker.sh cargo ...                       any cargo command (review, query, act, verify)
 # The container gets the Docker socket to start the transcription containers: that is full control of the local
 # Docker daemon, acceptable only for this throwaway spike on your own machine.
@@ -32,7 +33,7 @@ sync_inputs() {
   in_container sh -c "mkdir -p $MNT/adhoc && cp -ru target/vox01/models target/vox01/audio $MNT/"
 }
 
-mode="${1:?note, bench or cargo}"
+mode="${1:?note, extract, bench or cargo}"
 shift
 case "$mode" in
   note)
@@ -61,6 +62,11 @@ case "$mode" in
     sync_inputs
     name="$(echo "$rt" | tr ':' '-')-$cond"
     runner --runtime "$rt" --cond "$cond" --audio-dir "$MNT/audio" --out "target/vox01/raw-$name.jsonl" "$@"
+    ;;
+  extract)
+    # The container clock is UTC: pass the host's offset, so "domani alle dieci" is ten o'clock here.
+    in_container cargo run -q --locked -p regia-spike-ai01 --example extract -- \
+      --store target/demo-store.jsonl --circle "$CIRCLE" --utc-offset "$(date +%:z)" "$@"
     ;;
   cargo) in_container cargo "$@" ;;
   *)

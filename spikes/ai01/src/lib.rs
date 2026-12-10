@@ -4,7 +4,9 @@
 //! deterministic code validates every proposal against the input before it can reach a user (report §4.8, AR-06).
 
 pub mod contract;
+pub mod due;
 pub mod llm;
+pub mod normalise;
 pub mod r0;
 pub mod r3;
 pub mod r4;

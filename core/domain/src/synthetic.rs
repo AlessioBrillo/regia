@@ -676,6 +676,43 @@ pub fn confirm_area(task: &Task, area: AreaId, reason: &str) -> Result<Task, Are
     Ok(confirmed)
 }
 
+/// A due date could not be confirmed with the evidence the contract requires.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum DueError {
+    /// The captured text has no source to cite (AR-06).
+    #[error("a due date needs a source on the captured text")]
+    NoSource,
+}
+
+/// Records a due date a person confirmed, citing the captured note it was read from (AR-06).
+///
+/// The extractor only proposes; this is called after a person accepted the value, so the fact is
+/// `Confirmed`. When the note gave a day but no time, the time is the one the person chose at
+/// confirmation: the citation is the note the day came from.
+///
+/// # Errors
+///
+/// [`DueError::NoSource`] when the captured text has no source to cite.
+pub fn confirm_due(task: &Task, due: Timestamp) -> Result<Task, DueError> {
+    let source = task
+        .title
+        .provenance
+        .sources()
+        .next()
+        .ok_or(DueError::NoSource)?;
+    let mut confirmed = task.clone();
+    confirmed.due = Some(Fact {
+        value: due,
+        assertion: Assertion::Confirmed,
+        provenance: Provenance::Sourced {
+            first: source.clone(),
+            more: vec![],
+        },
+        confidence: None,
+    });
+    Ok(confirmed)
+}
+
 /// An action proposal could not be built from a captured task.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ActionError {
@@ -1209,6 +1246,34 @@ mod tests {
         let found = search_envelopes([Some(&envelope)], "anna");
         assert_eq!(found.matches.len(), 1);
         assert_eq!(found.matches[0].sources[0].locator, cited.locator);
+    }
+
+    #[test]
+    fn a_confirmed_due_date_cites_the_note() {
+        let at = Timestamp(OffsetDateTime::UNIX_EPOCH);
+        let (source, task) = capture_voice_in_circle(
+            "Synthetic: call the dentist tomorrow at ten",
+            (100, 2_400),
+            CircleId::new(),
+            at,
+            PrincipalId::new(),
+        )
+        .unwrap();
+        let due = Timestamp(OffsetDateTime::UNIX_EPOCH + time::Duration::days(1));
+        let confirmed = confirm_due(&task, due).unwrap();
+        let fact = confirmed.due.as_ref().unwrap();
+        assert_eq!(fact.value, due);
+        assert_eq!(fact.assertion, Assertion::Confirmed);
+        let cited = fact.provenance.sources().next().unwrap();
+        assert_eq!(cited.source, source.id);
+        assert_eq!(
+            cited.locator,
+            Some(Locator::TimeSpan {
+                start_ms: 100,
+                end_ms: 2_400
+            })
+        );
+        assert!(Envelope::new(Object::Task(confirmed)).is_ok());
     }
 
     #[test]
