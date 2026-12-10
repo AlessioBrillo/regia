@@ -166,11 +166,14 @@ fn main() -> Result<(), String> {
         "ghcr.io/ggml-org/whisper.cpp@sha256:3035ceb84e41a5b80466faeb92fc154d3ed2325ccb6b17d1369bf5afbbe68597".into()
     });
     let vosk_image = std::env::var("VOX_VOSK_IMAGE").unwrap_or_else(|_| "regia-vox-vosk:1".into());
-    // `--wav FILE --lang it|en` transcribes one file of your own (for `just voice`): no scoring.
+    // `--wav FILE --lang it|en` transcribes one file of your own (`scripts/in-docker.sh note`): no scoring.
     let wav = arg("--wav").map(PathBuf::from);
     let audio_dir = wav.as_ref().map_or_else(
         || audio.join(&cond),
-        |w| w.parent().map(Path::to_path_buf).unwrap_or_default(),
+        |w| match w.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => PathBuf::from("."),
+        },
     );
     let audio_abs = fs::canonicalize(audio_dir).map_err(|e| format!("audio dir: {e}"))?;
     let models_abs = fs::canonicalize(&models).map_err(|e| format!("models dir: {e}"))?;
@@ -180,6 +183,13 @@ fn main() -> Result<(), String> {
             .file_stem()
             .and_then(|s| s.to_str())
             .ok_or("--wav needs a file")?;
+        // The id reaches a `sh -c` line below.
+        if !stem
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        {
+            return Err("--wav: rename the file to letters, digits, '.', '_' and '-'".to_owned());
+        }
         let lang = arg("--lang").ok_or("--wav needs --lang it|en")?;
         // Reaches a `sh -c` line below, and Vosk would silently use English for anything else.
         if lang != "it" && lang != "en" {
@@ -210,17 +220,23 @@ fn main() -> Result<(), String> {
     let mut by_category: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
     let (mut rtf, mut wall, mut ram, mut crashes, mut runs) = (vec![], vec![], 0.0_f64, 0, 0);
     let mut command_logged = false;
-    for row in &rows {
-        let (id, lang, cat) = (
-            row["id"].as_str().unwrap(),
-            row["lang"].as_str().unwrap(),
-            row["category"].as_str().unwrap(),
+    for (n, row) in rows.iter().enumerate() {
+        let field = |k: &str| {
+            row[k]
+                .as_str()
+                .ok_or_else(|| format!("scripts line {}: missing `{k}`", n + 1))
+        };
+        let (id, lang, cat, text) = (
+            field("id")?,
+            field("lang")?,
+            field("category")?,
+            field("text")?,
         );
         let wav_path = audio_abs.join(format!("{id}.wav"));
         let bytes = fs::read(&wav_path).map_err(|e| format!("{id}.wav: {e}"))?;
         check_wav_format(&bytes).map_err(|e| format!("{id}.wav: {e}"))?;
         let audio_ms = wav_duration_ms(&bytes)?;
-        let reference = normalize(row["text"].as_str().unwrap(), lang);
+        let reference = normalize(text, lang);
         for rep in 0..reps {
             let name = format!("vox-{}-{id}-{rep}", std::process::id());
             let in_audio = format!("/audio/{id}.wav");
