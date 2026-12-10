@@ -1,7 +1,7 @@
 #!/bin/sh
 # For machines where native cargo cannot run (or is not installed): the runner and the capture run in a container.
 # Usage, after scripts/setup.sh:
-#   in-docker.sh note FILE.wav it|en [runtime]   transcribe one voice note and capture it in the demo store
+#   in-docker.sh note FILE.wav it|en [runtime]   transcribe one voice note (default vosk:small) and capture it
 #   in-docker.sh bench runtime clean|noisy [...]  one VOX-01 configuration, RAW in target/vox01
 #   in-docker.sh cargo ...                       any cargo command (review, query, act, verify)
 # The container gets the Docker socket to start the transcription containers: that is full control of the local
@@ -39,11 +39,18 @@ case "$mode" in
     wav="${1:?wav file}"
     lang="${2:?it or en}"
     stem="$(basename "$wav" .wav)"
+    # The name reaches `sh -c` lines below and in the runner: letters, digits, dot, dash and underscore only.
+    case "$stem" in
+      "" | *[!A-Za-z0-9._-]*)
+        echo "rename the file: only letters, digits, '.', '_' and '-' are accepted (got '$stem')" >&2
+        exit 2
+        ;;
+    esac
     sync_inputs
     # A voice recording must not stay behind in the volume, also when the transcription fails or is refused.
     trap 'docker run --rm -v "$VOL:$MNT" rust:1.98.1 rm -f "$MNT/adhoc/$stem.wav"' EXIT
     docker run --rm -i -v "$VOL:$MNT" rust:1.98.1 sh -c "cat > '$MNT/adhoc/$stem.wav'" < "$wav"
-    runner --runtime "${3:-whisper:base}" --wav "$MNT/adhoc/$stem.wav" --lang "$lang" --transcripts-dir target/voice
+    runner --runtime "${3:-vosk:small}" --wav "$MNT/adhoc/$stem.wav" --lang "$lang" --transcripts-dir target/voice
     in_container sh -c "cargo run -q --locked -p regia-domain --features synthetic \
       --example capture -- --transcript 'target/voice/$stem.json' --store target/demo-store.jsonl --circle $CIRCLE"
     ;;
