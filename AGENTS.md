@@ -33,4 +33,4 @@ gitleaks, markdownlint, typos).
 ## Layout
 
 `core/domain` (crate `regia-domain`) · `docs/adr` · `docs/requirements` · `docs/risk-register.md` ·
-`docs/threat-model` · `docs/experiments` · `docs/handbook` · `docs/roadmap.md` · `spikes/` (throwaway experiment code, never a dependency of `core/`). `apps/`, `backend/`, `schemas/`, `evals/` do not exist yet by design.
+`docs/threat-model` · `docs/experiments` · `docs/handbook` · `docs/roadmap.md` · `spikes/` (throwaway experiment code, never a dependency of `core/`). `apps/mobile` (the MVP-1 Flutter client, ADR-012 trial) is being added. `backend/`, `schemas/`, `evals/` do not exist yet by design.

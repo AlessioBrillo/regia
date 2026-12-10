@@ -33,7 +33,7 @@ spikes. The first real integration must be read-only or low-risk, with test acco
 - [x] Policy engine: POL-01 executed, ADR-005 accepted as a Cedar trial (2026-11-12)
 - [ ] Storage and sync: DAT-01 executed (increments 1-4, no alternative rejected) → ADR-002, ADR-003 still `proposed`. The owner recorded the S-08 interpretation on 2026-11-30 ([note](experiments/dat-01/decision-s08-byte-criterion.md)): the byte ratio is a reported metric with a known limit, not a gate on its own; the recorded misses stand. CL-01 is still a precondition (then ADR-001). Increment 4 removed the JSON measurement artefact for B.
 - [ ] Key management: CRY-01 → ADR-004
-- [ ] Client strategy: CL-01 → ADR-012
+- [ ] Client strategy: CL-01 → ADR-012 (Flutter + Rust core in trial for MVP-1 since 2026-12-10, reduced run pending)
 - [ ] Workflow runtime: WFE-01 → ADR-007
 - [ ] AI gateway and runtimes: AI-01 (R0 executed 2026-11-27, R3/R4 pending); voice: VOX-01 increment 1 executed 2026-12-08; since 2026-12-10 a voice note becomes a confirmed reminder in the demo slice (R0 as the offline path, no runtime chosen); human readings (HT-09) pending → ADR-008, ADR-009
 - [ ] Backend shape: ADR-006, after DAT-01, POL-01 and WFE-01
@@ -78,6 +78,25 @@ the same policy engine and source of truth. AR-16 is the G2 slice target. Nothin
 
 [VOX-01](experiments/VOX-01-voice-capture.md) is opened before the AI-01 R3/R4 runs, because voice is what makes the slice
 usable by a person. AI-01 increment 1 stays open. The STT runtime is not chosen: whisper.cpp and Vosk are compared.
+
+## Owner decision (2026-12-10): MVP-1 "Regìa in tasca"
+
+To get a version a person actually uses every day, the owner takes a **fast path through ADRs** instead of waiting for
+all of G1:
+
+- **Scope:** capture (text, plus the OS keyboard dictation) and personal reminders on the phone. The note becomes a
+  task, the due date is proposed with evidence (`norm-1` + R0) and confirmed by the person, and a local notification
+  fires at that time. One person, one personal circle, everything on the device: no backend, no cloud, no sync.
+- **Data:** the owner's own real data is admitted **on the owner's device only**. The categories excluded in answer 9
+  (health, minors, finance, credentials, ID documents) stay excluded, and no content leaves the phone. Answer 6
+  (synthetic data only) still holds for anything shared, for CI fixtures and for the G3 pilot.
+- **Platforms:** iOS and Android, as a **trial** of Flutter + the Rust core (ADR-012, reduced CL-01 run). Android is
+  built and tested first; iOS support is not claimed before a tested build on a Mac with Xcode.
+- **Unchanged:** sync (ADR-002/003), keys (ADR-004), workflow runtime (ADR-007) and AI runtimes (ADR-008/009) stay
+  open. VOX-01 stays open: the OS dictation replaces an in-app STT engine for now.
+- **Next increments, in order:** lists (shopping) with recurrences, areas and cited search in the app, sync between one
+  person's devices, a family circle with E2EE, read-only calendar then scheduling, place-based reminders, local or
+  cloud models (AI-01 R3/R4).
 
 ## Out of the first vertical slice (not out of the vision)
 

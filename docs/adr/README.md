@@ -16,4 +16,4 @@ An ADR is accepted only with reproducible evidence from an [experiment](../exper
 | [009](009-ai-providers-runtimes.md) | On-device and cloud AI runtimes | proposed | [AI-01](../experiments/AI-01-ai-gateway-runtimes.md), [VOX-01](../experiments/VOX-01-voice-capture.md) · G1 |
 | [010](010-telemetry-and-audit.md) | Telemetry and audit | proposed | Vertical slice · G2 |
 | [011](011-search-and-indexes.md) | Search and indexes | proposed | Vertical slice · G2 (semantic search is out of the slice) |
-| [012](012-native-vs-cross-platform.md) | Native vs cross-platform clients | proposed | CL-01 · G1 |
+| [012](012-native-vs-cross-platform.md) | Native vs cross-platform clients | proposed (Flutter trial in progress, 2026-12-10) | CL-01 (reduced run for MVP-1) · G1 |

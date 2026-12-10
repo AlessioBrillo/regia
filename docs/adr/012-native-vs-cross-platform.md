@@ -1,6 +1,6 @@
 # ADR-012 — Native clients versus cross-platform
 
-- Status: proposed
+- Status: proposed (Flutter + Rust core trial in progress since 2026-12-10)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-02, AR-14, R-08
@@ -23,11 +23,21 @@ Spike CL-01: share-sheet text/PDF → persist locally → structured proposal �
 
 **Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
 
+**Trial in progress (owner, 2026-12-10, MVP-1 in the [roadmap](../roadmap.md)):** alternative B, **Flutter**, with the
+existing Rust core behind `flutter_rust_bridge`, is the one client built for the reduced CL-01 run. Reasons: one UI for
+iOS and Android with one developer, and the domain rules stay in Rust (`regia-domain`) instead of being rewritten per
+platform. This ADR becomes `accepted (trial)` only when the reduced run has recorded its metrics; until then nothing
+outside `apps/mobile` may depend on Flutter.
+
+The bridge crate needs `unsafe` for the generated FFI code: it alone is exempt from the workspace
+`unsafe_code = "forbid"` lint, and it contains no hand-written logic.
+
 Constraint: never claim multi-platform support before a tested build.
 
 ## Evidence
 
-None yet. Experiment plan: [CL-01](../experiments/CL-01-client-comparison.md) (planned, not executed).
+None yet. Experiment plan: [CL-01](../experiments/CL-01-client-comparison.md) (planned, not executed); reduced run for
+MVP-1 defined there, not executed.
 
 ## Consequences
 
@@ -43,4 +53,6 @@ To be filled when the decision is taken.
 
 ## Conditions to reopen
 
-To be filled when the decision is taken.
+For the Flutter trial: local notifications not delivered reliably in the background on either platform; more than 1
+crash per 100 scripted runs; accessibility issues of high severity that the framework cannot fix; the Rust binding
+costing more than writing the logic twice; no tested iOS build once the Mac is available.
