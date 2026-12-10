@@ -22,7 +22,8 @@ il corrispondente record di audit, verificando che la catena sia comprensibile e
 Questa demo **non è un prodotto**: è un eseguibile del dominio con dati sintetici. Non accetta alcun ADR, non decide
 storage, sync, policy engine, chiavi o runtime di workflow. La decisione di policy è fornita da chi esegue il comando;
 il modello non autorizza nulla. Il *reminder* della catena G2 è un record di dominio content-free, emesso solo
-quando l'azione autorizzata raggiunge `completed` e solo se chi esegue passa `--due-at` e `--reminder-store`:
+quando l'azione autorizzata raggiunge `completed` e solo se chi esegue passa `--reminder-store`; la scadenza è
+quella del task confermata da una persona (passo `extract`), oppure `--due-at` se indicato:
 non è uno scheduler e non introduce zone IANA (WF-05 resta aperto). Gli ADR restano invariati; gli stati AR
 passano solo a `partial` con i limiti dichiarati nei requisiti. Una demo non è una verifica completa.
 
@@ -132,7 +133,8 @@ sono derivati dal contesto di policy (decisione dichiarata, versione, cerchio, r
 tramite `regia_domain::fingerprint` (SHA-256 con domain separation, solo sotto la feature `synthetic`). Gli override
 espliciti restano disponibili per riprodurre casi negativi; se passi i vecchi valori demo compare il `warning`.
 `--idempotency-key`, `--policy-version` e `--action-type` hanno valori demo dichiarati e possono essere sostituiti;
-non sono fingerprint reali. `--due-at` accetta solo RFC 3339, deve essere nel futuro e va passato insieme a `--reminder-store`: il reminder
+non sono fingerprint reali. `--due-at` accetta solo RFC 3339, deve essere nel futuro e richiede `--reminder-store`; senza `--due-at` serve
+una scadenza confermata sul task, altrimenti `act` si ferma prima di scrivere qualsiasi cosa. Il reminder
 nasce solo se la catena raggiunge `completed` con `allow`, contiene solo identificatori e tempi, e non è uno scheduler.
 L'ora resta a offset fisso: zone IANA e DST appartengono a WF-05, non a questo incremento.
 

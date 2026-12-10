@@ -6,8 +6,9 @@
 //! primitive is implemented here (ADR-007 remains proposed). By default the proposal and
 //! policy-context hashes are derived from the real inputs with the demo-only helpers in
 //! [`regia_domain::fingerprint`]; explicit overrides exist to reproduce negative cases.
-//! A content-free reminder is appended only when an allowed action completes, and only when the
-//! caller supplies both `--due-at` and `--reminder-store` (WF-05 data shape, not a scheduler).
+//! A content-free reminder is appended only when an allowed action completes and `--reminder-store`
+//! is given. It is due at the task's due date, which a person must have confirmed (`extract`), or
+//! at `--due-at` when given (WF-05 data shape, not a scheduler).
 
 use std::{
     env,
@@ -26,7 +27,7 @@ use regia_domain::{
     synthetic::{
         ActionDraft,
         jsonl::{append_line, read_envelopes},
-        propose_action_for_task,
+        propose_action_for_task, reminder_due,
     },
 };
 use time::{Duration, OffsetDateTime, format_description::well_known::Rfc3339};
@@ -71,7 +72,7 @@ struct Args {
     proposal_hash: Option<String>,
     idempotency_key: String,
     action_type: String,
-    /// Explicit RFC 3339 due time; present only together with `reminder_store`.
+    /// Explicit RFC 3339 due time, overriding the task's confirmed due date; needs `reminder_store`.
     due_at: Option<Timestamp>,
     /// Separate content-free JSONL store for reminders.
     reminder_store: Option<PathBuf>,
@@ -120,8 +121,8 @@ fn validate_reminder_args(
     store_abs: &Path,
     audit_abs: &Path,
 ) -> Result<(), String> {
-    if due_at.is_some() != reminder_store.is_some() {
-        return Err("--due-at and --reminder-store must be supplied together".to_owned());
+    if due_at.is_some() && reminder_store.is_none() {
+        return Err("--due-at needs --reminder-store".to_owned());
     }
     if let Some(path) = reminder_store {
         let reminder_abs =
@@ -475,7 +476,7 @@ struct Outcome {
     withheld_circle: usize,
 }
 
-fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
+fn finish(args: &Args, outcome: Outcome, due: Option<Timestamp>) -> Result<(), String> {
     let Outcome {
         now,
         at,
@@ -511,7 +512,7 @@ fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
     // The emission rule is shared with the domain tests. A denied, unapproved or merely
     // attempted action can never schedule a reminder.
     let reminder = if should_remind(decision, result, state) {
-        match (args.due_at, &args.reminder_store) {
+        match (due, &args.reminder_store) {
             (Some(due_at), Some(_)) => {
                 let record = ReminderRecord {
                     action: action_id,
@@ -549,7 +550,7 @@ fn finish(args: &Args, outcome: Outcome) -> Result<(), String> {
     let _ = writeln!(output, "audit: {}", args.audit_store.display());
     if let Some(value) = &reminder {
         let _ = writeln!(output, "reminder: {} due {}", value.id(), value.due_at().0);
-    } else if args.due_at.is_some() {
+    } else if due.is_some() {
         let _ = writeln!(output, "reminder: not scheduled (action did not complete)");
     }
     if let Some(path) = &args.reminder_store {
@@ -588,20 +589,13 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("act: {e}");
             eprintln!(
-                "usage: act --store <file.jsonl> --audit-store <file.jsonl> --circle <uuid-v7> (--object <id> | --q <text>) [--policy allow|deny] [--principal <uuid-v7>] [--approver <uuid-v7>] [--risk-class low|elevated|critical] [--reversibility cancellable|compensable|irreversible] [--policy-version <text>] [--policy-hash <text>] [--proposal-hash <text>] [--idempotency-key <text>] [--action-type <text>] [--due-at <rfc3339> --reminder-store <file.jsonl>]"
+                "usage: act --store <file.jsonl> --audit-store <file.jsonl> --circle <uuid-v7> (--object <id> | --q <text>) [--policy allow|deny] [--principal <uuid-v7>] [--approver <uuid-v7>] [--risk-class low|elevated|critical] [--reversibility cancellable|compensable|irreversible] [--policy-version <text>] [--policy-hash <text>] [--proposal-hash <text>] [--idempotency-key <text>] [--action-type <text>] [--reminder-store <file.jsonl> [--due-at <rfc3339>]]"
             );
             return ExitCode::from(2);
         }
     };
 
     let now = Timestamp(OffsetDateTime::now_utc());
-    // Fail before any side effect: an invalid window must not leave an audit without a reminder.
-    if let Some(due_at) = args.due_at
-        && due_at <= now
-    {
-        eprintln!("act: --due-at must be in the future");
-        return ExitCode::from(2);
-    }
     let Selection {
         task,
         refused,
@@ -612,6 +606,20 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("act: {e}");
             return ExitCode::FAILURE;
+        }
+    };
+    // Fail before any side effect: a missing, unconfirmed or past due date must not leave an audit
+    // without a reminder.
+    let due = match args
+        .reminder_store
+        .as_ref()
+        .map(|_| reminder_due(&task, args.due_at, now))
+        .transpose()
+    {
+        Ok(due) => due,
+        Err(e) => {
+            eprintln!("act: {e}");
+            return ExitCode::from(2);
         }
     };
 
@@ -668,6 +676,7 @@ fn main() -> ExitCode {
             withheld_label,
             withheld_circle,
         },
+        due,
     ) {
         eprintln!("act: {e}");
         return ExitCode::FAILURE;
