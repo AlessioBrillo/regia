@@ -1,0 +1,35 @@
+{
+  "schema_version": 0,
+  "object": {
+    "type": "task",
+    "header": {
+      "id": "01900000-0000-7000-8000-000000000048",
+      "circle": "01900000-0000-7000-8000-000000000010",
+      "confidentiality": "circle",
+      "server_visibility": "end_to_end_encrypted",
+      "area": null,
+      "provenance": {
+        "sourced": {
+          "first": {
+            "source": "01900000-0000-7000-8000-000000000020",
+            "locator": { "time_span": { "start_ms": 900, "end_ms": 100 } },
+            "captured_at": "2026-01-01T00:00:00Z"
+          },
+          "more": []
+        }
+      }
+    },
+    "title": {
+      "value": "Synthetic: voice citation that ends before it starts",
+      "assertion": "confirmed",
+      "provenance": {
+        "unsourced": {
+          "reason": "typed by user"
+        }
+      }
+    },
+    "due": null,
+    "assignees": [],
+    "status": "open"
+  }
+}

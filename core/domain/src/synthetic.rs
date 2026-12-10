@@ -467,13 +467,12 @@ pub enum CaptureError {
 /// # Errors
 ///
 /// [`CaptureError::BlankText`] when `text` is blank, [`CaptureError::CanaryInput`] when it
-/// contains a `CANARY-` marker.
+/// contains a `CANARY-` marker or the word `canary`, in any case.
 pub fn capture_text(text: &str, captured_at: Timestamp) -> Result<Task, CaptureError> {
     capture_text_in_circle(text, CircleId::new(), captured_at)
 }
 
-/// Captures text into a chosen circle. Keeps [`capture_text`] deterministic for DAT-01 while
-/// letting the demo capture into a circle the query can be scoped to.
+/// Captures text into a chosen circle, so the demo query can be scoped to it. Ids are new on every call.
 ///
 /// # Errors
 ///
@@ -530,14 +529,6 @@ pub fn capture_voice_in_circle(
     if span_ms.1 <= span_ms.0 {
         return Err(CaptureError::EmptySpan);
     }
-    // Speech-to-text drops the hyphen and the case of a spoken marker ("canary vox 1"), so on the voice path the
-    // word alone is refused. A false positive costs one retyped note; a miss stores a canary.
-    if transcript
-        .split(|c: char| !c.is_alphanumeric())
-        .any(|word| word.eq_ignore_ascii_case("canary"))
-    {
-        return Err(CaptureError::CanaryInput);
-    }
     let source = Source {
         id: SourceId::new(),
         circle,
@@ -555,6 +546,16 @@ pub fn capture_voice_in_circle(
     Ok((source, task))
 }
 
+/// Speech-to-text drops the hyphen and the case of a spoken marker ("canary vox 1"), so the word alone
+/// is refused, for typed and spoken input alike. A false positive costs one retyped note; a miss stores a canary.
+fn has_canary(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    lower.contains("canary-")
+        || lower
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| word == "canary")
+}
+
 fn build_task(
     text: &str,
     circle: CircleId,
@@ -565,7 +566,7 @@ fn build_task(
     if text.trim().is_empty() {
         return Err(CaptureError::BlankText);
     }
-    if text.contains("CANARY-") {
+    if has_canary(text) {
         return Err(CaptureError::CanaryInput);
     }
     // `Locator::CharSpan` counts characters, not bytes: Italian text is non-ASCII.

@@ -10,7 +10,7 @@ use crate::id::SourceId;
 
 /// Where inside a source a value was found.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", try_from = "LocatorWire")]
 #[non_exhaustive]
 pub enum Locator {
     /// 1-based page number.
@@ -29,6 +29,33 @@ pub enum Locator {
         /// Exclusive end.
         end_ms: u32,
     },
+}
+
+/// The serialised shape of a [`Locator`]: a span that ends before it starts points nowhere.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum LocatorWire {
+    Page(u32),
+    CharSpan { start: u32, end: u32 },
+    TimeSpan { start_ms: u32, end_ms: u32 },
+}
+
+impl TryFrom<LocatorWire> for Locator {
+    type Error = &'static str;
+
+    fn try_from(w: LocatorWire) -> Result<Self, &'static str> {
+        const REVERSED: &str = "a span cannot end before it starts";
+        match w {
+            LocatorWire::Page(page) => Ok(Self::Page(page)),
+            LocatorWire::CharSpan { start, end } if start <= end => {
+                Ok(Self::CharSpan { start, end })
+            }
+            LocatorWire::TimeSpan { start_ms, end_ms } if start_ms <= end_ms => {
+                Ok(Self::TimeSpan { start_ms, end_ms })
+            }
+            _ => Err(REVERSED),
+        }
+    }
 }
 
 /// A pointer from a value back to the source it was derived from.
@@ -91,7 +118,7 @@ impl From<UnsourcedReason> for String {
 
 /// Source evidence for a value: at least one source, or an explicit reason.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Provenance {
     /// Derived from one or more sources (non-empty by construction).
     Sourced {
@@ -195,6 +222,21 @@ pub struct Fact<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reversed_spans_and_unknown_fields_are_refused() {
+        for bad in [
+            r#"{"char_span":{"start":2,"end":1}}"#,
+            r#"{"time_span":{"start_ms":2,"end_ms":1}}"#,
+            r#"{"time_span":{"start_ms":1,"end_ms":2,"quote":"x"}}"#,
+        ] {
+            assert!(serde_json::from_str::<Locator>(bad).is_err(), "{bad}");
+        }
+        assert!(
+            serde_json::from_str::<Provenance>(r#"{"unsourced":{"reason":"x","quote":"y"}}"#)
+                .is_err()
+        );
+    }
 
     fn src() -> SourceRef {
         SourceRef {

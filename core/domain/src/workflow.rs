@@ -40,8 +40,22 @@ macro_rules! opaque_string {
     ($name:ident, $what:literal, $doc:literal) => {
         #[doc = $doc]
         #[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-        #[serde(transparent)]
+        #[serde(try_from = "String", into = "String")]
         pub struct $name(String);
+
+        impl TryFrom<String> for $name {
+            type Error = BlankValue;
+
+            fn try_from(value: String) -> Result<Self, BlankValue> {
+                Self::new(value)
+            }
+        }
+
+        impl From<$name> for String {
+            fn from(value: $name) -> String {
+                value.0
+            }
+        }
 
         impl $name {
             /// Creates a value from caller-supplied text.
@@ -323,13 +337,74 @@ pub enum TransitionError {
 /// Fields are private so that an approval cannot exist without a matching state, and a policy
 /// context hash cannot exist before evaluation. The only way to advance is [`Self::transition`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "WorkflowWire")]
 pub struct Workflow {
     id: ObjectId,
     state: WorkflowState,
     proposal: ActionProposal,
     policy_context_hash: Option<PolicyContextHash>,
     approval: Option<Approval>,
+}
+
+/// The serialised shape of a [`Workflow`], accepted only if [`Workflow::transition`] could have built it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkflowWire {
+    id: ObjectId,
+    state: WorkflowState,
+    proposal: ActionProposal,
+    policy_context_hash: Option<PolicyContextHash>,
+    approval: Option<Approval>,
+}
+
+/// A serialised workflow that no sequence of transitions could have produced.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("inconsistent workflow: {0}")]
+struct InconsistentWorkflow(&'static str);
+
+impl TryFrom<WorkflowWire> for Workflow {
+    type Error = InconsistentWorkflow;
+
+    fn try_from(w: WorkflowWire) -> Result<Self, InconsistentWorkflow> {
+        use WorkflowState as S;
+
+        let evaluated = !matches!(
+            w.state,
+            S::Requested | S::ContextResolved | S::PlanDrafted | S::SchemaValidated
+        );
+        let approved = evaluated
+            && !matches!(
+                w.state,
+                S::PolicyEvaluated | S::ApprovalRequired | S::Denied
+            );
+        if w.id != w.proposal.id {
+            return Err(InconsistentWorkflow("id differs from the proposal id"));
+        }
+        if w.policy_context_hash.is_some() != evaluated {
+            return Err(InconsistentWorkflow(
+                "policy context does not match the state",
+            ));
+        }
+        if w.approval.is_some() != approved {
+            return Err(InconsistentWorkflow("approval does not match the state"));
+        }
+        if let Some(a) = &w.approval
+            && (a.approver == w.proposal.requester
+                || a.at >= a.expires_at
+                || a.target_circle != w.proposal.target_circle)
+        {
+            return Err(InconsistentWorkflow(
+                "approval could not have been accepted",
+            ));
+        }
+        Ok(Self {
+            id: w.id,
+            state: w.state,
+            proposal: w.proposal,
+            policy_context_hash: w.policy_context_hash,
+            approval: w.approval,
+        })
+    }
 }
 
 impl Workflow {
