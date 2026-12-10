@@ -43,7 +43,7 @@ pub struct ReminderRecord {
 ///
 /// The record identity is the action identity: one completed action produces at most one reminder.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "ReminderWire")]
 pub struct Reminder {
     id: ObjectId,
     action: ObjectId,
@@ -51,6 +51,34 @@ pub struct Reminder {
     owner: PrincipalId,
     created_at: Timestamp,
     due_at: Timestamp,
+}
+
+/// The serialised shape of a [`Reminder`], re-checked like [`Reminder::new`] does.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReminderWire {
+    id: ObjectId,
+    action: ObjectId,
+    circle: CircleId,
+    owner: PrincipalId,
+    created_at: Timestamp,
+    due_at: Timestamp,
+}
+
+impl TryFrom<ReminderWire> for Reminder {
+    type Error = InvalidReminderWindow;
+
+    fn try_from(w: ReminderWire) -> Result<Self, InvalidReminderWindow> {
+        let mut reminder = Self::new(ReminderRecord {
+            action: w.action,
+            circle: w.circle,
+            owner: w.owner,
+            created_at: w.created_at,
+            due_at: w.due_at,
+        })?;
+        reminder.id = w.id;
+        Ok(reminder)
+    }
 }
 
 impl Reminder {
@@ -190,6 +218,9 @@ mod tests {
         let mut past_window = record();
         past_window.due_at = at(-1);
         assert!(Reminder::new(past_window).is_err());
+        let mut value = serde_json::to_value(Reminder::new(record()).unwrap()).unwrap();
+        value["due_at"] = value["created_at"].clone();
+        assert!(serde_json::from_value::<Reminder>(value).is_err());
     }
 
     #[test]

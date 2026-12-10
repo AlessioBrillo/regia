@@ -1,7 +1,7 @@
 //! Contract suite for the WF-03 reference state machine (report §5.3).
 //!
 //! Only the cases selected for this increment are covered: W-02, W-05 and W-06.
-//! W-03/W-04 (retry and double click) remain an explicitly documented gap for WFE-01.
+//! W-03/W-04 (retry and double click) are covered in `tests/idempotency.rs`.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -249,6 +249,70 @@ fn workflow_rejects_unknown_fields_and_round_trips() {
     let mut with_extra = value;
     with_extra["unexpected"] = serde_json::json!(true);
     assert!(serde_json::from_value::<Workflow>(with_extra).is_err());
+}
+
+#[test]
+fn deserialisation_cannot_forge_an_approved_workflow() {
+    let policy = PolicyContextHash::new("policy-a").unwrap();
+    let fingerprint = ProposalHash::new("proposal-a").unwrap();
+    let mut workflow = Workflow::new(proposal(CircleId::new(), &policy));
+    let ctx = context(100, &fingerprint, &policy);
+    evaluate(&mut workflow, &ctx);
+    let approval = approval_for(&workflow, &fingerprint, 150, 500);
+    workflow
+        .transition(
+            &WorkflowEvent::Approved { approval },
+            &context(200, &fingerprint, &policy),
+        )
+        .unwrap();
+    let approved = serde_json::to_value(&workflow).unwrap();
+    assert_eq!(
+        serde_json::from_value::<Workflow>(approved.clone()).unwrap(),
+        workflow
+    );
+
+    let requester = approved["proposal"]["requester"].clone();
+    let forgeries = [
+        ("self-approval", "/approval/approver", requester),
+        (
+            "approved without approval",
+            "/approval",
+            serde_json::Value::Null,
+        ),
+        (
+            "evaluated without context",
+            "/policy_context_hash",
+            serde_json::Value::Null,
+        ),
+        (
+            "approval in requested",
+            "/state",
+            serde_json::json!("requested"),
+        ),
+        (
+            "id of another proposal",
+            "/id",
+            serde_json::to_value(ObjectId::new()).unwrap(),
+        ),
+        (
+            "blank idempotency key",
+            "/proposal/idempotency_key",
+            serde_json::json!(" "),
+        ),
+        (
+            "empty approval window",
+            "/approval/expires_at",
+            approved["approval"]["at"].clone(),
+        ),
+    ];
+    for (what, pointer, value) in forgeries {
+        let mut forged = approved.clone();
+        *forged.pointer_mut(pointer).unwrap() = value;
+        assert!(
+            serde_json::from_value::<Workflow>(forged).is_err(),
+            "{what}"
+        );
+    }
 }
 
 #[test]

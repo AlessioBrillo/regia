@@ -15,8 +15,7 @@
 use std::{collections::HashSet, fmt::Write as _, path::Path};
 
 use crate::{
-    AuditDecision, AuditEvent, AuditResult, CircleId, PolicyVersion, ReadDecision, ReadView,
-    Reminder, ReminderRecord, Withheld,
+    AuditDecision, AuditEvent, AuditResult, CircleId, ReadDecision, ReadView, Reminder, Withheld,
     synthetic::jsonl::{read_content_free, read_envelopes},
 };
 
@@ -233,7 +232,8 @@ pub fn verify_stores(input: VerifyInput<'_>) -> Result<VerifyReport, String> {
     Ok(report)
 }
 
-/// Re-applies the domain rules bypassed by deserialisation and returns the records in `circle`.
+/// Checks rules that span fields deserialisation does not enforce and returns the records in `circle`.
+/// A blank policy version or an allow without approver is already refused as a line.
 fn check_audit_records<'a>(
     records: &'a [AuditEvent],
     circle: CircleId,
@@ -242,16 +242,6 @@ fn check_audit_records<'a>(
     report.audit_lines = records.len();
     let mut visible = Vec::new();
     for event in records {
-        if PolicyVersion::new(event.policy_version().as_str()).is_err() {
-            report
-                .failures
-                .push("audit: blank policy version".to_owned());
-        }
-        if event.decision() == AuditDecision::Allow && event.approver().is_none() {
-            report
-                .failures
-                .push("audit: allow without approver".to_owned());
-        }
         if event.decision() == AuditDecision::Deny && event.result() == AuditResult::Succeeded {
             report
                 .failures
@@ -267,7 +257,8 @@ fn check_audit_records<'a>(
     visible
 }
 
-/// Re-applies the domain rules bypassed by deserialisation and returns the records in `circle`.
+/// Checks one reminder per action and returns the records in `circle`. An invalid due window is already
+/// refused as a line.
 fn check_reminder_records<'a>(
     records: &'a [Reminder],
     circle: CircleId,
@@ -281,19 +272,6 @@ fn check_reminder_records<'a>(
             report
                 .failures
                 .push("reminder: duplicate reminder for one action".to_owned());
-        }
-        // Deserialisation bypasses `Reminder::new`; re-apply the window rule.
-        let candidate = ReminderRecord {
-            action: *reminder.action(),
-            circle: *reminder.circle(),
-            owner: *reminder.owner(),
-            created_at: reminder.created_at(),
-            due_at: reminder.due_at(),
-        };
-        if Reminder::new(candidate).is_err() {
-            report
-                .failures
-                .push("reminder: invalid due window".to_owned());
         }
         if *reminder.circle() == circle {
             visible.push(reminder);
@@ -352,8 +330,8 @@ mod tests {
     use super::*;
     use crate::{
         Assertion, Confidentiality, Envelope, Object, ObjectHeader, PolicyVersion, PrincipalId,
-        Provenance, ServerVisibility, SourceRef, Task, TaskStatus, Timestamp, audit::AuditRecord,
-        synthetic::jsonl::append_line,
+        Provenance, ReminderRecord, ServerVisibility, SourceRef, Task, TaskStatus, Timestamp,
+        audit::AuditRecord, synthetic::jsonl::append_line,
     };
 
     fn path(name: &str) -> std::path::PathBuf {
@@ -434,7 +412,7 @@ mod tests {
     }
 
     fn reminder_for(action: crate::ObjectId, circle: CircleId, owner: PrincipalId) -> String {
-        let value = Reminder::new(crate::ReminderRecord {
+        let value = Reminder::new(ReminderRecord {
             action,
             circle,
             owner,
@@ -672,12 +650,7 @@ mod tests {
         })
         .expect("verify");
         assert!(!report.is_pass());
-        assert!(
-            report
-                .failures
-                .iter()
-                .any(|failure| failure.contains("invalid due window"))
-        );
+        assert_eq!(report.reminder_refused, 1);
         fs::remove_file(&store).expect("cleanup");
         fs::remove_file(&audit).expect("cleanup");
         fs::remove_file(&reminders).expect("cleanup");
@@ -731,7 +704,7 @@ mod tests {
     }
 
     #[test]
-    fn allow_without_approver_fails_after_deserialisation() {
+    fn allow_without_approver_is_a_refused_line() {
         let store = path("no-approver-store.jsonl");
         write_envelopes(&store, &[]);
         let audit = path("no-approver-audit.jsonl");
@@ -754,12 +727,7 @@ mod tests {
         })
         .expect("verify");
         assert!(!report.is_pass());
-        assert!(
-            report
-                .failures
-                .iter()
-                .any(|failure| failure.contains("allow without approver"))
-        );
+        assert_eq!(report.audit_refused, 1);
         fs::remove_file(&store).expect("cleanup");
         fs::remove_file(&audit).expect("cleanup");
     }

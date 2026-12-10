@@ -1,0 +1,36 @@
+{
+  "schema_version": 0,
+  "object": {
+    "type": "task",
+    "header": {
+      "id": "01900000-0000-7000-8000-000000000049",
+      "circle": "01900000-0000-7000-8000-000000000010",
+      "confidentiality": "circle",
+      "server_visibility": "end_to_end_encrypted",
+      "area": null,
+      "provenance": {
+        "sourced": {
+          "first": {
+            "source": "01900000-0000-7000-8000-000000000020",
+            "locator": null,
+            "captured_at": "2026-01-01T00:00:00Z"
+          },
+          "more": []
+        }
+      }
+    },
+    "title": {
+      "value": "Synthetic: extra field beside an unsourced reason",
+      "assertion": "confirmed",
+      "provenance": {
+        "unsourced": {
+          "reason": "typed by user",
+          "quote": "text the contract would drop"
+        }
+      }
+    },
+    "due": null,
+    "assignees": [],
+    "status": "open"
+  }
+}

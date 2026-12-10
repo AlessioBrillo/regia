@@ -29,8 +29,22 @@ pub struct MissingApprover;
 
 /// Version of the policy that produced a decision, supplied by the caller.
 #[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String", into = "String")]
 pub struct PolicyVersion(String);
+
+impl TryFrom<String> for PolicyVersion {
+    type Error = BlankPolicyVersion;
+
+    fn try_from(value: String) -> Result<Self, BlankPolicyVersion> {
+        Self::new(value)
+    }
+}
+
+impl From<PolicyVersion> for String {
+    fn from(value: PolicyVersion) -> String {
+        value.0
+    }
+}
 
 impl PolicyVersion {
     /// Creates a version from caller-supplied text.
@@ -110,7 +124,7 @@ pub struct AuditRecord {
 
 /// An append-only, content-free audit record.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "AuditEventWire")]
 pub struct AuditEvent {
     id: ObjectId,
     at: Timestamp,
@@ -122,6 +136,42 @@ pub struct AuditEvent {
     policy_version: PolicyVersion,
     result: AuditResult,
     source_refs: Vec<SourceRef>,
+}
+
+/// The serialised shape of an [`AuditEvent`], re-checked like [`AuditEvent::new`] does.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AuditEventWire {
+    id: ObjectId,
+    at: Timestamp,
+    actor: PrincipalId,
+    action: ObjectId,
+    target_circle: CircleId,
+    decision: AuditDecision,
+    approver: Option<PrincipalId>,
+    policy_version: PolicyVersion,
+    result: AuditResult,
+    source_refs: Vec<SourceRef>,
+}
+
+impl TryFrom<AuditEventWire> for AuditEvent {
+    type Error = MissingApprover;
+
+    fn try_from(w: AuditEventWire) -> Result<Self, MissingApprover> {
+        let mut event = Self::new(AuditRecord {
+            at: w.at,
+            actor: w.actor,
+            action: w.action,
+            target_circle: w.target_circle,
+            decision: w.decision,
+            approver: w.approver,
+            policy_version: w.policy_version,
+            result: w.result,
+            source_refs: w.source_refs,
+        })?;
+        event.id = w.id;
+        Ok(event)
+    }
 }
 
 impl AuditEvent {
@@ -252,6 +302,14 @@ mod tests {
         let mut value = serde_json::to_value(AuditEvent::new(record()).unwrap()).unwrap();
         value["payload"] = serde_json::json!("CANARY-9-9 hidden payload");
         assert!(serde_json::from_value::<AuditEvent>(value).is_err());
+    }
+
+    #[test]
+    fn deserialisation_cannot_bypass_the_constructors() {
+        let mut value = serde_json::to_value(AuditEvent::new(record()).unwrap()).unwrap();
+        value["decision"] = serde_json::json!("allow");
+        assert!(serde_json::from_value::<AuditEvent>(value).is_err());
+        assert!(serde_json::from_str::<PolicyVersion>("\"  \"").is_err());
     }
 
     #[test]
