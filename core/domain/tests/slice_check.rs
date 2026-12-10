@@ -20,10 +20,10 @@ use regia_domain::{
     Timestamp, TransitionContext, Withheld, Workflow, WorkflowEvent, WorkflowState,
     policy_context_fingerprint, proposal_fingerprint, should_remind,
     synthetic::{
-        ActionDraft, CaptureError, capture_text_in_circle, confirm_proposed,
+        ActionDraft, CaptureError, capture_text_in_circle, confirm_due, confirm_proposed,
         inspect::{inspect_audit, inspect_reminders},
         jsonl::{append_line, read_envelopes, read_lines},
-        propose_action_for_task, propose_area, search_envelopes,
+        propose_action_for_task, propose_area, reminder_due, search_envelopes,
         verify::{VerifyInput, verify_stores},
     },
 };
@@ -323,12 +323,15 @@ fn act_approved(
         AuditDecision::Allow,
         AuditResult::Succeeded,
     );
+    // The due date comes from the task, confirmed by a person, not from a flag.
+    let task = confirm_due(task, at(100)).expect("confirm due");
+    let due_at = reminder_due(&task, None, at(10)).expect("confirmed and in the future");
     let reminder = Reminder::new(ReminderRecord {
         action: *workflow.id(),
         circle,
         owner: requester,
         created_at: at(10),
-        due_at: at(100),
+        due_at,
     })
     .expect("valid reminder window");
     let line = serde_json::to_string(&reminder).expect("serialise reminder");

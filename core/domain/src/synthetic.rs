@@ -682,6 +682,40 @@ pub enum DueError {
     /// The captured text has no source to cite (AR-06).
     #[error("a due date needs a source on the captured text")]
     NoSource,
+    /// The task has no due date and none was given.
+    #[error("the task has no due date: confirm one with extract, or pass --due-at")]
+    Missing,
+    /// The due date was only proposed: a reminder needs a person's confirmation first.
+    #[error("the task's due date is only proposed: confirm it with extract")]
+    NotConfirmed,
+    /// The due date is not in the future.
+    #[error("the due date is not in the future")]
+    NotFuture,
+}
+
+/// The instant a reminder for `task` is due: `explicit` when given, otherwise the task's own due date, which must
+/// have been confirmed by a person. Either way it must be after `now`.
+///
+/// # Errors
+///
+/// [`DueError::Missing`], [`DueError::NotConfirmed`] or [`DueError::NotFuture`].
+pub fn reminder_due(
+    task: &Task,
+    explicit: Option<Timestamp>,
+    now: Timestamp,
+) -> Result<Timestamp, DueError> {
+    let due = match (explicit, &task.due) {
+        (Some(at), _) => at,
+        (None, None) => return Err(DueError::Missing),
+        (None, Some(fact)) if fact.assertion != Assertion::Confirmed => {
+            return Err(DueError::NotConfirmed);
+        }
+        (None, Some(fact)) => fact.value,
+    };
+    if due <= now {
+        return Err(DueError::NotFuture);
+    }
+    Ok(due)
 }
 
 /// Records a due date a person confirmed, citing the captured note it was read from (AR-06).
@@ -1273,7 +1307,23 @@ mod tests {
                 end_ms: 2_400
             })
         );
-        assert!(Envelope::new(Object::Task(confirmed)).is_ok());
+        assert!(Envelope::new(Object::Task(confirmed.clone())).is_ok());
+
+        let before = Timestamp(due.0 - time::Duration::hours(1));
+        assert_eq!(reminder_due(&confirmed, None, before), Ok(due));
+        assert_eq!(
+            reminder_due(&confirmed, None, due),
+            Err(DueError::NotFuture)
+        );
+        assert_eq!(reminder_due(&task, None, before), Err(DueError::Missing));
+        let explicit = Timestamp(due.0 + time::Duration::hours(1));
+        assert_eq!(reminder_due(&task, Some(explicit), before), Ok(explicit));
+        let mut proposed = confirmed;
+        proposed.due.as_mut().unwrap().assertion = Assertion::Proposed;
+        assert_eq!(
+            reminder_due(&proposed, None, before),
+            Err(DueError::NotConfirmed)
+        );
     }
 
     #[test]
