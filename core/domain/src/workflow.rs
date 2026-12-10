@@ -228,7 +228,7 @@ pub enum WorkflowState {
     SchemaValidated,
     /// Policy evaluated by deterministic code outside the model.
     PolicyEvaluated,
-    /// Policy denied the action; terminal.
+    /// Policy or the approving person denied the action; terminal.
     Denied,
     /// A person must approve.
     ApprovalRequired,
@@ -263,7 +263,7 @@ pub enum WorkflowEvent {
     SchemaValidated,
     /// Policy was evaluated and its context hash recorded.
     PolicyEvaluated,
-    /// Policy denied the action.
+    /// Policy denied the action, or the person asked to approve it refused.
     Denied,
     /// Approval was requested from a person.
     ApprovalRequired,
@@ -485,7 +485,11 @@ impl Workflow {
                 WorkflowState::ApprovalRequired | WorkflowState::Approved,
                 WorkflowEvent::PolicyEvaluated,
             ) => WorkflowState::PolicyEvaluated,
-            (WorkflowState::PolicyEvaluated, WorkflowEvent::Denied) => WorkflowState::Denied,
+            // Policy denied, or the person asked to approve refused.
+            (
+                WorkflowState::PolicyEvaluated | WorkflowState::ApprovalRequired,
+                WorkflowEvent::Denied,
+            ) => WorkflowState::Denied,
             (WorkflowState::PolicyEvaluated, WorkflowEvent::ApprovalRequired) => {
                 WorkflowState::ApprovalRequired
             }

@@ -149,9 +149,10 @@ impl AuditView {
                 .collect();
             let _ = writeln!(
                 out,
-                "at={} id={} circle={} actor={} decision={} result={} policy={} approver={} sources={} [{}]",
+                "at={} id={} action={} circle={} actor={} decision={} result={} policy={} approver={} sources={} [{}]",
                 timestamp(event.at()),
                 event.id(),
+                event.action(),
                 event.target_circle(),
                 event.actor(),
                 decision_label(event.decision()),

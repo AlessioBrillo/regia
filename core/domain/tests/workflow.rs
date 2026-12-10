@@ -252,6 +252,22 @@ fn workflow_rejects_unknown_fields_and_round_trips() {
 }
 
 #[test]
+fn a_refused_approval_ends_denied() {
+    let policy = PolicyContextHash::new("policy-a").unwrap();
+    let fingerprint = ProposalHash::new("proposal-a").unwrap();
+    let mut workflow = Workflow::new(proposal(CircleId::new(), &policy));
+    let ctx = context(100, &fingerprint, &policy);
+    evaluate(&mut workflow, &ctx);
+    workflow
+        .transition(&WorkflowEvent::ApprovalRequired, &ctx)
+        .unwrap();
+    workflow.transition(&WorkflowEvent::Denied, &ctx).unwrap();
+    assert_eq!(workflow.state(), WorkflowState::Denied);
+    let value = serde_json::to_value(&workflow).unwrap();
+    assert_eq!(serde_json::from_value::<Workflow>(value).unwrap(), workflow);
+}
+
+#[test]
 fn deserialisation_cannot_forge_an_approved_workflow() {
     let policy = PolicyContextHash::new("policy-a").unwrap();
     let fingerprint = ProposalHash::new("proposal-a").unwrap();

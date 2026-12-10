@@ -284,8 +284,9 @@ fn check_reminder_records<'a>(
 }
 
 /// Every visible reminder must point to an allowed, succeeded audit in the same circle and must
-/// belong to the same principal as the audit actor. Duplicates and the window rule are checked on
-/// all parsed records in [`verify_stores`]; the reverse direction is deliberately *not* checked:
+/// belong to the same principal as the audit actor. An action can have several audit records; the
+/// latest one is its current decision. Duplicates are checked on all parsed records in
+/// [`verify_stores`]; the reverse direction is deliberately *not* checked:
 /// `act` emits a reminder only when the caller supplies both flags, so a completed action without
 /// one is a valid outcome, not a violation (see HT-07 steps 4 and 5).
 fn check_audit_reminder_consistency(
@@ -296,6 +297,7 @@ fn check_audit_reminder_consistency(
     for reminder in reminders {
         let Some(event) = audit
             .iter()
+            .rev()
             .find(|event| *event.action() == *reminder.action())
         else {
             report
@@ -761,6 +763,42 @@ mod tests {
         );
         fs::remove_file(&store).expect("cleanup");
         fs::remove_file(&audit).expect("cleanup");
+    }
+
+    #[test]
+    fn a_reminder_follows_the_latest_decision_of_its_action() {
+        let store = path("latest-store.jsonl");
+        write_envelopes(&store, &[]);
+        let audit = path("latest-audit.jsonl");
+        let reminders = path("latest-reminders.jsonl");
+        let circle = CircleId::new();
+        let actor = PrincipalId::new();
+        let (denied, action) = audit_event(
+            AuditDecision::Deny,
+            AuditResult::NotAttempted,
+            circle,
+            actor,
+        );
+        let (allowed, _) = audit_event(AuditDecision::Allow, AuditResult::Succeeded, circle, actor);
+        let mut allowed = serde_json::to_value(&allowed).expect("value");
+        allowed["action"] = serde_json::to_value(action).expect("action");
+        write_audit(&audit, &denied);
+        append_line(&audit, &allowed.to_string()).expect("append");
+        let _ = fs::remove_file(&reminders);
+        append_line(&reminders, &reminder_for(action, circle, actor)).expect("append");
+
+        let report = verify_stores(VerifyInput {
+            store: &store,
+            circle,
+            audit_store: Some(&audit),
+            reminder_store: Some(&reminders),
+        })
+        .expect("verify");
+        assert!(report.is_pass(), "{:?}", report.failures);
+        assert_eq!(report.audit_visible, 2);
+        fs::remove_file(&store).expect("cleanup");
+        fs::remove_file(&audit).expect("cleanup");
+        fs::remove_file(&reminders).expect("cleanup");
     }
 
     #[test]

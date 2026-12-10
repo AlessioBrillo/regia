@@ -33,7 +33,7 @@ aperto) e non introduce zone IANA (WF-05 resta aperto).
 ## Procedura
 
 1. Esegui `just audit target/slice-2-audit.jsonl`. Deve esserci una riga per ogni evento visibile,
-   con tempi RFC 3339, `id` (che è anche l'id dell'azione), `circle`, `actor`, `decision`, `result`,
+   con tempi RFC 3339, `id` (proprio di ogni record), `action` (l'azione a cui si riferisce), `circle`, `actor`, `decision`, `result`,
    `policy`, `approver` e `sources` con i relativi ID. Un `deny` deve riportare `approver=none`; un
    `allow` deve riportare un ID.
 2. Controlla la riga dei conteggi: `visible`, `withheld circle` e `refused`. Su una corsa pulita
