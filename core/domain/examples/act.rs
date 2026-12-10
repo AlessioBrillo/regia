@@ -382,6 +382,8 @@ fn drive(
                 Ok((AuditDecision::Allow, AuditResult::Succeeded))
             } else {
                 let _ = writeln!(output, "approval: withheld");
+                // The audit says deny, so the workflow must end denied too, not wait for approval.
+                step!(WorkflowEvent::Denied);
                 Ok((AuditDecision::Deny, AuditResult::NotAttempted))
             }
         }

@@ -177,7 +177,8 @@ impl TryFrom<AuditEventWire> for AuditEvent {
 impl AuditEvent {
     /// Records an event. There is no update method: records are append-only.
     ///
-    /// The record identity is the action identity: one decision produces one audit event.
+    /// Every record gets its own identity; [`Self::action`] links the records of one action, which can
+    /// have several (a deny, then an allow after re-evaluation).
     ///
     /// An `allow` must name its approver: the workflow reaches execution only through an explicit
     /// approval event, even when the proposal declares `not_required`. A `deny` may have no
@@ -191,7 +192,7 @@ impl AuditEvent {
             return Err(MissingApprover);
         }
         Ok(Self {
-            id: record.action,
+            id: ObjectId::new(),
             at: record.at,
             actor: record.actor,
             action: record.action,
@@ -302,6 +303,16 @@ mod tests {
         let mut value = serde_json::to_value(AuditEvent::new(record()).unwrap()).unwrap();
         value["payload"] = serde_json::json!("CANARY-9-9 hidden payload");
         assert!(serde_json::from_value::<AuditEvent>(value).is_err());
+    }
+
+    #[test]
+    fn each_record_has_its_own_identity() {
+        let first = AuditEvent::new(record()).unwrap();
+        let mut again = record();
+        again.action = *first.action();
+        let second = AuditEvent::new(again).unwrap();
+        assert_eq!(first.action(), second.action());
+        assert_ne!(first.id(), second.id());
     }
 
     #[test]
