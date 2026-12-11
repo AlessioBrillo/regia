@@ -5,8 +5,29 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'regia.dart';
 
+/// One proposal from the shopping habits, shown at [at]. It is worded as a proposal, never as a reminder, and
+/// names no item: the person opens the app to decide.
+class Nudge {
+  Nudge(this.at);
+  final DateTime at;
+}
+
 class Reminders {
   final _plugin = FlutterLocalNotificationsPlugin();
+
+  /// Notification ids of notes are always positive, so 0 is free for the nudge.
+  static const nudgeId = 0;
+
+  static const _nudgeDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'proposals',
+      'Proposte',
+      channelDescription: 'Cosa potrebbe servirti, da decidere tu',
+      importance: Importance.defaultImportance,
+      visibility: NotificationVisibility.private,
+    ),
+    iOS: DarwinNotificationDetails(),
+  );
 
   static const _details = NotificationDetails(
     android: AndroidNotificationDetails(
@@ -53,10 +74,10 @@ class Reminders {
 
   /// Replaces every scheduled notification with [due] (the core's `reminders`). Calls run one after the other,
   /// so the newest list always wins. Throws after scheduling the rest if some notification could not be scheduled.
-  Future<void> sync(List<Note> due) =>
-      _last = _last.catchError((Object _) {}).then((_) => _sync(due));
+  Future<void> sync(List<Note> due, [Nudge? nudge]) =>
+      _last = _last.catchError((Object _) {}).then((_) => _sync(due, nudge));
 
-  Future<void> _sync(List<Note> due) async {
+  Future<void> _sync(List<Note> due, Nudge? nudge) async {
     // Without the exact-alarm permission Android may delay a reminder by minutes, but still delivers it.
     final exact = await _android?.canScheduleExactNotifications() ?? true;
     await _plugin.cancelAll();
@@ -74,6 +95,21 @@ class Reminders {
               : AndroidScheduleMode.inexactAllowWhileIdle,
           title: 'Regìa',
           body: n.text,
+        );
+      } on Object {
+        failed++;
+      }
+    }
+    if (nudge != null && nudge.at.isAfter(DateTime.now())) {
+      try {
+        await _plugin.zonedSchedule(
+          id: nudgeId,
+          scheduledDate: tz.TZDateTime.from(nudge.at, tz.UTC),
+          notificationDetails: _nudgeDetails,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          title: 'Regìa',
+          body:
+              'Proposta dalla spesa: apri Regìa per vedere cosa potrebbe servirti.',
         );
       } on Object {
         failed++;
