@@ -8,6 +8,9 @@
 //! The domain [`regia_domain::Workflow`] is not used: it forbids a requester approving their own proposal, and here
 //! no agent acts on anyone's behalf; a person confirms facts about their own note. ADR-007 stays open.
 //!
+//! MVP-2 adds shopping lists (owner decision 2026-12-11): items are tasks in a person-confirmed "Spesa" area, a
+//! purchase is a `Bought` audit record, and `habit-1` proposes putting an item back; nothing is added unasked.
+//!
 //! Storage, in the app's private directory: `identity.json` (principal and circle, created on first open),
 //! `objects.jsonl` (one [`Envelope`] per line, rewritten atomically) and `audit.jsonl` (append-only).
 //! `ponytail:` the whole object file is rewritten on every change, fine for one person's notes; replace it with
@@ -19,16 +22,22 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub use regia_assist::due::{Due, PIPELINE};
+pub use regia_assist::{
+    due::{Due, PIPELINE},
+    list::Items,
+};
+use regia_assist::{habit, list::item_key};
 use regia_domain::{
-    AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId, Envelope, Object, ObjectId,
-    PolicyVersion, PrincipalId, Task, TaskStatus, Timestamp,
+    Area, AreaId, Assertion, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId,
+    Envelope, Object, ObjectId, PolicyVersion, PrincipalId, Provenance, Task, TaskStatus,
+    Timestamp,
     capture::{
-        CaptureError, DueError, capture_text_with_source, confirm_due, propose_due, reminder_due,
+        CaptureError, DueError, capture_text_with_source, confirm_area, confirm_due, has_canary,
+        propose_due, reminder_due,
     },
 };
 use serde::{Deserialize, Serialize};
-use time::OffsetDateTime;
+use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
 /// What a person did to a note. The audit records it as the policy version, so every record says which
@@ -41,6 +50,16 @@ pub enum Op {
     Cancel,
     /// The note was done.
     Complete,
+    /// A shopping item was bought.
+    Bought,
+    /// A note became shopping items.
+    File,
+    /// Shopping items were typed into the list.
+    Add,
+    /// A proposed item was put back on the list.
+    Accept,
+    /// A proposed item was not wanted now.
+    Skip,
 }
 
 impl Op {
@@ -51,6 +70,11 @@ impl Op {
             Self::Confirm => "mvp1-confirm-1",
             Self::Cancel => "mvp1-cancel-1",
             Self::Complete => "mvp1-complete-1",
+            Self::Bought => "mvp2-bought-1",
+            Self::File => "mvp2-file-1",
+            Self::Add => "mvp2-add-1",
+            Self::Accept => "mvp2-accept-1",
+            Self::Skip => "mvp2-skip-1",
         }
     }
 }
@@ -59,6 +83,10 @@ const IDENTITY: &str = "identity.json";
 const OBJECTS: &str = "objects.jsonl";
 const AUDIT: &str = "audit.jsonl";
 const LOCK: &str = ".lock";
+/// The one area MVP-2 uses: where shopping items are filed (owner decision 2026-12-11).
+const SPESA: &str = "Spesa";
+/// Purchases cited as evidence when an item is proposed again.
+const EVIDENCE_TRIPS: usize = 5;
 
 /// Why an operation was refused. Nothing is written when an error is returned, except where noted.
 #[derive(Debug, thiserror::Error)]
@@ -111,6 +139,25 @@ pub struct Captured {
     pub proposal: Due,
     /// Versions of the steps that produced the proposal.
     pub pipeline: &'static str,
+    /// What the rules read as a shopping list, for the person to confirm and edit.
+    pub items: Option<Items>,
+}
+
+/// An item the person usually buys again, proposed for the list. Never added without a choice.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Suggestion {
+    /// What identifies the item across purchases; pass it back to accept or skip.
+    pub key: String,
+    /// The item as last bought.
+    pub text: String,
+    /// Usual interval in days.
+    pub every_days: u32,
+    /// Day of the last purchase.
+    pub last: Date,
+    /// Trips the interval was read from.
+    pub trips: usize,
+    /// The day it was due.
+    pub due_on: Date,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -192,6 +239,7 @@ impl App {
             note: note(&task),
             proposal,
             pipeline: PIPELINE,
+            items: regia_assist::list::propose_items(text),
         })
     }
 
@@ -241,11 +289,14 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn notes(&self) -> Result<Vec<Note>, AppError> {
-        let mut notes: Vec<Note> = self
-            .load()?
+        let objects = self.load()?;
+        let spesa = spesa_area(&objects);
+        let mut notes: Vec<Note> = objects
             .iter()
             .filter_map(|e| match e.object() {
-                Object::Task(t) if t.status == TaskStatus::Open => Some(note(t)),
+                Object::Task(t) if t.status == TaskStatus::Open && !is_item(t, spesa) => {
+                    Some(note(t))
+                }
                 _ => None,
             })
             .collect();
@@ -265,6 +316,184 @@ impl App {
             .into_iter()
             .filter(|n| n.due_confirmed && n.due.is_some_and(|d| d > now))
             .collect())
+    }
+
+    /// Open shopping items, in the order they were added.
+    ///
+    /// # Errors
+    ///
+    /// A storage or corruption error.
+    pub fn list(&self) -> Result<Vec<Note>, AppError> {
+        let objects = self.load()?;
+        let spesa = spesa_area(&objects);
+        Ok(objects
+            .iter()
+            .filter_map(|e| match e.object() {
+                Object::Task(t) if t.status == TaskStatus::Open && is_item(t, spesa) => {
+                    Some(note(t))
+                }
+                _ => None,
+            })
+            .collect())
+    }
+
+    /// A person confirms that an open note is a shopping list: each item becomes an open item in "Spesa", citing the
+    /// note's source, and the note is discarded. Items already on the list are not added twice.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`]; [`AppError::Capture`] when no item is usable or one carries a canary marker (nothing
+    /// is written); or a storage error.
+    pub fn file_to_list(
+        &self,
+        id: &str,
+        items: &[String],
+        now: OffsetDateTime,
+    ) -> Result<Vec<Note>, AppError> {
+        let items = usable(items)?;
+        let id: ObjectId = id.parse().map_err(|_| AppError::NotFound)?;
+        let _lock = self.lock()?;
+        let mut objects = self.load()?;
+        let (i, base) = objects
+            .iter()
+            .enumerate()
+            .find_map(|(i, e)| match e.object() {
+                Object::Task(t) if t.status == TaskStatus::Open && t.header.id == id => {
+                    Some((i, t.clone()))
+                }
+                _ => None,
+            })
+            .ok_or(AppError::NotFound)?;
+        let area = Self::area_in(&mut objects)?;
+        let mut added = Vec::new();
+        for text in items {
+            if !on_list(&objects, &text) {
+                let item = new_item(&base, &text, area)?;
+                added.push(note(&item));
+                objects.push(envelope(Object::Task(item))?);
+            }
+        }
+        objects[i] = envelope(Object::Task(with_status(&base, TaskStatus::Cancelled)))?;
+        self.append_audit(&self.audit_line(&base, now, Op::File)?)?;
+        self.save(&objects)?;
+        Ok(added)
+    }
+
+    /// A person types items straight into the list; each is stored with its own source (AR-06).
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Capture`] when no item is usable or one carries a canary marker (nothing is written), or a
+    /// storage error.
+    pub fn add_items(&self, items: &[String], now: OffsetDateTime) -> Result<Vec<Note>, AppError> {
+        let items = usable(items)?;
+        let _lock = self.lock()?;
+        let mut objects = self.load()?;
+        let area = Self::area_in(&mut objects)?;
+        let mut added = Vec::new();
+        let mut first = None;
+        for text in items {
+            if on_list(&objects, &text) {
+                continue;
+            }
+            let (source, task) =
+                capture_text_with_source(&text, self.circle, Timestamp(now), self.me)?;
+            let item = new_item(&task, &text, area)?;
+            added.push(note(&item));
+            first.get_or_insert_with(|| item.clone());
+            objects.push(envelope(Object::Source(source))?);
+            objects.push(envelope(Object::Task(item))?);
+        }
+        if let Some(first) = first {
+            self.append_audit(&self.audit_line(&first, now, Op::Add)?)?;
+            self.save(&objects)?;
+        }
+        Ok(added)
+    }
+
+    /// A person bought a shopping item: it leaves the list and the purchase is recorded for the habit rules.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`] or a storage error.
+    pub fn bought(&self, id: &str, now: OffsetDateTime) -> Result<Note, AppError> {
+        self.update(id, now, Op::Bought, |task| {
+            if task.header.area.is_none() {
+                return Err(AppError::NotFound);
+            }
+            Ok(with_status(task, TaskStatus::Done))
+        })
+    }
+
+    /// Items usually bought again and due today or earlier, and not on the list now. A proposal, never a reminder.
+    ///
+    /// # Errors
+    ///
+    /// A storage or corruption error.
+    pub fn suggestions(&self, now: OffsetDateTime) -> Result<Vec<Suggestion>, AppError> {
+        Ok(suggestions_in(&self.load()?, &self.audit()?, now)
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect())
+    }
+
+    /// A person puts a proposed item back on the list. The new item cites the earlier purchases.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`] when `key` is no longer proposed, or a storage error.
+    pub fn accept_suggestion(&self, key: &str, now: OffsetDateTime) -> Result<Note, AppError> {
+        let _lock = self.lock()?;
+        let mut objects = self.load()?;
+        let (_, bought) = suggestions_in(&objects, &self.audit()?, now)
+            .into_iter()
+            .find(|(s, _)| s.key == key)
+            .ok_or(AppError::NotFound)?;
+        let mut item = bought[0].clone();
+        item.header.id = ObjectId::new();
+        item.status = TaskStatus::Open;
+        let mut refs: Vec<_> = bought
+            .iter()
+            .flat_map(|t| t.title.provenance.sources().cloned())
+            .take(EVIDENCE_TRIPS)
+            .collect();
+        let first = refs.remove(0);
+        item.title.provenance = Provenance::Sourced { first, more: refs };
+        item.header.provenance = item.title.provenance.clone();
+        self.append_audit(&self.audit_line(&item, now, Op::Accept)?)?;
+        let n = note(&item);
+        objects.push(envelope(Object::Task(item))?);
+        self.save(&objects)?;
+        Ok(n)
+    }
+
+    /// A person does not want a proposed item now: the next proposal is one usual interval after today.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`] when `key` is no longer proposed, or a storage error.
+    pub fn skip_suggestion(&self, key: &str, now: OffsetDateTime) -> Result<(), AppError> {
+        let _lock = self.lock()?;
+        let objects = self.load()?;
+        let (_, bought) = suggestions_in(&objects, &self.audit()?, now)
+            .into_iter()
+            .find(|(s, _)| s.key == key)
+            .ok_or(AppError::NotFound)?;
+        self.append_audit(&self.audit_line(&bought[0], now, Op::Skip)?)
+    }
+
+    /// The "Spesa" area, created on first use inside the caller's write.
+    fn area_in(objects: &mut Vec<Envelope>) -> Result<AreaId, AppError> {
+        if let Some(a) = spesa_area(objects) {
+            return Ok(a);
+        }
+        let id = AreaId::new();
+        objects.push(envelope(Object::Area(Area {
+            id,
+            name: SPESA.to_owned(),
+            parent: None,
+        }))?);
+        Ok(id)
     }
 
     /// The content-free audit trail, oldest first.
@@ -419,6 +648,134 @@ fn with_status(task: &Task, status: TaskStatus) -> Task {
     let mut t = task.clone();
     t.status = status;
     t
+}
+
+fn spesa_area(objects: &[Envelope]) -> Option<AreaId> {
+    objects.iter().find_map(|e| match e.object() {
+        Object::Area(a) if a.name == SPESA => Some(a.id),
+        _ => None,
+    })
+}
+
+fn is_item(t: &Task, spesa: Option<AreaId>) -> bool {
+    spesa.is_some() && t.header.area.as_ref().map(|a| a.value) == spesa
+}
+
+/// Trimmed, non-blank items; refuses the whole call if none is left or one carries a canary marker.
+fn usable(items: &[String]) -> Result<Vec<String>, AppError> {
+    let items: Vec<String> = items
+        .iter()
+        .map(|i| i.trim().to_owned())
+        .filter(|i| !i.is_empty())
+        .collect();
+    if items.is_empty() {
+        return Err(CaptureError::BlankText.into());
+    }
+    if items.iter().any(|i| has_canary(i)) {
+        return Err(CaptureError::CanaryInput.into());
+    }
+    Ok(items)
+}
+
+fn on_list(objects: &[Envelope], text: &str) -> bool {
+    let spesa = spesa_area(objects);
+    objects.iter().any(|e| match e.object() {
+        Object::Task(t) => {
+            t.status == TaskStatus::Open
+                && is_item(t, spesa)
+                && item_key(&t.title.value) == item_key(text)
+        }
+        _ => false,
+    })
+}
+
+/// An open, person-confirmed item in "Spesa" that keeps the provenance of `base`.
+fn new_item(base: &Task, text: &str, area: AreaId) -> Result<Task, AppError> {
+    let mut t = base.clone();
+    t.header.id = ObjectId::new();
+    text.clone_into(&mut t.title.value);
+    t.title.assertion = Assertion::Confirmed;
+    t.due = None;
+    t.status = TaskStatus::Open;
+    confirm_area(&t, area, "chosen by the person for the shopping list")
+        .map_err(|e| AppError::Storage(e.to_string()))
+}
+
+/// Each proposed item with the done items (newest first) it was read from. The audit says when each was bought and
+/// when a proposal was skipped; no item name is in it.
+fn suggestions_in(
+    objects: &[Envelope],
+    audit: &[AuditEvent],
+    now: OffsetDateTime,
+) -> Vec<(Suggestion, Vec<Task>)> {
+    let spesa = spesa_area(objects);
+    let tasks: Vec<&Task> = objects
+        .iter()
+        .filter_map(|e| match e.object() {
+            Object::Task(t) if is_item(t, spesa) => Some(t),
+            _ => None,
+        })
+        .collect();
+    let key_of = |id: &ObjectId| {
+        tasks
+            .iter()
+            .find(|t| t.header.id == *id)
+            .map(|t| item_key(&t.title.value))
+    };
+    let mut keys: Vec<String> = Vec::new();
+    for t in &tasks {
+        let k = item_key(&t.title.value);
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    let mut result = Vec::new();
+    for key in keys {
+        if tasks
+            .iter()
+            .any(|t| t.status == TaskStatus::Open && item_key(&t.title.value) == key)
+        {
+            continue;
+        }
+        let at = |op: Op| -> Vec<OffsetDateTime> {
+            audit
+                .iter()
+                .filter(|e| e.policy_version().as_str() == op.policy_version())
+                .filter(|e| key_of(e.action()).as_deref() == Some(key.as_str()))
+                .map(|e| e.at().0)
+                .collect()
+        };
+        let (purchases, skips) = (at(Op::Bought), at(Op::Skip));
+        let Some(h) = habit::next_due(&purchases, &skips) else {
+            continue;
+        };
+        if h.due_on > now.date() {
+            continue;
+        }
+        let mut bought: Vec<(OffsetDateTime, &Task)> = audit
+            .iter()
+            .filter(|e| e.policy_version().as_str() == Op::Bought.policy_version())
+            .filter_map(|e| {
+                let t = tasks.iter().find(|t| t.header.id == *e.action())?;
+                (item_key(&t.title.value) == key).then_some((e.at().0, *t))
+            })
+            .collect();
+        bought.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+        let bought: Vec<Task> = bought.into_iter().map(|(_, t)| t.clone()).collect();
+        result.push((
+            Suggestion {
+                key,
+                text: bought[0].title.value.clone(),
+                every_days: h.every_days,
+                last: h.last,
+                trips: h.trips,
+                due_on: h.due_on,
+            },
+            bought,
+        ));
+    }
+    result.sort_by_key(|(s, _)| s.due_on);
+    result
 }
 
 fn note(t: &Task) -> Note {
@@ -608,5 +965,162 @@ mod tests {
             Err(AppError::Corrupt { .. })
         ));
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
+
+    fn buy(app: &App, text: &str, at: OffsetDateTime) {
+        let added = app.add_items(&[text.to_owned()], at).unwrap();
+        app.bought(&added[0].id, at).unwrap();
+    }
+
+    fn weekly(app: &App) {
+        for d in [0, 7, 14] {
+            buy(app, "Latte", now() + Duration::days(d));
+        }
+    }
+
+    #[test]
+    fn a_habit_is_proposed_when_due_accepted_with_its_evidence_and_survives_a_restart() {
+        let d = dir("habit");
+        let app = App::open(&d).unwrap();
+        weekly(&app);
+        assert!(
+            app.suggestions(now() + Duration::days(20))
+                .unwrap()
+                .is_empty()
+        );
+
+        let at = now() + Duration::days(21);
+        let s = &app.suggestions(at).unwrap()[0];
+        assert_eq!((s.key.as_str(), s.text.as_str()), ("latte", "Latte"));
+        assert_eq!((s.every_days, s.trips), (7, 3));
+
+        let item = app.accept_suggestion("latte", at).unwrap();
+        assert_eq!(app.list().unwrap(), vec![item]);
+        assert!(app.suggestions(at).unwrap().is_empty(), "on the list now");
+        let objects = app.load().unwrap();
+        let open = objects
+            .iter()
+            .find_map(|e| match e.object() {
+                Object::Task(t) if t.status == TaskStatus::Open => Some(t),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(
+            open.title.provenance.sources().count(),
+            3,
+            "three purchases"
+        );
+        assert!(matches!(
+            app.accept_suggestion("latte", at),
+            Err(AppError::NotFound)
+        ));
+
+        let audit = serde_json::to_string(&app.audit().unwrap()).unwrap();
+        assert!(
+            !audit.to_lowercase().contains("latte"),
+            "content-free: {audit}"
+        );
+        assert_eq!(App::open(&d).unwrap().list().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_skipped_proposal_comes_back_one_interval_later() {
+        let app = App::open(&dir("skip")).unwrap();
+        weekly(&app);
+        let at = now() + Duration::days(21);
+        app.skip_suggestion("latte", at).unwrap();
+        assert!(app.suggestions(at).unwrap().is_empty());
+        assert!(
+            app.suggestions(now() + Duration::days(27))
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            app.suggestions(now() + Duration::days(28)).unwrap().len(),
+            1
+        );
+        assert!(app.list().unwrap().is_empty(), "a skip adds nothing");
+        assert!(matches!(
+            app.skip_suggestion("pane", at),
+            Err(AppError::NotFound)
+        ));
+    }
+
+    #[test]
+    fn a_dictated_list_is_filed_after_confirmation_and_keeps_the_notes_source() {
+        let app = App::open(&dir("file")).unwrap();
+        let c = app
+            .capture("Comprare latte, pane e uova domani", now())
+            .unwrap();
+        let items = c.items.unwrap();
+        assert_eq!(items.items, ["latte", "pane", "uova"]);
+        assert!(
+            app.list().unwrap().is_empty(),
+            "nothing before the person confirms"
+        );
+
+        let mut edited = items.items;
+        edited[2] = "uova bio".to_owned();
+        let filed = app.file_to_list(&c.note.id, &edited, now()).unwrap();
+        assert_eq!(filed.len(), 3);
+        assert!(
+            app.notes().unwrap().is_empty(),
+            "the note is gone and items are not notes"
+        );
+        assert_eq!(app.list().unwrap().len(), 3);
+        assert!(
+            app.add_items(&["Il pane".to_owned()], now())
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(app.list().unwrap().len(), 3);
+
+        let objects = app.load().unwrap();
+        let sources: Vec<_> = objects
+            .iter()
+            .filter_map(|e| match e.object() {
+                Object::Source(s) => Some(s.id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(sources.len(), 1, "items cite the note's source");
+        for e in &objects {
+            if let Object::Task(t) = e.object()
+                && t.status == TaskStatus::Open
+            {
+                assert_eq!(
+                    t.title.provenance.sources().next().unwrap().source,
+                    sources[0]
+                );
+                assert_eq!(t.title.assertion, Assertion::Confirmed);
+            }
+        }
+        assert_eq!(
+            app.audit().unwrap()[0].policy_version().as_str(),
+            Op::File.policy_version()
+        );
+    }
+
+    #[test]
+    fn list_refusals_write_nothing() {
+        let d = dir("list-refuse");
+        let app = App::open(&d).unwrap();
+        for bad in [vec!["CANARY-1-2".to_owned()], vec!["  ".to_owned()], vec![]] {
+            assert!(matches!(
+                app.add_items(&bad, now()),
+                Err(AppError::Capture(_))
+            ));
+        }
+        assert!(!d.join(OBJECTS).exists());
+        let note = app.capture("Chiamare il dentista", now()).unwrap().note;
+        assert!(matches!(
+            app.bought(&note.id, now()),
+            Err(AppError::NotFound)
+        ));
+        assert!(matches!(
+            app.file_to_list("not-an-id", &["latte".to_owned()], now()),
+            Err(AppError::NotFound)
+        ));
+        assert_eq!(app.notes().unwrap().len(), 1);
     }
 }
