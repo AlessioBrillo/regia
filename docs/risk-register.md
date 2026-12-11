@@ -23,6 +23,9 @@ Source: technical report v1.0 §11. Probability and impact are initial estimates
 | R-17 | Voice capture leaks or is wrongly transcribed | Medium | High | Audio or transcript outside the device; wrong text acted on | Local offline STT only (`--network none`), transcript is the auditable intermediate, audio treated as sensitive derived data, WER measured in VOX-01 | 009 |
 | R-18 | Cloud model provider receives sensitive input | Low | High | Non-synthetic or restricted input reaches R4 | Router blocks canary, `restricted` and `secret` from any cloud runtime; synthetic input only; key from the environment | 008, 009 |
 | R-19 | Dependency advisories are ignored | Medium | Medium | chrono unmaintained advisories ignored in `deny.toml` | Documented ignore with no safe upgrade; re-check at each gate | — |
+| R-20 | A tester loses their data | Medium | Medium | Phone changed, app reinstalled, store reported as damaged | Declared in onboarding and in HT-11: no backup or sync in MVP-2 (`allowBackup` off on purpose); export comes with the sync increment | 002 |
+| R-21 | A tester enters an excluded category | Medium | High | Health, minors or finance items appear in a list | Onboarding lists the exclusions before first use; data never leaves the phone; the feedback form asks for no content | — |
+| R-22 | A habit nudge is taken for a confirmed reminder | Medium | Medium | A tester expects a purchase to be "reminded" without having confirmed it | A nudge is worded as a proposal with its evidence, never as a reminder; nothing is added to a list without the person's choice; measured in HT-11 | — |
 
 ## Real data gate (report §11.1)
 
