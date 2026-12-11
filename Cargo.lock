@@ -1922,6 +1922,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
+name = "regia-assist"
+version = "0.0.0"
+dependencies = [
+ "regia-domain",
+ "serde",
+ "time",
+]
+
+[[package]]
 name = "regia-domain"
 version = "0.0.0"
 dependencies = [
@@ -1938,6 +1947,7 @@ dependencies = [
 name = "regia-spike-ai01"
 version = "0.0.0"
 dependencies = [
+ "regia-assist",
  "regia-domain",
  "serde",
  "serde_json",

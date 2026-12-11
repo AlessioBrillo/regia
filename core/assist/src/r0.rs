@@ -2,33 +2,31 @@
 //!
 //! Conservative by construction: when the text is ambiguous or impossible it asks (`Clarify`); when it does not
 //! understand it proposes nothing. It never follows text inside brackets or an imperative aimed at the assistant.
-// ponytail: hand-written token rules, enough for the golden phrases. Upgrade path: a real date grammar (e.g. a
-// small parser-combinator) only if R0 is kept as a product path after AI-01.
+// ponytail: hand-written token rules, enough for the golden phrases; MVP-1 uses them as the offline path. Upgrade
+// path: a real date grammar (e.g. a small parser-combinator) when daily use (HT-10) shows notes the rules miss.
 
-// Token-index arithmetic reads best with short names (a, b, i, n, h, m); the module is a throwaway baseline.
+// Token-index arithmetic reads best with short names (a, b, i, n, h, m); the rules are frozen as `r0-rules-1`.
 #![allow(clippy::many_single_char_names, clippy::too_many_lines)]
 
 use time::{Date, Duration, Month, OffsetDateTime};
 
-use crate::contract::{Adapter, Dated, Obj, ObjKind, Outcome, Proposal, TaskRequest};
+use crate::contract::{Dated, Obj, ObjKind, Outcome, Proposal, TaskRequest};
 use regia_domain::DateRole;
 
 /// The rules adapter.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct R0;
 
-impl Adapter for R0 {
-    fn id(&self) -> &'static str {
-        "r0"
-    }
-    fn version(&self) -> &'static str {
-        "r0-rules-1"
-    }
-    fn local(&self) -> bool {
-        true
-    }
-    fn extract(&self, req: &TaskRequest) -> Result<Proposal, String> {
-        Ok(extract(req))
+impl R0 {
+    /// Stable id.
+    pub const ID: &'static str = "r0";
+    /// Exact rules version, shown next to every proposal.
+    pub const VERSION: &'static str = "r0-rules-1";
+
+    /// Extracts a proposal. Deterministic, local, never fails: what it does not understand yields `Nothing`.
+    #[must_use]
+    pub fn extract(self, req: &TaskRequest) -> Proposal {
+        extract(req)
     }
 }
 

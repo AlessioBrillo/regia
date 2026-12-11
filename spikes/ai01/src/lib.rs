@@ -4,15 +4,12 @@
 //! deterministic code validates every proposal against the input before it can reach a user (report §4.8, AR-06).
 
 pub mod contract;
-pub mod due;
+pub use regia_assist::{due, normalise, r0, validate};
 pub mod llm;
-pub mod normalise;
-pub mod r0;
 pub mod r3;
 pub mod r4;
 pub mod router;
 pub mod score;
-pub mod validate;
 
 pub use contract::{
     Adapter, Dated, Expect, Golden, Obj, ObjKind, Outcome, Proposal, TaskRequest, TaskResult,

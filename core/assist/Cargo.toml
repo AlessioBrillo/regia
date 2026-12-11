@@ -1,0 +1,17 @@
+[package]
+name = "regia-assist"
+description = "Regia deterministic assistance: note normalisation (norm-1), rule-based extraction (R0), validation and due-date proposals. Proposals only, never facts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+regia-domain = { path = "../domain", version = "0.0.0" }
+serde.workspace = true
+time.workspace = true
+
+[lints]
+workspace = true
