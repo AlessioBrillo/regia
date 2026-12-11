@@ -102,7 +102,7 @@ These are constraints for the experiments, not technology choices; ADRs stay `pr
 | Q3 — E2EE scope | Mandatory first for the sensitive subset; the rest encrypted in transit and at rest server-side | CRY-01, ADR-004 |
 | Q4 — Hidden from the operator | Sensitive content and private keys. Routing metadata stays visible (residual risk) | CRY-01, POL-01 |
 | Q5 — Revoked member returns online | Changes made after revocation are rejected by the circle, quarantined on the device and shown to an admin as proposals. Never lost silently, never merged automatically | DAT-01 S-04/S-05, CRY-01 |
-| Q6 — First-slice integrations | None up to G2; synthetic data only | Roadmap |
+| Q6 — First-slice integrations | None up to G2; synthetic data only. Amended 2026-12-10 for MVP-1: the owner's own real data on the owner's device only, never in logs, fixtures, test runs or the repo; Q9 categories still excluded | Roadmap |
 | Q7 — Scale | 1 person, 2-5 devices | DAT-01 (2 and 5 clients) |
 | Q8 — Test backend and admin logs | Self-hosted on the Arch box; logs readable only by the owner; no cloud sub-processors in G1 except the AI-01 R4 trial (Mistral EU), synthetic input only, never for `restricted`/`secret` or canary cases (owner decision 2026-11-19) | ADR-010, AR-12 |
 | Q9 — Excluded from the pilot | Health, minors, finance, credentials, ID documents, until CRY-01 and POL-01 pass and the abuse suite is green. Policy denies their capture | POL-01, AR-04 |

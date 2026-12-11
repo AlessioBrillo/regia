@@ -51,8 +51,9 @@ capture.
 | Accessibility audit (screen reader, dynamic type, contrast) | issues by severity |
 | Content in logs, notifications on the lock screen, temp files (T-04) | count of leaks (gate: 0) |
 
-Daily use by the owner for 14 days (handbook task HT-10) is the evidence that the flow works outside a script. The
-result is enough to accept ADR-012 as a trial; it does not compare alternatives and does not close CL-01.
+Daily use by the owner for 14 days (handbook task HT-10, written together with the app) is the evidence that the flow
+works outside a script. The metrics above **and** HT-10 are both needed to accept ADR-012 as a trial; the result does
+not compare alternatives and does not close CL-01.
 
 ## Device matrix (owner decision, 2026-11-08, #14)
 

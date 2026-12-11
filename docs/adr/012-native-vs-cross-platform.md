@@ -26,11 +26,12 @@ Spike CL-01: share-sheet text/PDF → persist locally → structured proposal �
 **Trial in progress (owner, 2026-12-10, MVP-1 in the [roadmap](../roadmap.md)):** alternative B, **Flutter**, with the
 existing Rust core behind `flutter_rust_bridge`, is the one client built for the reduced CL-01 run. Reasons: one UI for
 iOS and Android with one developer, and the domain rules stay in Rust (`regia-domain`) instead of being rewritten per
-platform. This ADR becomes `accepted (trial)` only when the reduced run has recorded its metrics; until then nothing
-outside `apps/mobile` may depend on Flutter.
+platform. This ADR becomes `accepted (trial)` only when **both** the reduced run has recorded its metrics **and** the
+14-day daily use (handbook task HT-10) is done; until then nothing outside `apps/mobile` may depend on Flutter.
 
-The bridge crate needs `unsafe` for the generated FFI code: it alone is exempt from the workspace
-`unsafe_code = "forbid"` lint, and it contains no hand-written logic.
+The bridge crate needs `unsafe` for the code `flutter_rust_bridge` generates. It lives in `apps/mobile/rust`, outside
+the Cargo workspace (so the workspace `unsafe_code = "forbid"` stays untouched and `core/` cannot depend on it), sets
+its own `[lints]`, and contains no hand-written logic: it only forwards to the core crates.
 
 Constraint: never claim multi-platform support before a tested build.
 
@@ -41,7 +42,9 @@ MVP-1 defined there, not executed.
 
 ## Consequences
 
-To be filled when the decision is taken.
+For the trial: Flutter and Dart exist only in `apps/mobile`; the domain rules, the due-date proposal and the store stay
+in Rust. Android is built and tested first; iOS is claimed only after a tested build on a Mac with Xcode. The CI gate
+gains a Flutter step. If the trial is reopened, only `apps/mobile` is thrown away.
 
 ## Migration / rollback
 
