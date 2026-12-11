@@ -1,4 +1,5 @@
-//! The extraction contract v0 (`TaskRequest`, `Proposal`) and the adapter trait (ADR-008 candidate).
+//! The extraction contract v0: `TaskRequest` in, `Proposal` out. The runtime adapter shape stays in the AI-01 spike
+//! (ADR-008 is proposed).
 
 use regia_domain::{Confidentiality, DateRole};
 use serde::{Deserialize, Serialize};
@@ -45,7 +46,7 @@ pub enum Outcome {
     Nothing,
 }
 
-/// Proposed object type. `Note` and `Document` dates are spike output only, not `regia-domain` types.
+/// Proposed object type. `Note` and `Document` are proposal kinds only, not `regia-domain` types.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ObjKind {
@@ -109,19 +110,4 @@ pub struct Proposal {
     /// Why the user is asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clarify_reason: Option<String>,
-}
-
-/// A replaceable runtime. One thin adapter per runtime (ADR-008 option A).
-pub trait Adapter {
-    /// Stable id, e.g. `r0`.
-    fn id(&self) -> &str;
-    /// Exact model or rules version.
-    fn version(&self) -> &str;
-    /// Runs on this device with no network.
-    fn local(&self) -> bool;
-    /// Extract a proposal. Errors are plain strings and never fall back to another runtime.
-    ///
-    /// # Errors
-    /// The runtime failed or returned unusable output.
-    fn extract(&self, req: &TaskRequest) -> Result<Proposal, String>;
 }

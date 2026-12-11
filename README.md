@@ -27,6 +27,7 @@ These are decided; everything else is a hypothesis to be proven by a reproducibl
 | Path | Purpose |
 |---|---|
 | [`core/domain`](core/domain) | `regia-domain`: typed IDs, labels, provenance, objects, workflow state machine, audit, reminders and a synthetic capture-to-audit demo slice |
+| [`core/assist`](core/assist) | `regia-assist`: note normalisation (`norm-1`), R0 rules, validation and the due date proposed for a person to confirm |
 | [`spikes`](spikes) | Throwaway experiment code (POL-01, DAT-01, AI-01, WFE-01, VOX-01); never a dependency of `core/` |
 | [`docs/handbook`](docs/handbook) | Collaborator onboarding, handoff protocol, human-eval rubric, ready-to-run task cards |
 | [`docs/adr`](docs/adr) | Architecture Decision Records (ADR-001..012; ADR-005 accepted as a Cedar trial, the rest `proposed`) |

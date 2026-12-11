@@ -5,6 +5,37 @@ use serde::Deserialize;
 use time::OffsetDateTime;
 
 pub use regia_assist::contract::*;
+use regia_assist::r0::R0;
+
+/// A replaceable runtime. One thin adapter per runtime (ADR-008 option A).
+pub trait Adapter {
+    /// Stable id, e.g. `r0`.
+    fn id(&self) -> &str;
+    /// Exact model or rules version.
+    fn version(&self) -> &str;
+    /// Runs on this device with no network.
+    fn local(&self) -> bool;
+    /// Extract a proposal. Errors are plain strings and never fall back to another runtime.
+    ///
+    /// # Errors
+    /// The runtime failed or returned unusable output.
+    fn extract(&self, req: &TaskRequest) -> Result<Proposal, String>;
+}
+
+impl Adapter for R0 {
+    fn id(&self) -> &str {
+        R0::ID
+    }
+    fn version(&self) -> &str {
+        R0::VERSION
+    }
+    fn local(&self) -> bool {
+        true
+    }
+    fn extract(&self, req: &TaskRequest) -> Result<Proposal, String> {
+        Ok(R0::extract(*self, req))
+    }
+}
 
 /// Result of the deterministic validation that follows every adapter.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -11,4 +11,4 @@ pub mod normalise;
 pub mod r0;
 pub mod validate;
 
-pub use contract::{Adapter, Dated, Obj, ObjKind, Outcome, Proposal, TaskRequest};
+pub use contract::{Dated, Obj, ObjKind, Outcome, Proposal, TaskRequest};

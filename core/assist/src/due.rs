@@ -7,8 +7,7 @@ use regia_domain::{Confidentiality, DateRole};
 use time::{Date, Month, OffsetDateTime, Time, format_description::well_known::Rfc3339};
 
 use crate::{
-    Adapter, Obj, Outcome, TaskRequest, contract::TaskType, normalise::normalise, r0::R0,
-    validate::validate,
+    Obj, Outcome, TaskRequest, contract::TaskType, normalise::normalise, r0::R0, validate::validate,
 };
 
 /// What the rules read in a note.
@@ -48,9 +47,7 @@ pub fn propose_due(text: &str, now: OffsetDateTime) -> Due {
         offline_required: true,
         cloud_consent: false,
     };
-    let Ok(proposal) = R0.extract(&req) else {
-        return Due::Nothing;
-    };
+    let proposal = R0.extract(&req);
     if validate(&req, &proposal).is_err() {
         return Due::Nothing;
     }
