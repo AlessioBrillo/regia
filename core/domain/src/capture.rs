@@ -25,40 +25,13 @@ pub enum CaptureError {
     EmptySpan,
 }
 
-/// Captures text as one proposed `Task` whose header and title cite the text.
-///
-/// The `SourceId` is generated here and no `Source` envelope is emitted: the locator spans the
-/// whole captured text, so the citation resolves without a second object. The area stays unset
-/// ("not filed yet"); area assignment is AI-01 increment 2.
+/// Captures text as one proposed `Task` and returns the [`Source`] object it cites, so the citation points at
+/// something that exists (AR-06). The area stays unset ("not filed yet").
 ///
 /// # Errors
 ///
-/// [`CaptureError::BlankText`] when `text` is blank, [`CaptureError::CanaryInput`] when it
-/// contains a `CANARY-` marker or the word `canary`, in any case.
-pub fn capture_text(text: &str, captured_at: Timestamp) -> Result<Task, CaptureError> {
-    capture_text_in_circle(text, CircleId::new(), captured_at)
-}
-
-/// Captures text into a chosen circle, so the demo query can be scoped to it. Ids are new on every call.
-///
-/// # Errors
-///
-/// [`CaptureError::BlankText`] when `text` is blank, [`CaptureError::CanaryInput`] when it
-/// contains a `CANARY-` marker.
-pub fn capture_text_in_circle(
-    text: &str,
-    circle: CircleId,
-    captured_at: Timestamp,
-) -> Result<Task, CaptureError> {
-    build_task(text, circle, captured_at, SourceId::new(), None)
-}
-
-/// Like [`capture_text_in_circle`], but also returns the [`Source`] object the task cites, so the
-/// citation points at something that exists (AR-06).
-///
-/// # Errors
-///
-/// Same as [`capture_text_in_circle`].
+/// [`CaptureError::BlankText`] when `text` is blank, [`CaptureError::CanaryInput`] when it carries a canary marker
+/// (see [`has_canary`]).
 pub fn capture_text_with_source(
     text: &str,
     circle: CircleId,
@@ -85,7 +58,7 @@ pub fn capture_text_with_source(
 /// # Errors
 ///
 /// [`CaptureError::EmptySpan`] when the span is empty or reversed, otherwise as
-/// [`capture_text_in_circle`] (a canary in the transcript is refused like typed text).
+/// [`capture_text_with_source`] (a canary in the transcript is refused like typed text).
 pub fn capture_voice_in_circle(
     transcript: &str,
     span_ms: (u32, u32),
@@ -113,17 +86,29 @@ pub fn capture_voice_in_circle(
     Ok((source, task))
 }
 
-/// Speech-to-text drops the hyphen and the case of a spoken marker ("canary vox 1"), so the word alone
-/// is refused, for typed and spoken input alike. A false positive costs one retyped note; a miss stores a canary.
-fn has_canary(text: &str) -> bool {
-    let lower = text.to_ascii_lowercase();
+/// A canary marker must never enter a store (AR-04): the written `CANARY-…` form, or the word `canary` followed by
+/// one word and a number, which is how speech-to-text renders a spoken marker ("canary vox 1", "canary box one").
+/// Real notes run through this too, so the word alone ("the Canary Islands") is accepted.
+// ponytail: number words up to ten in Italian and English, the range of the synthetic markers.
+#[must_use]
+pub fn has_canary(text: &str) -> bool {
+    const NUMBER_WORDS: [&str; 20] = [
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "uno",
+        "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove", "dieci",
+    ];
+    let lower = text.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
     lower.contains("canary-")
-        || lower
-            .split(|c: char| !c.is_alphanumeric())
-            .any(|word| word == "canary")
+        || words.windows(3).any(|w| {
+            w[0] == "canary"
+                && (w[2].bytes().all(|b| b.is_ascii_digit()) || NUMBER_WORDS.contains(&w[2]))
+        })
 }
 
-fn build_task(
+pub(crate) fn build_task(
     text: &str,
     circle: CircleId,
     captured_at: Timestamp,
@@ -250,10 +235,10 @@ pub enum DueError {
     #[error("a due date needs a source on the captured text")]
     NoSource,
     /// The task has no due date and none was given.
-    #[error("the task has no due date: confirm one with extract, or pass --due-at")]
+    #[error("the task has no due date")]
     Missing,
     /// The due date was only proposed: a reminder needs a person's confirmation first.
-    #[error("the task's due date is only proposed: confirm it with extract")]
+    #[error("the task's due date is only proposed, not confirmed by a person")]
     NotConfirmed,
     /// The due date is not in the future.
     #[error("the due date is not in the future")]
@@ -379,4 +364,29 @@ pub fn propose_action_for_task(
         expires_at: draft.expires_at,
         approval_requirement: ApprovalRequirement::Required,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn canary_markers_are_refused_and_ordinary_words_are_not() {
+        for marker in [
+            "CANARY-1-2",
+            "Canary Vox 1, ricordami",
+            "canary box one remind me",
+            "Remind me: canary, vox one",
+        ] {
+            assert!(has_canary(marker), "{marker}");
+        }
+        for note in [
+            "Book flights to the Canary Islands in May",
+            "buy food for the canary",
+            "the canaries sing",
+            "comprare il mangime per il canarino",
+        ] {
+            assert!(!has_canary(note), "{note}");
+        }
+    }
 }

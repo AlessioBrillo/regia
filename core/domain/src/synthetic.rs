@@ -17,6 +17,7 @@ pub mod jsonl;
 /// example so the invariants have a single source of truth.
 pub mod verify;
 
+use crate::capture::build_task;
 pub use crate::capture::*;
 use crate::{
     AreaId, Assertion, Circle, CircleId, Confidence, Confidentiality, DateRole, DatedValue,
@@ -441,9 +442,38 @@ fn document(g: &mut Gen, circle: &CircleInfo, header: ObjectHeader, title: Strin
     })
 }
 
-// --- Local demo slice: cited query over the demo store. --------------------------------
+// --- Local demo slice: demo captures and cited query over the demo store. --------------
 // Capture, area, due date and action proposal live in `crate::capture` and are re-exported here.
 // A demo of the domain contract, not a storage/sync decision (ADR-002/003 remain open).
+
+/// Captures text as one proposed `Task` whose header and title cite the text.
+///
+/// The `SourceId` is generated here and no `Source` envelope is emitted: the locator spans the
+/// whole captured text, so the citation resolves without a second object. The area stays unset
+/// ("not filed yet"); area assignment is AI-01 increment 2.
+///
+/// # Errors
+///
+/// [`CaptureError::BlankText`] when `text` is blank, [`CaptureError::CanaryInput`] when it
+/// carries a canary marker ([`has_canary`]).
+pub fn capture_text(text: &str, captured_at: Timestamp) -> Result<Task, CaptureError> {
+    capture_text_in_circle(text, CircleId::new(), captured_at)
+}
+
+/// Captures text into a chosen circle, so the demo query can be scoped to it. Ids are new on every call; no
+/// `Source` object is returned (demo only: the app uses [`capture_text_with_source`]).
+///
+/// # Errors
+///
+/// [`CaptureError::BlankText`] when `text` is blank, [`CaptureError::CanaryInput`] when it
+/// carries a canary marker ([`has_canary`]).
+pub fn capture_text_in_circle(
+    text: &str,
+    circle: CircleId,
+    captured_at: Timestamp,
+) -> Result<Task, CaptureError> {
+    build_task(text, circle, captured_at, SourceId::new(), None)
+}
 
 /// One object found by [`search_envelopes`], with the evidence of the matching field.
 #[derive(Debug, Clone, PartialEq, Eq)]
