@@ -12,6 +12,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
 
 pub mod audit;
+pub mod capture;
 pub mod entity;
 pub mod envelope;
 /// Demo-only fingerprints for the `act` example. Feature `synthetic`; never a production contract.

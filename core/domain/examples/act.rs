@@ -25,7 +25,7 @@ use regia_domain::{
     Withheld, Workflow, WorkflowEvent, WorkflowState, policy_context_fingerprint,
     proposal_fingerprint, should_remind,
     synthetic::{
-        ActionDraft,
+        ActionDraft, DueError,
         jsonl::{append_line, read_envelopes},
         propose_action_for_task, reminder_due,
     },
@@ -583,6 +583,15 @@ fn finish(args: &Args, outcome: Outcome, due: Option<Timestamp>) -> Result<(), S
     Ok(())
 }
 
+/// What a person can do about a missing or unconfirmed due date, in this CLI's terms.
+fn due_hint(e: &DueError) -> &'static str {
+    match e {
+        DueError::Missing => ": confirm one with extract, or pass --due-at",
+        DueError::NotConfirmed => ": confirm it with extract",
+        _ => "",
+    }
+}
+
 fn main() -> ExitCode {
     let args = match parse_args() {
         Ok(a) => a,
@@ -618,7 +627,7 @@ fn main() -> ExitCode {
     {
         Ok(due) => due,
         Err(e) => {
-            eprintln!("act: {e}");
+            eprintln!("act: {e}{}", due_hint(&e));
             return ExitCode::from(2);
         }
     };
