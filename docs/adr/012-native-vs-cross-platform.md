@@ -35,6 +35,10 @@ bridge crate `regia-mobile` lives in `apps/mobile/rust`; it is a workspace membe
 `cargo deny`) covers it, but it does not inherit the workspace lints: it sets `unsafe_code = "deny"` and allows it
 on the two `extern "C"` functions only. The workspace `forbid` stays untouched, and `core/` never depends on it.
 
+Owner decision (2026-12-11, delegated to the principal engineer): the trial is built *into* the shared gate. The CI
+gate runs a `mobile` step (Dart format, analyze, tests) and `regia-mobile` is a workspace member, so the trial cannot
+rot unchecked. Both are removed together with `apps/mobile` if the trial is reopened; nothing in `core/` changes.
+
 Constraint: never claim multi-platform support before a tested build.
 
 ## Evidence

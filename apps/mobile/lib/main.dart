@@ -17,8 +17,19 @@ Future<void> main() async {
     startError = describe(e);
   }
   final reminders = Reminders();
-  await reminders.init();
-  runApp(RegiaApp(regia: regia, sync: reminders.sync, startError: startError));
+  try {
+    await reminders.init();
+  } on Object {
+    // Notifications unavailable: notes still work, and every sync reports what it could not schedule.
+  }
+  runApp(
+    RegiaApp(
+      regia: regia,
+      sync: reminders.sync,
+      askExact: reminders.askExact,
+      startError: startError,
+    ),
+  );
 }
 
 /// Italian words for the core's refusals.
@@ -64,10 +75,12 @@ class RegiaApp extends StatelessWidget {
     super.key,
     required this.regia,
     required this.sync,
+    this.askExact,
     this.startError,
   });
 
   final Regia regia;
+  final Future<void> Function()? askExact;
   final Future<void> Function(List<Note>) sync;
   final String? startError;
 
@@ -79,7 +92,7 @@ class RegiaApp extends StatelessWidget {
     supportedLocales: const [Locale('it'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     home: startError == null
-        ? HomePage(regia: regia, sync: sync)
+        ? HomePage(regia: regia, sync: sync, askExact: askExact)
         : Scaffold(
             body: Center(
               child: Padding(
@@ -92,9 +105,15 @@ class RegiaApp extends StatelessWidget {
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.regia, required this.sync});
+  const HomePage({
+    super.key,
+    required this.regia,
+    required this.sync,
+    this.askExact,
+  });
 
   final Regia regia;
+  final Future<void> Function()? askExact;
   final Future<void> Function(List<Note>) sync;
 
   @override
@@ -125,7 +144,14 @@ class _HomePageState extends State<HomePage> {
       setState(() => _notes = _regia.notes());
       return true;
     });
-    if (ok == true) await _guard(() => widget.sync(_regia.reminders()));
+    if (ok != true) return;
+    final due = await _guard(() => _regia.reminders());
+    if (due == null) return;
+    try {
+      await widget.sync(due);
+    } on Object {
+      _say("Alcuni promemoria non sono stati programmati: riapri l'app.");
+    }
   }
 
   /// Runs [action]; a refusal from the core becomes a message, never a crash.
@@ -156,10 +182,10 @@ class _HomePageState extends State<HomePage> {
   /// Shows what the rules read and lets the person decide. Nothing is reminded without a confirmation here.
   Future<void> _review(Captured c) async {
     final p = c.proposal;
-    final (String title, String? detail) = switch (p.kind) {
+    final (String title, String detail) = switch (p.kind) {
       'at' => ('Ti ricordo ${when(p.at!)}?', 'Ho letto: «${p.evidence}»'),
       'day' => ('${day(p.day!)}: a che ora?', 'Ho letto: «${p.evidence}»'),
-      'ask' => ('Data poco chiara', p.reason),
+      'ask' => ('Data poco chiara', 'Scegli tu giorno e ora.'),
       _ => (
         'Nessuna data trovata',
         'La nota resta in elenco senza promemoria.',
@@ -177,7 +203,7 @@ class _HomePageState extends State<HomePage> {
               Text(c.note.text, style: Theme.of(context).textTheme.bodyLarge),
               const SizedBox(height: 12),
               Text(title, style: Theme.of(context).textTheme.titleMedium),
-              if (detail != null) Text(detail),
+              Text(detail),
               const SizedBox(height: 16),
               Wrap(
                 alignment: WrapAlignment.end,
@@ -225,6 +251,13 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _confirm(String id, DateTime due) async {
     final note = await _guard(() => _regia.confirm(id, due));
+    if (note != null) {
+      try {
+        await widget.askExact?.call();
+      } on Object {
+        // Inexact alarms still deliver.
+      }
+    }
     await _refresh();
     if (note != null) _say('Promemoria: ${when(note.due!)}');
   }

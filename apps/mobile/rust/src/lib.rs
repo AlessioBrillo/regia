@@ -11,7 +11,7 @@
 use std::{
     ffi::{CStr, CString, c_char},
     path::Path,
-    sync::Mutex,
+    sync::{Mutex, PoisonError},
 };
 
 use regia_app::{App, AppError, Captured, Due, Note};
@@ -69,12 +69,9 @@ pub fn handle(request: &str) -> String {
 }
 
 fn run(req: Request) -> Result<Value, Failure> {
-    let mut guard = APP.lock().map_err(|_| {
-        (
-            "storage",
-            "the app state is poisoned; restart the app".to_owned(),
-        )
-    })?;
+    // A panic answered by `regia_call` poisons the lock; the store on disk is still consistent (atomic writes), so
+    // keep serving instead of failing every later call.
+    let mut guard = APP.lock().unwrap_or_else(PoisonError::into_inner);
     if let Request::Open { dir } = req {
         *guard = Some(App::open(Path::new(&dir)).map_err(|e| fail(&e))?);
         return Ok(Value::Null);

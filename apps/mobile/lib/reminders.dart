@@ -22,6 +22,15 @@ class Reminders {
     iOS: DarwinNotificationDetails(),
   );
 
+  Future<void> _last = Future.value();
+  bool _askedExact = false;
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  /// Sets up the plugin and asks for the notification permission (a system dialog, shown once by Android).
   Future<void> init() async {
     await _plugin.initialize(
       settings: const InitializationSettings(
@@ -29,36 +38,47 @@ class Reminders {
         iOS: DarwinInitializationSettings(),
       ),
     );
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    await android?.requestNotificationsPermission();
-    if (await android?.canScheduleExactNotifications() == false) {
-      await android?.requestExactAlarmsPermission();
+    await _android?.requestNotificationsPermission();
+  }
+
+  /// Asks for exact alarms at most once per app start, and only when the person has just confirmed a reminder:
+  /// on Android 14 the request opens system settings, and inexact alarms still deliver.
+  Future<void> askExact() async {
+    if (_askedExact) return;
+    _askedExact = true;
+    if (await _android?.canScheduleExactNotifications() == false) {
+      await _android?.requestExactAlarmsPermission();
     }
   }
 
-  /// Replaces every scheduled notification with [due] (the core's `reminders`).
-  Future<void> sync(List<Note> due) async {
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
+  /// Replaces every scheduled notification with [due] (the core's `reminders`). Calls run one after the other,
+  /// so the newest list always wins. Throws after scheduling the rest if some notification could not be scheduled.
+  Future<void> sync(List<Note> due) =>
+      _last = _last.catchError((Object _) {}).then((_) => _sync(due));
+
+  Future<void> _sync(List<Note> due) async {
     // Without the exact-alarm permission Android may delay a reminder by minutes, but still delivers it.
-    final exact = await android?.canScheduleExactNotifications() ?? true;
+    final exact = await _android?.canScheduleExactNotifications() ?? true;
     await _plugin.cancelAll();
+    var failed = 0;
     for (final n in due) {
-      await _plugin.zonedSchedule(
-        id: n.notificationId,
-        scheduledDate: tz.TZDateTime.from(n.due!, tz.UTC),
-        notificationDetails: _details,
-        androidScheduleMode: exact
-            ? AndroidScheduleMode.exactAllowWhileIdle
-            : AndroidScheduleMode.inexactAllowWhileIdle,
-        title: 'Regìa',
-        body: n.text,
-      );
+      // Due in the meantime: the plugin refuses a past date, and it must not stop the others.
+      if (!n.due!.isAfter(DateTime.now())) continue;
+      try {
+        await _plugin.zonedSchedule(
+          id: n.notificationId,
+          scheduledDate: tz.TZDateTime.from(n.due!, tz.UTC),
+          notificationDetails: _details,
+          androidScheduleMode: exact
+              ? AndroidScheduleMode.exactAllowWhileIdle
+              : AndroidScheduleMode.inexactAllowWhileIdle,
+          title: 'Regìa',
+          body: n.text,
+        );
+      } on Object {
+        failed++;
+      }
     }
+    if (failed > 0) throw StateError('$failed reminders not scheduled');
   }
 }

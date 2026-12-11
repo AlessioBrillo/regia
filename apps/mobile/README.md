@@ -39,5 +39,7 @@ then `flutter build ios`.
 
 - Reminders are absolute instants; after travelling to another time zone they fire at the original zone's time
   (WF-05). A proposed time keeps its wall clock across a daylight-saving change.
+- A proposed but unconfirmed time is listed at the capture-time offset, so across a daylight-saving change the
+  list may show it one hour off until it is confirmed; the review sheet shows the intended wall clock.
 - Losing the phone loses the notes: no sync and no backup in MVP-1.
 - An unreadable line in the store stops every write and is kept, never dropped.

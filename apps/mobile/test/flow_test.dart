@@ -112,6 +112,22 @@ void main() {
     },
   );
 
+  testWidgets('a failed scheduling is reported, not swallowed', (tester) async {
+    final now = DateTime(2025, 12, 10, 20);
+    final core = FakeCore(now);
+    await tester.pumpWidget(
+      RegiaApp(
+        regia: Regia(core.call, clock: () => now),
+        sync: (_) async => throw StateError('plugin down'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('promemoria non sono stati programmati'),
+      findsOneWidget,
+    );
+  });
+
   test('rfc3339 keeps the local offset', () {
     final s = rfc3339(DateTime(2025, 12, 10, 20, 5, 9));
     expect(s, startsWith('2025-12-10T20:05:09'));
