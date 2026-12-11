@@ -25,7 +25,7 @@ Section numbers (§) below refer to that report.
 
 ## CI gate
 
-GitHub Actions is **not** the gate. The gate is `.woodpecker/ci.yml` (fmt, clippy, tests, docs build, `cargo deny`,
+GitHub Actions is **not** the gate. The gate is `.woodpecker/ci.yml` (fmt, clippy, tests, docs build, Flutter analyze and tests, `cargo deny`,
 gitleaks, markdownlint, typos).
 
 - **Local, no server:** `ci-local` from the repo root (Docker running). Exit 0 = green. It runs on a copy of the
@@ -39,4 +39,4 @@ gitleaks, markdownlint, typos).
 `core/app` (crate `regia-app`: the MVP-1 facade the phone app calls) ·
 `docs/adr` · `docs/requirements` · `docs/risk-register.md` · `docs/threat-model` · `docs/experiments` · `docs/handbook` ·
 `docs/roadmap.md` · `spikes/` (throwaway experiment code, never a dependency of `core/`). `apps/mobile` (the MVP-1
-Flutter client, ADR-012 trial) is being added. `backend/`, `schemas/`, `evals/` do not exist yet by design.
+Flutter client, ADR-012 trial; `apps/mobile/rust` is the only crate allowed `unsafe`, on two FFI functions). `backend/`, `schemas/`, `evals/` do not exist yet by design.

@@ -15,7 +15,7 @@ Il ruolo è **maintainer part-time** (2-4 ore a settimana). Le decisioni archite
 - [Paper di benvenuto](paper.md): testo semplice da incollare nel Google Doc o esportare in PDF
 - [Protocollo di handoff](handoff.md): come passa il lavoro tra agente e persona, e dove finiscono i risultati
 - [Rubrica per la valutazione AI](human-eval-rubric.md): come giudicare le risposte del modello
-- [Task pronte](tasks/0000-template.md): modello e schede assegnabili; [HT-06](tasks/HT-06-slice-demo.md) è la demo di cattura e query citata, [HT-07](tasks/HT-07-act-demo.md) estende la catena fino all'audit, [HT-08](tasks/HT-08-audit-reminders.md) verifica le viste read-only di audit e reminder, [HT-09](tasks/HT-09-voice-capture.md) prova la cattura vocale con la propria voce
+- [Task pronte](tasks/0000-template.md): modello e schede assegnabili; [HT-06](tasks/HT-06-slice-demo.md) è la demo di cattura e query citata, [HT-07](tasks/HT-07-act-demo.md) estende la catena fino all'audit, [HT-08](tasks/HT-08-audit-reminders.md) verifica le viste read-only di audit e reminder, [HT-09](tasks/HT-09-voice-capture.md) prova la cattura vocale con la propria voce, [HT-10](tasks/HT-10-mvp-daily-use.md) è l'uso quotidiano di MVP-1 sul telefono per 14 giorni
 - [Checklist pilota G3](g3/checklist.md): materiale per partecipanti; la parte sui dati reali è ancora da decidere
 
 ## Regole che non si discutono
