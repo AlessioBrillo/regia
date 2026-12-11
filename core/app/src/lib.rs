@@ -431,10 +431,21 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn suggestions(&self, now: OffsetDateTime) -> Result<Vec<Suggestion>, AppError> {
-        Ok(suggestions_in(&self.load()?, &self.audit()?, now)
+        Ok(suggestions_in(&self.load()?, &self.audit()?, now.date())
             .into_iter()
             .map(|(s, _)| s)
             .collect())
+    }
+
+    /// The first day an item will be proposed (today when one is due already), for the app to schedule its nudge.
+    ///
+    /// # Errors
+    ///
+    /// A storage or corruption error.
+    pub fn next_suggestion(&self, now: OffsetDateTime) -> Result<Option<Date>, AppError> {
+        Ok(suggestions_in(&self.load()?, &self.audit()?, Date::MAX)
+            .first()
+            .map(|(s, _)| s.due_on.max(now.date())))
     }
 
     /// A person puts a proposed item back on the list. The new item cites the earlier purchases.
@@ -445,7 +456,7 @@ impl App {
     pub fn accept_suggestion(&self, key: &str, now: OffsetDateTime) -> Result<Note, AppError> {
         let _lock = self.lock()?;
         let mut objects = self.load()?;
-        let (_, bought) = suggestions_in(&objects, &self.audit()?, now)
+        let (_, bought) = suggestions_in(&objects, &self.audit()?, now.date())
             .into_iter()
             .find(|(s, _)| s.key == key)
             .ok_or(AppError::NotFound)?;
@@ -475,7 +486,7 @@ impl App {
     pub fn skip_suggestion(&self, key: &str, now: OffsetDateTime) -> Result<(), AppError> {
         let _lock = self.lock()?;
         let objects = self.load()?;
-        let (_, bought) = suggestions_in(&objects, &self.audit()?, now)
+        let (_, bought) = suggestions_in(&objects, &self.audit()?, now.date())
             .into_iter()
             .find(|(s, _)| s.key == key)
             .ok_or(AppError::NotFound)?;
@@ -661,6 +672,14 @@ fn is_item(t: &Task, spesa: Option<AreaId>) -> bool {
     spesa.is_some() && t.header.area.as_ref().map(|a| a.value) == spesa
 }
 
+/// Items typed or dictated into the list's own box ("latte, pane e uova"): the same rules as a note, which needs a
+/// buy word, so one is put in front.
+#[must_use]
+pub fn split_items(text: &str) -> Vec<String> {
+    regia_assist::list::propose_items(&format!("comprare {text}"))
+        .map_or_else(Vec::new, |i| i.items)
+}
+
 /// Trimmed, non-blank items; refuses the whole call if none is left or one carries a canary marker.
 fn usable(items: &[String]) -> Result<Vec<String>, AppError> {
     let items: Vec<String> = items
@@ -701,12 +720,12 @@ fn new_item(base: &Task, text: &str, area: AreaId) -> Result<Task, AppError> {
         .map_err(|e| AppError::Storage(e.to_string()))
 }
 
-/// Each proposed item with the done items (newest first) it was read from. The audit says when each was bought and
+/// Each item proposed on or before `until`, with the done items (newest first) it was read from. The audit says when each was bought and
 /// when a proposal was skipped; no item name is in it.
 fn suggestions_in(
     objects: &[Envelope],
     audit: &[AuditEvent],
-    now: OffsetDateTime,
+    until: Date,
 ) -> Vec<(Suggestion, Vec<Task>)> {
     let spesa = spesa_area(objects);
     let tasks: Vec<&Task> = objects
@@ -749,7 +768,7 @@ fn suggestions_in(
         let Some(h) = habit::next_due(&purchases, &skips) else {
             continue;
         };
-        if h.due_on > now.date() {
+        if h.due_on > until {
             continue;
         }
         let mut bought: Vec<(OffsetDateTime, &Task)> = audit
@@ -988,6 +1007,17 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+        assert_eq!(
+            app.next_suggestion(now() + Duration::days(20)).unwrap(),
+            Some((now() + Duration::days(21)).date()),
+            "known ahead of time, for the nudge"
+        );
+        assert_eq!(
+            app.next_suggestion(now() + Duration::days(30)).unwrap(),
+            Some((now() + Duration::days(30)).date()),
+            "overdue means today"
+        );
+        assert_eq!(split_items("latte pane, e uova"), ["latte pane", "uova"]);
 
         let at = now() + Duration::days(21);
         let s = &app.suggestions(at).unwrap()[0];

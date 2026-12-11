@@ -67,9 +67,39 @@ class Proposal {
 }
 
 class Captured {
-  Captured(this.note, this.proposal);
+  Captured(this.note, this.proposal, {this.items});
   final Note note;
   final Proposal proposal;
+
+  /// What the rules read as a shopping list; null when the note is not one.
+  final List<String>? items;
+}
+
+/// An item the person usually buys again, proposed for the list. Never added without a choice.
+class Suggestion {
+  Suggestion({
+    required this.key,
+    required this.text,
+    required this.everyDays,
+    required this.last,
+    required this.trips,
+  });
+
+  factory Suggestion.fromJson(Map<String, dynamic> j) => Suggestion(
+    key: j['key'] as String,
+    text: j['text'] as String,
+    everyDays: j['every_days'] as int,
+    last: DateTime.parse(j['last'] as String),
+    trips: j['trips'] as int,
+  );
+
+  final String key;
+  final String text;
+  final int everyDays;
+
+  /// A calendar day (local date, midnight).
+  final DateTime last;
+  final int trips;
 }
 
 /// RFC 3339 with the device's current offset: the core reads "domani" and "alle dieci" in local time.
@@ -138,8 +168,52 @@ class Regia {
     return Captured(
       Note.fromJson(j['note'] as Map<String, dynamic>),
       Proposal.fromJson(j['proposal'] as Map<String, dynamic>),
+      items: (j['items'] as List?)?.cast<String>(),
     );
   }
+
+  /// Open shopping items.
+  List<Note> list() => _list(_send({'op': 'list'}));
+
+  /// "latte, pane e uova" as separate items, by the same rules as a note.
+  List<String> splitItems(String text) =>
+      (_send({'op': 'split_items', 'text': text}) as List).cast<String>();
+
+  /// The person confirms that note [id] is a shopping list with [items].
+  List<Note> fileToList(String id, List<String> items) => _list(
+    _send({'op': 'file_to_list', 'id': id, 'items': items, 'now': _nowText}),
+  );
+
+  List<Note> addItems(List<String> items) =>
+      _list(_send({'op': 'add_items', 'items': items, 'now': _nowText}));
+
+  /// A shopping item was bought: it leaves the list and counts for the habit rules.
+  Note bought(String id) => Note.fromJson(
+    _send({'op': 'bought', 'id': id, 'now': _nowText}) as Map<String, dynamic>,
+  );
+
+  /// Items usually bought again and due now. A proposal, never a reminder.
+  List<Suggestion> suggestions() =>
+      (_send({'op': 'suggestions', 'now': _nowText}) as List)
+          .map((e) => Suggestion.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+  /// The day the first proposal is due (today if one is due already), or null.
+  DateTime? nextSuggestion() {
+    final on =
+        (_send({'op': 'next_suggestion', 'now': _nowText})
+                as Map<String, dynamic>)['on']
+            as String?;
+    return on == null ? null : DateTime.parse(on);
+  }
+
+  Note acceptSuggestion(String key) => Note.fromJson(
+    _send({'op': 'accept_suggestion', 'key': key, 'now': _nowText})
+        as Map<String, dynamic>,
+  );
+
+  void skipSuggestion(String key) =>
+      _send({'op': 'skip_suggestion', 'key': key, 'now': _nowText});
 
   Note confirm(String id, DateTime due) => Note.fromJson(
     _send({'op': 'confirm', 'id': id, 'due': rfc3339(due), 'now': _nowText})

@@ -1,4 +1,7 @@
-// Regìa MVP-1: write or dictate a note, confirm the reminder the rules propose, get notified.
+// Regìa: write or dictate a note, confirm the reminder the rules propose, get notified. MVP-2 adds a shopping list
+// that proposes (never adds) what you usually buy again.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
@@ -22,12 +25,16 @@ Future<void> main() async {
   } on Object {
     // Notifications unavailable: notes still work, and every sync reports what it could not schedule.
   }
+  // Outside the core's directory: the core refuses a directory with files it does not know.
+  final seen = File('${dir.path}/onboarded');
   runApp(
     RegiaApp(
       regia: regia,
       sync: reminders.sync,
       askExact: reminders.askExact,
       startError: startError,
+      showOnboarding: !seen.existsSync(),
+      onOnboarded: () => seen.writeAsStringSync('1'),
     ),
   );
 }
@@ -70,19 +77,73 @@ String when(DateTime t) {
   return '${day(l)}, ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
 }
 
-class RegiaApp extends StatelessWidget {
+/// What a person reads before the first use: what it does, where the data is, what not to write.
+class Onboarding extends StatelessWidget {
+  const Onboarding({super.key, required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          Text(
+            'Benvenuto in Regìa',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Scrivi o detta quello che ti viene in mente: appuntamenti, cose da fare, spesa. '
+            'Regìa propone una data o una lista, ma decidi sempre tu.',
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Tutto resta su questo telefono: niente account, niente cloud. Non c\'è nessun backup: '
+            'se cambi telefono o disinstalli l\'app, i dati si perdono.',
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Non scrivere dati su salute, minori, soldi e conti, password o codici, documenti d\'identità.',
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Consenti le notifiche (e, se Android lo chiede, «Sveglie e promemoria»): '
+            'servono perché i promemoria arrivino in orario.',
+          ),
+          const SizedBox(height: 24),
+          FilledButton(onPressed: onDone, child: const Text('Ho capito')),
+        ],
+      ),
+    ),
+  );
+}
+
+class RegiaApp extends StatefulWidget {
   const RegiaApp({
     super.key,
     required this.regia,
     required this.sync,
     this.askExact,
     this.startError,
+    this.showOnboarding = false,
+    this.onOnboarded,
   });
 
   final Regia regia;
   final Future<void> Function()? askExact;
-  final Future<void> Function(List<Note>) sync;
+  final Future<void> Function(List<Note>, [Nudge?]) sync;
   final String? startError;
+  final bool showOnboarding;
+  final VoidCallback? onOnboarded;
+
+  @override
+  State<RegiaApp> createState() => _RegiaAppState();
+}
+
+class _RegiaAppState extends State<RegiaApp> {
+  late bool _onboarding = widget.showOnboarding;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -91,15 +152,26 @@ class RegiaApp extends StatelessWidget {
     locale: const Locale('it'),
     supportedLocales: const [Locale('it'), Locale('en')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    home: startError == null
-        ? HomePage(regia: regia, sync: sync, askExact: askExact)
-        : Scaffold(
+    home: widget.startError != null
+        ? Scaffold(
             body: Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(startError!, textAlign: TextAlign.center),
+                child: Text(widget.startError!, textAlign: TextAlign.center),
               ),
             ),
+          )
+        : _onboarding
+        ? Onboarding(
+            onDone: () {
+              widget.onOnboarded?.call();
+              setState(() => _onboarding = false);
+            },
+          )
+        : HomePage(
+            regia: widget.regia,
+            sync: widget.sync,
+            askExact: widget.askExact,
           ),
   );
 }
@@ -114,15 +186,20 @@ class HomePage extends StatefulWidget {
 
   final Regia regia;
   final Future<void> Function()? askExact;
-  final Future<void> Function(List<Note>) sync;
+  final Future<void> Function(List<Note>, [Nudge?]) sync;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage>
+    with SingleTickerProviderStateMixin {
   final _input = TextEditingController();
+  late final _tabs = TabController(length: 2, vsync: this)
+    ..addListener(() => setState(() {}));
   List<Note> _notes = [];
+  List<Note> _items = [];
+  List<Suggestion> _suggestions = [];
 
   Regia get _regia => widget.regia;
 
@@ -134,21 +211,40 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _tabs.dispose();
     _input.dispose();
     super.dispose();
   }
 
-  /// Reloads the list and reschedules every reminder from the core.
+  /// The nudge for the first proposal: 18:00 that day, or tomorrow 18:00 if that moment has passed.
+  Nudge? _nudge(DateTime? day) {
+    if (day == null) return null;
+    final now = DateTime.now();
+    final at = DateTime(day.year, day.month, day.day, 18);
+    return Nudge(
+      at.isAfter(now) ? at : DateTime(now.year, now.month, now.day + 1, 18),
+    );
+  }
+
+  /// Reloads both lists and reschedules every reminder and the nudge from the core.
   Future<void> _refresh() async {
     final ok = await _guard(() {
-      setState(() => _notes = _regia.notes());
+      final notes = _regia.notes();
+      final items = _regia.list();
+      final suggestions = _regia.suggestions();
+      setState(() {
+        _notes = notes;
+        _items = items;
+        _suggestions = suggestions;
+      });
       return true;
     });
     if (ok != true) return;
     final due = await _guard(() => _regia.reminders());
     if (due == null) return;
+    final nudge = await _guard(() => _nudge(_regia.nextSuggestion()));
     try {
-      await widget.sync(due);
+      await widget.sync(due, nudge);
     } on Object {
       _say("Alcuni promemoria non sono stati programmati: riapri l'app.");
     }
@@ -176,7 +272,104 @@ class _HomePageState extends State<HomePage> {
     if (captured == null) return;
     _input.clear();
     await _refresh();
+    if (!mounted) return;
+    if (captured.items != null && await _offerList(captured)) return;
     if (mounted) await _review(captured);
+  }
+
+  /// "Is this a shopping list?" Items are only filed after the person confirms and may edit them first.
+  /// Returns true when the note became list items.
+  Future<bool> _offerList(Captured c) async {
+    final field = TextEditingController(text: c.items!.join('\n'));
+    final text = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'È una lista della spesa?',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const Text('Un articolo per riga: puoi correggere.'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: field,
+                minLines: 2,
+                maxLines: 8,
+                decoration: const InputDecoration(border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Solo nota'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, field.text),
+                    child: const Text('Aggiungi alla spesa'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    field.dispose();
+    if (text == null) return false;
+    final items = text.split('\n');
+    final added = await _guard(() => _regia.fileToList(c.note.id, items));
+    if (added == null) return false;
+    await _refresh();
+    _tabs.animateTo(1);
+    _say(
+      added.isEmpty
+          ? 'Erano già in lista.'
+          : 'Aggiunti alla spesa: ${added.length}.',
+    );
+    return true;
+  }
+
+  /// The list's own box: "latte, pane e uova" becomes items by the same rules as a note.
+  Future<void> _addItems() async {
+    final items = _regia.splitItems(_input.text);
+    if (items.isEmpty) {
+      _say('Scrivi qualcosa prima.');
+      return;
+    }
+    final added = await _guard(() => _regia.addItems(items));
+    if (added == null) return;
+    _input.clear();
+    await _refresh();
+    if (added.isEmpty) _say('Erano già in lista.');
+  }
+
+  Future<void> _bought(Note n) async {
+    await _guard(() => _regia.bought(n.id));
+    await _refresh();
+  }
+
+  Future<void> _accept(Suggestion s) async {
+    await _guard(() => _regia.acceptSuggestion(s.key));
+    await _refresh();
+  }
+
+  Future<void> _skip(Suggestion s) async {
+    await _guard(() => _regia.skipSuggestion(s.key));
+    await _refresh();
   }
 
   /// Shows what the rules read and lets the person decide. Nothing is reminded without a confirmation here.
@@ -324,42 +517,104 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Widget _spesa() {
+    if (_items.isEmpty && _suggestions.isEmpty) {
+      return const Center(child: Text('La lista della spesa è vuota.'));
+    }
+    return ListView(
+      children: [
+        if (_suggestions.isNotEmpty)
+          const ListTile(
+            title: Text('Potrebbe servirti'),
+            subtitle: Text('Proposte: decidi tu se aggiungerle.'),
+          ),
+        for (final s in _suggestions)
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  title: Text(s.text),
+                  subtitle: Text(
+                    'di solito ogni ${s.everyDays} giorni · ultimo acquisto ${day(s.last)} · ${s.trips} acquisti',
+                  ),
+                ),
+                OverflowBar(
+                  children: [
+                    TextButton(
+                      onPressed: () => _skip(s),
+                      child: const Text('Non ora'),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => _accept(s),
+                      child: const Text('Aggiungi'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        if (_items.isNotEmpty && _suggestions.isNotEmpty)
+          const ListTile(title: Text('Da comprare')),
+        for (final n in _items)
+          ListTile(
+            leading: Checkbox(
+              value: false,
+              semanticLabel: 'Segna come comprato',
+              onChanged: (_) => _bought(n),
+            ),
+            title: Text(n.text),
+          ),
+      ],
+    );
+  }
+
+  Widget _notesList() => _notes.isEmpty
+      ? const Center(child: Text('Nessuna nota aperta.'))
+      : ListView.builder(
+          itemCount: _notes.length,
+          itemBuilder: (context, i) {
+            final n = _notes[i];
+            return ListTile(
+              leading: Checkbox(
+                value: false,
+                semanticLabel: 'Segna come fatto',
+                onChanged: (_) async {
+                  await _guard(() => _regia.complete(n.id));
+                  await _refresh();
+                },
+              ),
+              title: Text(n.text),
+              subtitle: n.due == null
+                  ? null
+                  : Text(
+                      n.dueConfirmed
+                          ? when(n.due!)
+                          : '${when(n.due!)} · da confermare',
+                    ),
+              trailing: n.dueConfirmed
+                  ? const Icon(
+                      Icons.notifications_active,
+                      semanticLabel: 'Promemoria attivo',
+                    )
+                  : null,
+              onTap: () => _actions(n),
+            );
+          },
+        );
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Regìa')),
-    body: _notes.isEmpty
-        ? const Center(child: Text('Nessuna nota aperta.'))
-        : ListView.builder(
-            itemCount: _notes.length,
-            itemBuilder: (context, i) {
-              final n = _notes[i];
-              return ListTile(
-                leading: Checkbox(
-                  value: false,
-                  semanticLabel: 'Segna come fatto',
-                  onChanged: (_) async {
-                    await _guard(() => _regia.complete(n.id));
-                    await _refresh();
-                  },
-                ),
-                title: Text(n.text),
-                subtitle: n.due == null
-                    ? null
-                    : Text(
-                        n.dueConfirmed
-                            ? when(n.due!)
-                            : '${when(n.due!)} · da confermare',
-                      ),
-                trailing: n.dueConfirmed
-                    ? const Icon(
-                        Icons.notifications_active,
-                        semanticLabel: 'Promemoria attivo',
-                      )
-                    : null,
-                onTap: () => _actions(n),
-              );
-            },
-          ),
+    appBar: AppBar(
+      title: const Text('Regìa'),
+      bottom: TabBar(
+        controller: _tabs,
+        tabs: const [
+          Tab(text: 'Note'),
+          Tab(text: 'Spesa'),
+        ],
+      ),
+    ),
+    body: TabBarView(controller: _tabs, children: [_notesList(), _spesa()]),
     // In the bottom bar, so a message appears above the field instead of covering it; lifted above the keyboard.
     bottomNavigationBar: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -374,16 +629,20 @@ class _HomePageState extends State<HomePage> {
                   minLines: 1,
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'Scrivi o detta col microfono della tastiera…',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    hintText: _tabs.index == 0
+                        ? 'Scrivi o detta col microfono della tastiera…'
+                        : 'Aggiungi alla spesa: latte, pane e uova',
+                    border: const OutlineInputBorder(),
                   ),
                 ),
               ),
               IconButton(
                 icon: const Icon(Icons.send),
-                tooltip: 'Salva nota',
-                onPressed: _capture,
+                tooltip: _tabs.index == 0
+                    ? 'Salva nota'
+                    : 'Aggiungi alla spesa',
+                onPressed: _tabs.index == 0 ? _capture : _addItems,
               ),
             ],
           ),
