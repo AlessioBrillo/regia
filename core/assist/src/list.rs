@@ -1,0 +1,183 @@
+//! Items to buy read in a note (`list-1`, MVP-2): a proposal for a person to confirm and edit, never a fact.
+//!
+//! A buy word ("comprare", "buy") or a shopping word ("spesa", "groceries") is the cue; what follows it is split on
+//! commas and on "e" / "and". Date words are left to [`crate::due`] and dropped from the items.
+//! `ponytail:` closed word lists for short Italian and English notes; "2 litri di latte" and "latte" are different
+//! items. A model replaces this with AI-01 R3.
+
+/// What the rules read as a shopping list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Items {
+    /// The items, in the order they were said, without duplicates.
+    pub items: Vec<String>,
+    /// The cue word, verbatim from the note.
+    pub evidence: String,
+}
+
+/// Version of these rules, shown next to the proposal.
+pub const RULES: &str = "list-1";
+
+const CUES: [&str; 11] = [
+    "compra",
+    "comprare",
+    "comprate",
+    "comprami",
+    "spesa",
+    "buy",
+    "groceries",
+    "grocery",
+    "shopping",
+    "acquistare",
+    "acquista",
+];
+const SEPARATORS: [&str; 4] = ["e", "ed", "and", "&"];
+const DATE_WORDS: [&str; 14] = [
+    "oggi",
+    "domani",
+    "dopodomani",
+    "stasera",
+    "stamattina",
+    "alle",
+    "entro",
+    "prima",
+    "dopo",
+    "today",
+    "tomorrow",
+    "tonight",
+    "before",
+    "by",
+];
+const LEADING: [&str; 21] = [
+    "il", "lo", "la", "i", "gli", "le", "un", "uno", "una", "del", "dello", "della", "dei",
+    "degli", "delle", "anche", "the", "a", "an", "some", "also",
+];
+
+/// Reads `text` as a shopping list, or `None` when there is no cue or nothing after it.
+#[must_use]
+pub fn propose_items(text: &str) -> Option<Items> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let cue = words
+        .iter()
+        .position(|w| CUES.contains(&bare(w).as_str()))?;
+    let mut items: Vec<String> = Vec::new();
+    let mut current: Vec<&str> = Vec::new();
+    for w in &words[cue + 1..] {
+        let b = bare(w);
+        if SEPARATORS.contains(&b.as_str()) {
+            push(&mut items, &current);
+            current.clear();
+            continue;
+        }
+        if !b.is_empty() {
+            current.push(w);
+        }
+        if w.ends_with([',', ';', '.', ':']) {
+            push(&mut items, &current);
+            current.clear();
+        }
+    }
+    push(&mut items, &current);
+    (!items.is_empty()).then(|| Items {
+        items,
+        evidence: words[cue]
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_owned(),
+    })
+}
+
+/// The key two items share when they are the same thing: lowercase, single spaces, no leading article.
+#[must_use]
+pub fn item_key(item: &str) -> String {
+    let mut words: Vec<String> = item.split_whitespace().map(str::to_lowercase).collect();
+    while words.len() > 1 && LEADING.contains(&words[0].as_str()) {
+        words.remove(0);
+    }
+    if let Some(first) = words.first_mut()
+        && let Some(rest) = first
+            .strip_prefix("l'")
+            .or_else(|| first.strip_prefix("l’"))
+        && !rest.is_empty()
+    {
+        *first = rest.to_owned();
+    }
+    words.join(" ")
+}
+
+/// Lowercase word without surrounding punctuation.
+fn bare(w: &str) -> String {
+    w.trim_matches(|c: char| !c.is_alphanumeric() && c != '&')
+        .to_lowercase()
+}
+
+/// Adds one item: leading articles and date words removed, the part from the first later date word dropped.
+fn push(items: &mut Vec<String>, words: &[&str]) {
+    let mut ws: Vec<&str> = words
+        .iter()
+        .map(|w| w.trim_matches(|c: char| matches!(c, ',' | ';' | '.' | ':' | '!' | '?')))
+        .filter(|w| !w.is_empty())
+        .collect();
+    while ws.first().is_some_and(|w| {
+        DATE_WORDS.contains(&bare(w).as_str()) || LEADING.contains(&bare(w).as_str())
+    }) {
+        ws.remove(0);
+    }
+    if let Some(cut) = ws
+        .iter()
+        .position(|w| DATE_WORDS.contains(&bare(w).as_str()))
+    {
+        ws.truncate(cut);
+    }
+    let item = ws.join(" ");
+    if item.is_empty() || items.iter().any(|i| item_key(i) == item_key(&item)) {
+        return;
+    }
+    items.push(item);
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn items(text: &str) -> Vec<String> {
+        propose_items(text).map(|i| i.items).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_dictated_list_is_split_on_commas_and_conjunctions() {
+        let i = propose_items("Comprare latte, pane e uova").unwrap();
+        assert_eq!(i.items, ["latte", "pane", "uova"]);
+        assert_eq!(i.evidence, "Comprare");
+        assert_eq!(
+            items("lista della spesa: il latte; 2 litri di acqua and the bread."),
+            ["latte", "2 litri di acqua", "bread"]
+        );
+    }
+
+    #[test]
+    fn date_words_are_left_out_of_items() {
+        assert_eq!(
+            items("comprare domani latte e pane alle 18"),
+            ["latte", "pane"]
+        );
+        assert_eq!(items("buy milk tomorrow"), ["milk"]);
+    }
+
+    #[test]
+    fn no_cue_or_nothing_after_it_is_not_a_list() {
+        assert_eq!(
+            propose_items("Chiamare il dentista domani alle dieci"),
+            None
+        );
+        assert_eq!(propose_items("fare la spesa domani"), None);
+        assert_eq!(propose_items("prendere il treno"), None);
+        assert_eq!(propose_items(""), None);
+    }
+
+    #[test]
+    fn duplicates_are_dropped_by_key() {
+        assert_eq!(items("comprare latte, il latte e Latte"), ["latte"]);
+        assert_eq!(item_key("  L'Acqua   frizzante "), "acqua frizzante");
+        assert_eq!(item_key("la"), "la");
+    }
+}
