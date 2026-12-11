@@ -12,9 +12,12 @@ Section numbers (§) below refer to that report.
 
 - Do not ratify an open decision in code. Sync engine, MLS, Temporal (Cedar is only a trial, ADR-005), client framework and AI providers
   are open (§14.2); they change only through an accepted ADR backed by an experiment (§7.3).
+  Owner exception (2026-12-10, MVP-1 in [`docs/roadmap.md`](docs/roadmap.md)): the client in `apps/mobile` *is* the
+  reduced CL-01 run of ADR-012 (Flutter trial). Flutter stays confined to `apps/mobile`; `core/` never depends on it.
 - Never implement cryptographic primitives. Use maintained, reviewed libraries (§4.5).
 - Policy errors are `deny`. Never map an error to `allow`.
-- No personal data in logs, traces, fixtures or prompts. Datasets are synthetic.
+- No personal data in logs, traces, fixtures, prompts, test runs or the repository. Datasets are synthetic. The only
+  real data allowed is the owner's own, on the owner's device, inside the MVP-1 app (roadmap, 2026-12-10).
 - Every extracted fact needs provenance or an explicit reason (AR-06).
 - Keep changes small. One logical change per commit, Conventional Commits, `Signed-off-by` (`git commit -s`).
 - Commits are GPG-signed by the machine's default git config. Never override `user.*`, `commit.gpgsign` or
@@ -33,4 +36,4 @@ gitleaks, markdownlint, typos).
 ## Layout
 
 `core/domain` (crate `regia-domain`) · `docs/adr` · `docs/requirements` · `docs/risk-register.md` ·
-`docs/threat-model` · `docs/experiments` · `docs/handbook` · `docs/roadmap.md` · `spikes/` (throwaway experiment code, never a dependency of `core/`). `apps/`, `backend/`, `schemas/`, `evals/` do not exist yet by design.
+`docs/threat-model` · `docs/experiments` · `docs/handbook` · `docs/roadmap.md` · `spikes/` (throwaway experiment code, never a dependency of `core/`). `apps/mobile` (the MVP-1 Flutter client, ADR-012 trial) is being added. `backend/`, `schemas/`, `evals/` do not exist yet by design.

@@ -34,6 +34,27 @@ provided by the owner; until then the device matrix below is a target, not a run
 [`HT-02`](../handbook/tasks/HT-02-cl01-inventory.md) records the inventory and the gap. This note does not change the
 method, the scoring or ADR-012: it only states what can be executed today.
 
+## Reduced run (MVP-1, owner decision 2026-12-10)
+
+One alternative only, B (Flutter with the Rust core), on the flow of MVP-1 in the [roadmap](../roadmap.md): type or
+dictate a note → persist locally → show the proposed due date with its evidence → confirm, change the time or cancel →
+local notification at the confirmed time, also after the app is closed and after a reboot. Out of this run: share
+sheet, PDF and sync. Error cases: app killed mid-write, notification permission denied, note without a date, duplicate
+capture.
+
+| Metric | Unit |
+|---|---|
+| Capture → proposal visible | ms, p50/p95 on the device |
+| Notification delivered at the confirmed time (app closed, after reboot) | delivered / scheduled |
+| Crashes and hangs over the scripted run | count per 100 runs |
+| Binary size (APK, IPA) and Rust binding effort | bytes; hours |
+| Accessibility audit (screen reader, dynamic type, contrast) | issues by severity |
+| Content in logs, notifications on the lock screen, temp files (T-04) | count of leaks (gate: 0) |
+
+Daily use by the owner for 14 days (handbook task HT-10, written together with the app) is the evidence that the flow
+works outside a script. The metrics above **and** HT-10 are both needed to accept ADR-012 as a trial; the result does
+not compare alternatives and does not close CL-01.
+
 ## Device matrix (owner decision, 2026-11-08, #14)
 
 The first platform is chosen **from the devices actually available**, not in the abstract (ADR-012). OS versions are

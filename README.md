@@ -3,7 +3,7 @@
 > A local-first, privacy-preserving, governed AI operations layer: say or type anything, and it is captured, sourced,
 > filed into the right area and findable again, for people, families and, later, organisations.
 
-**Status: Gate G1 (compared foundations) in progress; G0 closed.** Nothing here is production software and no
+**Status: Gate G1 (compared foundations) in progress; G0 closed. MVP-1 (capture and personal reminders on the phone) in progress.** Nothing here is production software and no
 data-protection guarantee is made yet. See the [roadmap](docs/roadmap.md).
 
 Regìa combines things that are individually tractable but hard to integrate: personal data shared across circles,
