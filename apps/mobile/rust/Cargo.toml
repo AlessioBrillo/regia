@@ -1,0 +1,31 @@
+[package]
+name = "regia-mobile"
+description = "C ABI of regia-app for the MVP-1 Flutter client: one JSON call and its free. The only crate allowed `unsafe` (ADR-012 trial)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+# cdylib for Android (`libregia_mobile.so`), staticlib for iOS, lib for the tests.
+crate-type = ["cdylib", "staticlib", "lib"]
+
+[dependencies]
+regia-app = { path = "../../../core/app", version = "0.0.0" }
+regia-domain = { path = "../../../core/domain", version = "0.0.0" }
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+
+# Not `workspace = true`: the workspace forbids `unsafe`, which cannot be relaxed per item. Here it is denied
+# everywhere and allowed on the two `extern "C"` functions only.
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"

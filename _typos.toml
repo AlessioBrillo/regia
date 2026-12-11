@@ -1,7 +1,10 @@
 [files]
-extend-exclude = ["docs/vision/*", "docs/handbook/*", "docs/experiments/ai-01/golden/*", "docs/experiments/vox-01/golden/*", "core/assist/src/r0.rs", "spikes/ai01/tests/golden.rs", "spikes/vox01/src/lib.rs", "spikes/vox01/tests/*", "LICENSE", "CODE_OF_CONDUCT.md", "Cargo.lock"]
+extend-exclude = ["docs/vision/*", "docs/handbook/*", "docs/experiments/ai-01/golden/*", "docs/experiments/vox-01/golden/*", "core/assist/src/r0.rs", "spikes/ai01/tests/golden.rs", "spikes/vox01/src/lib.rs", "spikes/vox01/tests/*", "apps/mobile/ios/**/*.storyboard", "apps/mobile/ios/**/*.pbxproj", "LICENSE", "CODE_OF_CONDUCT.md", "Cargo.lock"]
 
 [default.extend-words]
 # Italian time and number words in voice-note code and comments ("alle dieci", "tre").
 alle = "alle"
 tre = "tre"
+# Italian UI strings of the MVP-1 app.
+stati = "stati"
+forse = "forse"

@@ -1957,6 +1957,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "regia-mobile"
+version = "0.0.0"
+dependencies = [
+ "regia-app",
+ "regia-domain",
+ "serde",
+ "serde_json",
+ "time",
+]
+
+[[package]]
 name = "regia-spike-ai01"
 version = "0.0.0"
 dependencies = [

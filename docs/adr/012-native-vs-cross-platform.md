@@ -24,14 +24,20 @@ Spike CL-01: share-sheet text/PDF → persist locally → structured proposal �
 **Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
 
 **Trial in progress (owner, 2026-12-10, MVP-1 in the [roadmap](../roadmap.md)):** alternative B, **Flutter**, with the
-existing Rust core behind `flutter_rust_bridge`, is the one client built for the reduced CL-01 run. Reasons: one UI for
+existing Rust core behind `dart:ffi`, is the one client built for the reduced CL-01 run. Reasons: one UI for
 iOS and Android with one developer, and the domain rules stay in Rust (`regia-domain`) instead of being rewritten per
 platform. This ADR becomes `accepted (trial)` only when **both** the reduced run has recorded its metrics **and** the
 14-day daily use (handbook task HT-10) is done; until then nothing outside `apps/mobile` may depend on Flutter.
 
-The bridge crate needs `unsafe` for the code `flutter_rust_bridge` generates. It lives in `apps/mobile/rust`, outside
-the Cargo workspace (so the workspace `unsafe_code = "forbid"` stays untouched and `core/` cannot depend on it), sets
-its own `[lints]`, and contains no hand-written logic: it only forwards to the core crates.
+The binding is one C function, JSON in and JSON out (`regia_call`, and `regia_free` for its result), read with
+`dart:ffi`: no code generator, no `flutter_rust_bridge`, and an `unsafe` surface small enough to review by eye. The
+bridge crate `regia-mobile` lives in `apps/mobile/rust`; it is a workspace member, so the Rust gate (fmt, clippy, tests,
+`cargo deny`) covers it, but it does not inherit the workspace lints: it sets `unsafe_code = "deny"` and allows it
+on the two `extern "C"` functions only. The workspace `forbid` stays untouched, and `core/` never depends on it.
+
+Owner decision (2026-12-11, delegated to the principal engineer): the trial is built *into* the shared gate. The CI
+gate runs a `mobile` step (Dart format, analyze, tests) and `regia-mobile` is a workspace member, so the trial cannot
+rot unchecked. Both are removed together with `apps/mobile` if the trial is reopened; nothing in `core/` changes.
 
 Constraint: never claim multi-platform support before a tested build.
 

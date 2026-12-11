@@ -27,6 +27,16 @@ steps:
       # The demo slice lives behind `synthetic`: check its docs too.
       - cargo doc --workspace --features regia-domain/synthetic --no-deps --locked
 
+  # MVP-1 Flutter client (ADR-012 trial). The tests use a fake core: the native library is covered by the rust step.
+  - name: mobile
+    image: ghcr.io/cirruslabs/flutter:3.41.4
+    commands:
+      - cd apps/mobile
+      - flutter pub get --enforce-lockfile
+      - dart format --output=none --set-exit-if-changed lib test
+      - flutter analyze
+      - flutter test
+
   - name: supply-chain
     image: *rust_image
     environment:
