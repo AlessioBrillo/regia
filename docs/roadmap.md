@@ -98,6 +98,24 @@ all of G1:
   person's devices, a family circle with E2EE, read-only calendar then scheduling, place-based reminders, local or
   cloud models (AI-01 R3/R4).
 
+## Owner decision (2026-12-11): MVP-2 "La spesa che si ricorda"
+
+The next increment after MVP-1, and the first one other people use:
+
+- **Scope:** shopping lists on the phone. A captured note that names things to buy becomes list items, after the
+  person confirms them. Ticking an item off records a purchase. Once there are at least three purchases of an item,
+  the rules **propose** putting it back on the list when it is usually due, with the evidence ("di solito ogni N
+  giorni"). The person accepts it or skips it, and a nudge is never a confirmed reminder. A list item is a `Task` in a
+  user-confirmed "Spesa" area; no new entity and no new storage.
+- **Testers:** a few invited people (at most five) install the APK the owner gives them, and each uses it alone on
+  their own phone. Each tester's real data is admitted **on that tester's device only**, under the same exclusions
+  as answer 9. Nothing is collected from testers' devices; feedback is a questionnaire with no note content
+  ([HT-11](handbook/tasks/HT-11-tester-trial.md)). Answer 6 (synthetic data only) still holds for the repository,
+  CI, fixtures and the G3 pilot. This is a limited circle of informed participants under the
+  [real data gate](risk-register.md#real-data-gate-report-111), not the G3 pilot.
+- **Unchanged:** no backend, no sync, no sharing between people (ADR-002/003/004 stay open). A list shared in a family
+  and place-based reminders come with the family-circle increment.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced
