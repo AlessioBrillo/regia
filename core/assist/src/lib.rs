@@ -7,6 +7,8 @@
 
 pub mod contract;
 pub mod due;
+pub mod habit;
+pub mod list;
 pub mod normalise;
 pub mod r0;
 pub mod validate;
