@@ -270,6 +270,16 @@ pub fn reminder_due(
     Ok(due)
 }
 
+/// Records a due date read from the note by the extractor, citing the note (AR-06). The fact is `Proposed`: a
+/// reminder cannot be built from it until a person confirms it with [`confirm_due`].
+///
+/// # Errors
+///
+/// [`DueError::NoSource`] when the captured text has no source to cite.
+pub fn propose_due(task: &Task, due: Timestamp) -> Result<Task, DueError> {
+    set_due(task, due, Assertion::Proposed)
+}
+
 /// Records a due date a person confirmed, citing the captured note it was read from (AR-06).
 ///
 /// The extractor only proposes; this is called after a person accepted the value, so the fact is
@@ -280,23 +290,27 @@ pub fn reminder_due(
 ///
 /// [`DueError::NoSource`] when the captured text has no source to cite.
 pub fn confirm_due(task: &Task, due: Timestamp) -> Result<Task, DueError> {
+    set_due(task, due, Assertion::Confirmed)
+}
+
+fn set_due(task: &Task, due: Timestamp, assertion: Assertion) -> Result<Task, DueError> {
     let source = task
         .title
         .provenance
         .sources()
         .next()
         .ok_or(DueError::NoSource)?;
-    let mut confirmed = task.clone();
-    confirmed.due = Some(Fact {
+    let mut updated = task.clone();
+    updated.due = Some(Fact {
         value: due,
-        assertion: Assertion::Confirmed,
+        assertion,
         provenance: Provenance::Sourced {
             first: source.clone(),
             more: vec![],
         },
         confidence: None,
     });
-    Ok(confirmed)
+    Ok(updated)
 }
 
 /// An action proposal could not be built from a captured task.
