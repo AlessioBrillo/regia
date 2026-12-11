@@ -30,6 +30,14 @@ android {
         versionName = flutter.versionName
     }
 
+    // The Rust core is built for arm64 and x86_64 only; a plugin's 32-bit library must not make a 32-bit phone think
+    // it can install an app that cannot load the core.
+    packaging {
+        jniLibs {
+            excludes += setOf("lib/armeabi-v7a/**", "lib/x86/**")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
