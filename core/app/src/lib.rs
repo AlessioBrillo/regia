@@ -31,12 +31,34 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-/// Version of the rule that records a person's own confirmation as an `allow` in the audit.
-pub const POLICY_VERSION: &str = "mvp1-person-confirms-1";
+/// What a person did to a note. The audit records it as the policy version, so every record says which
+/// rule, and which operation, produced it, without any content.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Op {
+    /// A due date was confirmed.
+    Confirm,
+    /// The note was discarded.
+    Cancel,
+    /// The note was done.
+    Complete,
+}
+
+impl Op {
+    /// The policy version written in the audit record.
+    #[must_use]
+    pub const fn policy_version(self) -> &'static str {
+        match self {
+            Self::Confirm => "mvp1-confirm-1",
+            Self::Cancel => "mvp1-cancel-1",
+            Self::Complete => "mvp1-complete-1",
+        }
+    }
+}
 
 const IDENTITY: &str = "identity.json";
 const OBJECTS: &str = "objects.jsonl";
 const AUDIT: &str = "audit.jsonl";
+const LOCK: &str = ".lock";
 
 /// Why an operation was refused. Nothing is written when an error is returned, except where noted.
 #[derive(Debug, thiserror::Error)]
@@ -122,6 +144,12 @@ impl App {
                 line: 1,
             })?,
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                if dir.join(OBJECTS).exists() || dir.join(AUDIT).exists() {
+                    return Err(AppError::Storage(
+                        "identity.json is missing but notes exist; restore it instead of starting over"
+                            .to_owned(),
+                    ));
+                }
                 let id = Identity {
                     principal: PrincipalId::new(),
                     circle: CircleId::new(),
@@ -138,6 +166,7 @@ impl App {
             circle: id.circle,
         };
         app.load()?;
+        app.audit()?;
         Ok(app)
     }
 
@@ -154,6 +183,7 @@ impl App {
             Due::At { at, .. } if *at > now => propose_due(&task, Timestamp(*at))?,
             _ => task,
         };
+        let _lock = self.lock()?;
         let mut objects = self.load()?;
         objects.push(envelope(Object::Source(source))?);
         objects.push(envelope(Object::Task(task.clone()))?);
@@ -176,32 +206,22 @@ impl App {
         due: OffsetDateTime,
         now: OffsetDateTime,
     ) -> Result<Note, AppError> {
-        self.update(
-            id,
-            now,
-            AuditDecision::Allow,
-            AuditResult::Succeeded,
-            |task| {
-                let confirmed = confirm_due(task, Timestamp(due))?;
-                reminder_due(&confirmed, None, Timestamp(now))?;
-                Ok(confirmed)
-            },
-        )
+        self.update(id, now, Op::Confirm, |task| {
+            let confirmed = confirm_due(task, Timestamp(due))?;
+            reminder_due(&confirmed, None, Timestamp(now))?;
+            Ok(confirmed)
+        })
     }
 
-    /// A person discards an open note. It stays stored as `Cancelled`, and the refusal is audited as a deny.
+    /// A person discards an open note. It stays stored as `Cancelled`; the audit records the person's choice.
     ///
     /// # Errors
     ///
     /// [`AppError::NotFound`] or a storage error.
     pub fn cancel(&self, id: &str, now: OffsetDateTime) -> Result<Note, AppError> {
-        self.update(
-            id,
-            now,
-            AuditDecision::Deny,
-            AuditResult::NotAttempted,
-            |task| Ok(with_status(task, TaskStatus::Cancelled)),
-        )
+        self.update(id, now, Op::Cancel, |task| {
+            Ok(with_status(task, TaskStatus::Cancelled))
+        })
     }
 
     /// A person marks an open note as done; its reminder is no longer listed.
@@ -210,13 +230,9 @@ impl App {
     ///
     /// [`AppError::NotFound`] or a storage error.
     pub fn complete(&self, id: &str, now: OffsetDateTime) -> Result<Note, AppError> {
-        self.update(
-            id,
-            now,
-            AuditDecision::Allow,
-            AuditResult::Succeeded,
-            |task| Ok(with_status(task, TaskStatus::Done)),
-        )
+        self.update(id, now, Op::Complete, |task| {
+            Ok(with_status(task, TaskStatus::Done))
+        })
     }
 
     /// Open notes, the soonest due first, notes without a date last.
@@ -260,22 +276,33 @@ impl App {
         read_jsonl(&self.dir.join(AUDIT), AUDIT)
     }
 
+    /// One writer at a time per directory, across isolates and processes (std advisory lock).
+    fn lock(&self) -> Result<fs::File, AppError> {
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(self.dir.join(LOCK))
+            .map_err(|e| storage(LOCK, &e))?;
+        file.lock().map_err(|e| storage(LOCK, &e))?;
+        Ok(file)
+    }
+
     fn update(
         &self,
         id: &str,
         now: OffsetDateTime,
-        decision: AuditDecision,
-        result: AuditResult,
+        op: Op,
         change: impl FnOnce(&Task) -> Result<Task, AppError>,
     ) -> Result<Note, AppError> {
+        let id: ObjectId = id.parse().map_err(|_| AppError::NotFound)?;
+        let _lock = self.lock()?;
         let mut objects = self.load()?;
         let (i, task) = objects
             .iter()
             .enumerate()
             .find_map(|(i, e)| match e.object() {
-                Object::Task(t)
-                    if t.status == TaskStatus::Open && t.header.id.to_string() == id =>
-                {
+                Object::Task(t) if t.status == TaskStatus::Open && t.header.id == id => {
                     Some((i, t))
                 }
                 _ => None,
@@ -283,38 +310,46 @@ impl App {
             .ok_or(AppError::NotFound)?;
         let updated = change(task)?;
         objects[i] = envelope(Object::Task(updated.clone()))?;
+        let line = self.audit_line(&updated, now, op)?;
+        // The record goes first: a change never lands without its record. ponytail: if the save below fails,
+        // the audit holds a record of a change that did not land and a retry adds another; write both in one
+        // transaction when the ADR-002 store exists.
+        self.append_audit(&line)?;
         self.save(&objects)?;
-        // ponytail: the change is saved before its audit record; a crash between the two leaves a change
-        // without a record. Write both in one transaction when the ADR-002 store exists.
-        self.record(&updated, now, decision, result)?;
         Ok(note(&updated))
     }
 
-    fn record(
-        &self,
-        task: &Task,
-        now: OffsetDateTime,
-        decision: AuditDecision,
-        result: AuditResult,
-    ) -> Result<(), AppError> {
+    fn audit_line(&self, task: &Task, now: OffsetDateTime, op: Op) -> Result<String, AppError> {
         let event = AuditEvent::new(AuditRecord {
             at: Timestamp(now),
             actor: self.me,
             action: task.header.id,
             target_circle: self.circle,
-            decision,
-            approver: (decision == AuditDecision::Allow).then_some(self.me),
-            policy_version: PolicyVersion::new(POLICY_VERSION)
+            decision: AuditDecision::Allow,
+            approver: Some(self.me),
+            policy_version: PolicyVersion::new(op.policy_version())
                 .map_err(|e| AppError::Storage(e.to_string()))?,
-            result,
+            result: AuditResult::Succeeded,
             source_refs: task.title.provenance.sources().cloned().collect(),
         })
         .map_err(|e| AppError::Storage(e.to_string()))?;
-        let line = serde_json::to_string(&event).map_err(|e| storage(AUDIT, &e))?;
+        serde_json::to_string(&event).map_err(|e| storage(AUDIT, &e))
+    }
+
+    fn append_audit(&self, line: &str) -> Result<(), AppError> {
+        // A torn last line (a crash mid-append) must stop writes, not swallow the next record.
+        self.audit()?;
+        let path = self.dir.join(AUDIT);
+        if fs::read(&path).is_ok_and(|b| b.last().is_some_and(|&c| c != b'\n')) {
+            return Err(AppError::Corrupt {
+                file: AUDIT,
+                line: 0,
+            });
+        }
         let mut file = fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(self.dir.join(AUDIT))
+            .open(&path)
             .map_err(|e| storage(AUDIT, &e))?;
         writeln!(file, "{line}").map_err(|e| storage(AUDIT, &e))?;
         file.sync_all().map_err(|e| storage(AUDIT, &e))
@@ -361,7 +396,15 @@ fn write_atomic(path: &Path, text: &str) -> Result<(), AppError> {
         .and_then(|()| file.sync_all())
         .map_err(|e| storage(&name, &e))?;
     drop(file);
-    fs::rename(&temp, path).map_err(|e| storage(&name, &e))
+    fs::rename(&temp, path).map_err(|e| storage(&name, &e))?;
+    // The rename itself must survive a power loss (POSIX: sync the directory entry).
+    #[cfg(unix)]
+    if let Some(dir) = path.parent() {
+        fs::File::open(dir)
+            .and_then(|d| d.sync_all())
+            .map_err(|e| storage(&name, &e))?;
+    }
+    Ok(())
 }
 
 fn storage(what: &str, e: &dyn std::fmt::Display) -> AppError {
@@ -395,7 +438,7 @@ fn note(t: &Task) -> Note {
 /// The last 31 bits of the id: UUID v7 ends in random bits, so ids of one person's notes do not collide in practice.
 fn notification_id(id: ObjectId) -> i32 {
     let b = Uuid::from(id).into_bytes();
-    i32::from_be_bytes([b[12] & 0x7f, b[13], b[14], b[15]])
+    i32::from_be_bytes([b[12] & 0x7f, b[13], b[14], b[15]]).max(1)
 }
 
 #[cfg(test)]
@@ -419,7 +462,7 @@ mod tests {
     }
 
     #[test]
-    fn a_spoken_note_becomes_a_reminder_only_after_confirmation_and_survives_a_restart() {
+    fn a_dictated_note_becomes_a_reminder_only_after_confirmation_and_survives_a_restart() {
         let d = dir("flow");
         let app = App::open(&d).unwrap();
         let c = app
@@ -455,7 +498,55 @@ mod tests {
             reopened.complete(&c.note.id, now()),
             Err(AppError::NotFound)
         ));
-        assert_eq!(reopened.audit().unwrap().len(), 2);
+        let ops: Vec<String> = reopened
+            .audit()
+            .unwrap()
+            .iter()
+            .map(|e| e.policy_version().as_str().to_owned())
+            .collect();
+        assert_eq!(
+            ops,
+            [Op::Confirm.policy_version(), Op::Complete.policy_version()]
+        );
+    }
+
+    #[test]
+    fn ids_are_compared_as_uuids() {
+        let app = App::open(&dir("upper")).unwrap();
+        let c = app.capture("Comprare latte", now()).unwrap();
+        app.complete(&c.note.id.to_uppercase(), now()).unwrap();
+        assert!(app.notes().unwrap().is_empty());
+        assert!(matches!(
+            app.complete("not-an-id", now()),
+            Err(AppError::NotFound)
+        ));
+    }
+
+    #[test]
+    fn a_torn_audit_line_stops_writes_and_changes_nothing() {
+        let d = dir("torn");
+        let app = App::open(&d).unwrap();
+        let c = app.capture("Comprare latte", now()).unwrap();
+        let path = d.join(AUDIT);
+        fs::write(&path, "{\"id\":").unwrap();
+        assert!(matches!(
+            app.complete(&c.note.id, now()),
+            Err(AppError::Corrupt { file: AUDIT, .. })
+        ));
+        assert_eq!(app.notes().unwrap().len(), 1, "the change did not land");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"id\":");
+    }
+
+    #[test]
+    fn a_lost_identity_is_not_silently_replaced() {
+        let d = dir("identity");
+        App::open(&d)
+            .unwrap()
+            .capture("Comprare latte", now())
+            .unwrap();
+        fs::remove_file(d.join(IDENTITY)).unwrap();
+        assert!(matches!(App::open(&d), Err(AppError::Storage(_))));
+        assert!(!d.join(IDENTITY).exists());
     }
 
     #[test]
@@ -493,7 +584,10 @@ mod tests {
 
         app.cancel(&c.note.id, now()).unwrap();
         assert!(app.notes().unwrap().is_empty());
-        assert_eq!(app.audit().unwrap()[0].decision(), AuditDecision::Deny);
+        assert_eq!(
+            app.audit().unwrap()[0].policy_version().as_str(),
+            Op::Cancel.policy_version()
+        );
     }
 
     #[test]
