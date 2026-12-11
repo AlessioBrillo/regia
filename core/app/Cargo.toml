@@ -1,0 +1,21 @@
+[package]
+name = "regia-app"
+description = "Regia MVP-1 application facade: capture a note, propose its due date, let a person confirm, cancel or complete it, list reminders. On-device JSONL store, content-free audit."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+regia-assist = { path = "../assist", version = "0.0.0" }
+regia-domain = { path = "../domain", version = "0.0.0" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
