@@ -20,7 +20,9 @@ Regìa è un'app in prova. Questa pagina spiega come installarla e cosa aspettar
 5. Consigliato: Impostazioni → App → Regìa → Batteria → **Senza restrizioni**. Alcuni telefoni (Xiaomi, Huawei,
    Samsung) bloccano le notifiche delle app "ottimizzate".
 
-Per un aggiornamento apri il nuovo APK: si installa sopra il vecchio e i dati restano.
+Per un aggiornamento apri il nuovo APK: si installa sopra il vecchio e i dati restano. Se invece Android dice che
+l'app non è installabile perché ne esiste già una versione diversa, **non disinstallare** prima di aver avvisato chi ti
+ha invitato: disinstallando perdi note e liste.
 
 ## Come si usa, in breve
 
