@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -38,11 +40,30 @@ android {
         }
     }
 
+    // The release key lives outside the repository: key.properties (storeFile, storePassword, keyAlias, keyPassword)
+    // and the keystore are read from $REGIA_SIGNING_DIR (scripts/make-keystore.sh creates them). Without them the
+    // build falls back to the debug key, which is fine for your own phone but not for testers: an update signed
+    // with another key cannot be installed over the previous version.
+    val signingDir = System.getenv("REGIA_SIGNING_DIR")
+    val signingProps = Properties().apply {
+        val f = file("$signingDir/key.properties")
+        if (signingDir != null && f.exists()) f.inputStream().use { load(it) }
+    }
+    val hasReleaseKey = !signingProps.isEmpty
+    if (hasReleaseKey) {
+        signingConfigs {
+            create("release") {
+                storeFile = file("$signingDir/${signingProps.getProperty("storeFile")}")
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
 }

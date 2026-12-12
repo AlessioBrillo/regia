@@ -1,9 +1,11 @@
-# Regìa mobile (MVP-1)
+# Regìa mobile (MVP-1 and MVP-2)
 
 Write or dictate a note; the app proposes the reminder it reads in it ("domani alle dieci"), you confirm, change or
-discard it, and a local notification fires at that time. Everything stays on the phone: no account, no network
-permission in release builds, no backup. This client is the reduced CL-01 run of the ADR-012 trial
-([roadmap](../../docs/roadmap.md), decision of 2026-12-10).
+discard it, and a local notification fires at that time. A note that reads as a shopping list ("comprare latte, pane
+e uova") is offered as list items; when you tick items off, the app learns how often you buy them and proposes
+putting them back, never adding them on its own. Everything stays on the phone: no account, no network permission in
+release builds, no backup. This client is the reduced CL-01 run of the ADR-012 trial
+([roadmap](../../docs/roadmap.md), decisions of 2026-12-10 and 2026-12-11).
 
 ## Layout
 
@@ -21,6 +23,19 @@ permission in release builds, no backup. This client is the reduced CL-01 run of
 sh apps/mobile/scripts/build-apk.sh        # release APK, arm64 phones and x86_64 emulators
 adb install -r apps/mobile/build/app/outputs/flutter-apk/app-release.apk
 ```
+
+### An APK for testers
+
+Once, create the release key outside the repository, and back the folder up (a lost or different key means testers
+cannot update over the version they have):
+
+```sh
+sh apps/mobile/scripts/make-keystore.sh    # writes ~/.regia-signing (or $REGIA_SIGNING_DIR)
+```
+
+`build-apk.sh` then signs with it; without it the APK is debug-signed and the script warns. Give testers the
+[install guide](../../docs/handbook/install-android.md) and run the [HT-11](../../docs/handbook/tasks/HT-11-tester-trial.md)
+trial.
 
 For a debug run on a device: `sh apps/mobile/scripts/build-rust-android.sh`, then `flutter run` in `apps/mobile`.
 Checks: `flutter analyze` and `flutter test` (the tests use a fake core, no native library needed).
