@@ -25,7 +25,7 @@ Future<void> main() async {
   } on Object {
     // Notifications unavailable: notes still work, and every sync reports what it could not schedule.
   }
-  // Outside the core's directory: the core refuses a directory with files it does not know.
+  // A marker next to the core's directory, not inside it: the core owns what is in there.
   final seen = File('${dir.path}/onboarded');
   runApp(
     RegiaApp(
@@ -280,7 +280,7 @@ class _HomePageState extends State<HomePage>
   /// "Is this a shopping list?" Items are only filed after the person confirms and may edit them first.
   /// Returns true when the note became list items.
   Future<bool> _offerList(Captured c) async {
-    final field = TextEditingController(text: c.items!.join('\n'));
+    var edited = c.items!.join('\n');
     final text = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -302,8 +302,9 @@ class _HomePageState extends State<HomePage>
               ),
               const Text('Un articolo per riga: puoi correggere.'),
               const SizedBox(height: 8),
-              TextField(
-                controller: field,
+              TextFormField(
+                initialValue: edited,
+                onChanged: (v) => edited = v,
                 minLines: 2,
                 maxLines: 8,
                 decoration: const InputDecoration(border: OutlineInputBorder()),
@@ -318,7 +319,7 @@ class _HomePageState extends State<HomePage>
                     child: const Text('Solo nota'),
                   ),
                   FilledButton(
-                    onPressed: () => Navigator.pop(context, field.text),
+                    onPressed: () => Navigator.pop(context, edited),
                     child: const Text('Aggiungi alla spesa'),
                   ),
                 ],
@@ -328,7 +329,6 @@ class _HomePageState extends State<HomePage>
         ),
       ),
     );
-    field.dispose();
     if (text == null) return false;
     final items = text.split('\n');
     final added = await _guard(() => _regia.fileToList(c.note.id, items));
@@ -345,7 +345,8 @@ class _HomePageState extends State<HomePage>
 
   /// The list's own box: "latte, pane e uova" becomes items by the same rules as a note.
   Future<void> _addItems() async {
-    final items = _regia.splitItems(_input.text);
+    final items = await _guard(() => _regia.splitItems(_input.text));
+    if (items == null) return;
     if (items.isEmpty) {
       _say('Scrivi qualcosa prima.');
       return;

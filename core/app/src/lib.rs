@@ -17,6 +17,7 @@
 //! the store chosen in ADR-002 when DAT-01 closes. An unreadable line stops every write: it is never dropped.
 
 use std::{
+    collections::{BTreeMap, HashMap},
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
@@ -672,12 +673,11 @@ fn is_item(t: &Task, spesa: Option<AreaId>) -> bool {
     spesa.is_some() && t.header.area.as_ref().map(|a| a.value) == spesa
 }
 
-/// Items typed or dictated into the list's own box ("latte, pane e uova"): the same rules as a note, which needs a
-/// buy word, so one is put in front.
+/// Items typed or dictated into the list's own box ("latte, pane e uova"): no cue needed, and every word is kept,
+/// because nobody reviews them before they are on the list.
 #[must_use]
 pub fn split_items(text: &str) -> Vec<String> {
-    regia_assist::list::propose_items(&format!("comprare {text}"))
-        .map_or_else(Vec::new, |i| i.items)
+    regia_assist::list::split(text)
 }
 
 /// Trimmed, non-blank items; refuses the whole call if none is left or one carries a canary marker.
@@ -727,63 +727,57 @@ fn suggestions_in(
     audit: &[AuditEvent],
     until: Date,
 ) -> Vec<(Suggestion, Vec<Task>)> {
+    #[derive(Default)]
+    struct History<'a> {
+        open: bool,
+        bought: Vec<(OffsetDateTime, &'a Task)>,
+        skips: Vec<OffsetDateTime>,
+    }
     let spesa = spesa_area(objects);
-    let tasks: Vec<&Task> = objects
+    let items: HashMap<ObjectId, (&Task, String)> = objects
         .iter()
         .filter_map(|e| match e.object() {
-            Object::Task(t) if is_item(t, spesa) => Some(t),
+            Object::Task(t) if is_item(t, spesa) => {
+                Some((t.header.id, (t, item_key(&t.title.value))))
+            }
             _ => None,
         })
         .collect();
-    let key_of = |id: &ObjectId| {
-        tasks
-            .iter()
-            .find(|t| t.header.id == *id)
-            .map(|t| item_key(&t.title.value))
-    };
-    let mut keys: Vec<String> = Vec::new();
-    for t in &tasks {
-        let k = item_key(&t.title.value);
-        if !keys.contains(&k) {
-            keys.push(k);
+    // One pass over the items and one over the audit: this runs on every refresh of the app.
+    let mut keys: BTreeMap<&str, History> = BTreeMap::new();
+    for (t, key) in items.values() {
+        if t.status == TaskStatus::Open {
+            keys.entry(key).or_default().open = true;
+        }
+    }
+    for e in audit {
+        let Some((t, key)) = items.get(e.action()) else {
+            continue;
+        };
+        let version = e.policy_version().as_str();
+        if version == Op::Bought.policy_version() {
+            keys.entry(key).or_default().bought.push((e.at().0, t));
+        } else if version == Op::Skip.policy_version() {
+            keys.entry(key).or_default().skips.push(e.at().0);
         }
     }
     let mut result = Vec::new();
-    for key in keys {
-        if tasks
-            .iter()
-            .any(|t| t.status == TaskStatus::Open && item_key(&t.title.value) == key)
-        {
+    for (key, mut history) in keys {
+        if history.open {
             continue;
         }
-        let at = |op: Op| -> Vec<OffsetDateTime> {
-            audit
-                .iter()
-                .filter(|e| e.policy_version().as_str() == op.policy_version())
-                .filter(|e| key_of(e.action()).as_deref() == Some(key.as_str()))
-                .map(|e| e.at().0)
-                .collect()
-        };
-        let (purchases, skips) = (at(Op::Bought), at(Op::Skip));
-        let Some(h) = habit::next_due(&purchases, &skips) else {
+        let purchases: Vec<OffsetDateTime> = history.bought.iter().map(|(at, _)| *at).collect();
+        let Some(h) = habit::next_due(&purchases, &history.skips) else {
             continue;
         };
         if h.due_on > until {
             continue;
         }
-        let mut bought: Vec<(OffsetDateTime, &Task)> = audit
-            .iter()
-            .filter(|e| e.policy_version().as_str() == Op::Bought.policy_version())
-            .filter_map(|e| {
-                let t = tasks.iter().find(|t| t.header.id == *e.action())?;
-                (item_key(&t.title.value) == key).then_some((e.at().0, *t))
-            })
-            .collect();
-        bought.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
-        let bought: Vec<Task> = bought.into_iter().map(|(_, t)| t.clone()).collect();
+        history.bought.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+        let bought: Vec<Task> = history.bought.iter().map(|(_, t)| (*t).clone()).collect();
         result.push((
             Suggestion {
-                key,
+                key: key.to_owned(),
                 text: bought[0].title.value.clone(),
                 every_days: h.every_days,
                 last: h.last,
