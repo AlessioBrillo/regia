@@ -8,3 +8,6 @@ tre = "tre"
 # Italian UI strings of the MVP-1 app.
 stati = "stati"
 forse = "forse"
+# Italian UI strings of the MVP-2 app.
+cose = "cose"
+proposte = "proposte"

@@ -31,7 +31,7 @@ const CUES: [&str; 11] = [
     "acquista",
 ];
 const SEPARATORS: [&str; 4] = ["e", "ed", "and", "&"];
-const DATE_WORDS: [&str; 14] = [
+const DATE_WORDS: [&str; 12] = [
     "oggi",
     "domani",
     "dopodomani",
@@ -39,8 +39,6 @@ const DATE_WORDS: [&str; 14] = [
     "stamattina",
     "alle",
     "entro",
-    "prima",
-    "dopo",
     "today",
     "tomorrow",
     "tonight",
@@ -59,12 +57,34 @@ pub fn propose_items(text: &str) -> Option<Items> {
     let cue = words
         .iter()
         .position(|w| CUES.contains(&bare(w).as_str()))?;
+    let items = read(&words[cue + 1..], true);
+    (!items.is_empty()).then(|| Items {
+        items,
+        evidence: words[cue]
+            .trim_matches(|c: char| !c.is_alphanumeric())
+            .to_owned(),
+    })
+}
+
+/// Reads what a person typed into the list's own box: no cue is needed (a leading one is skipped) and date words
+/// stay, because "crema dopo sole" is an item and nobody reviews these before they are added.
+#[must_use]
+pub fn split(text: &str) -> Vec<String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let cues = words
+        .iter()
+        .take_while(|w| CUES.contains(&bare(w).as_str()))
+        .count();
+    read(&words[cues..], false)
+}
+
+fn read(words: &[&str], dated: bool) -> Vec<String> {
     let mut items: Vec<String> = Vec::new();
     let mut current: Vec<&str> = Vec::new();
-    for w in &words[cue + 1..] {
+    for w in words {
         let b = bare(w);
         if SEPARATORS.contains(&b.as_str()) {
-            push(&mut items, &current);
+            push(&mut items, &current, dated);
             current.clear();
             continue;
         }
@@ -72,17 +92,12 @@ pub fn propose_items(text: &str) -> Option<Items> {
             current.push(w);
         }
         if w.ends_with([',', ';', '.', ':']) {
-            push(&mut items, &current);
+            push(&mut items, &current, dated);
             current.clear();
         }
     }
-    push(&mut items, &current);
-    (!items.is_empty()).then(|| Items {
-        items,
-        evidence: words[cue]
-            .trim_matches(|c: char| !c.is_alphanumeric())
-            .to_owned(),
-    })
+    push(&mut items, &current, dated);
+    items
 }
 
 /// The key two items share when they are the same thing: lowercase, single spaces, no leading article.
@@ -109,22 +124,21 @@ fn bare(w: &str) -> String {
         .to_lowercase()
 }
 
-/// Adds one item: leading articles and date words removed, the part from the first later date word dropped.
-fn push(items: &mut Vec<String>, words: &[&str]) {
+/// Adds one item without leading articles; when `dated`, date words and what follows them are dropped too.
+fn push(items: &mut Vec<String>, words: &[&str], dated: bool) {
+    let date = |w: &str| dated && DATE_WORDS.contains(&bare(w).as_str());
     let mut ws: Vec<&str> = words
         .iter()
         .map(|w| w.trim_matches(|c: char| matches!(c, ',' | ';' | '.' | ':' | '!' | '?')))
         .filter(|w| !w.is_empty())
         .collect();
-    while ws.first().is_some_and(|w| {
-        DATE_WORDS.contains(&bare(w).as_str()) || LEADING.contains(&bare(w).as_str())
-    }) {
+    while ws
+        .first()
+        .is_some_and(|w| date(w) || LEADING.contains(&bare(w).as_str()))
+    {
         ws.remove(0);
     }
-    if let Some(cut) = ws
-        .iter()
-        .position(|w| DATE_WORDS.contains(&bare(w).as_str()))
-    {
+    if let Some(cut) = ws.iter().position(|w| date(w)) {
         ws.truncate(cut);
     }
     let item = ws.join(" ");
@@ -172,6 +186,16 @@ mod tests {
         assert_eq!(propose_items("fare la spesa domani"), None);
         assert_eq!(propose_items("prendere il treno"), None);
         assert_eq!(propose_items(""), None);
+    }
+
+    #[test]
+    fn what_is_typed_into_the_list_keeps_every_word() {
+        assert_eq!(
+            split("crema dopo sole, pane di ieri e latte"),
+            ["crema dopo sole", "pane di ieri", "latte"]
+        );
+        assert_eq!(split("comprare il latte by Domani"), ["latte by Domani"]);
+        assert!(split("  ").is_empty());
     }
 
     #[test]
