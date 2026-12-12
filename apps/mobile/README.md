@@ -33,6 +33,9 @@ cannot update over the version they have):
 sh apps/mobile/scripts/make-keystore.sh    # writes ~/.regia-signing (or $REGIA_SIGNING_DIR)
 ```
 
+A phone that has a debug-signed build (any APK built before the key existed) must uninstall it before installing a
+release-signed one, and uninstalling erases its notes: there is no backup.
+
 `build-apk.sh` then signs with it; without it the APK is debug-signed and the script warns. Give testers the
 [install guide](../../docs/handbook/install-android.md) and run the [HT-11](../../docs/handbook/tasks/HT-11-tester-trial.md)
 trial.
