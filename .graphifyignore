@@ -1,0 +1,2 @@
+# Its include resolves to an absolute local path that would leak into the tracked graph.
+apps/mobile/ios/Runner/Runner-Bridging-Header.h

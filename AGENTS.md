@@ -8,6 +8,14 @@ Regìa: local-first, governed AI operations layer. Read [`README.md`](README.md)
 [`docs/vision/technical-report-v1.0.it.md`](docs/vision/technical-report-v1.0.it.md) (Italian) for the source report.
 Section numbers (§) below refer to that report.
 
+## Knowledge graph
+
+[`graphify-out/`](graphify-out/GRAPH_REPORT.md) is a tracked graph of the code and docs. Consult it before reading
+or searching the repository widely: `graphify query "<question>"`, or `graphify def|callers|callees|importers|tests|outline NAME`.
+Then read only the files and lines it points to. It is a map, not the truth: `INFERRED` edges can be wrong, and the
+source wins. After changing code, run `graphify update .` (no LLM) and commit the graph with the change; after larger
+doc changes, run `/graphify . --update`.
+
 ## Rules
 
 - Do not ratify an open decision in code. Sync engine, MLS, Temporal (Cedar is only a trial, ADR-005), client framework and AI providers
