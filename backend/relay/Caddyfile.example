@@ -1,0 +1,4 @@
+# TLS in front of the relay. Replace the name with yours. No access log: the relay logs nothing either.
+casa.example.org {
+	reverse_proxy 127.0.0.1:8787
+}

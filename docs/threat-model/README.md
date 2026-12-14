@@ -88,7 +88,7 @@ What the relay operator can read on the family circle path, and nothing else:
 
 | Visible to the relay | Not visible |
 |---|---|
-| Circle id, device ids, which device sent which operation, order and time of operations, ciphertext sizes, number of recipients, client IP address | Item and note text, due dates, who a reminder is for, member names, keys, pairing secret |
+| Circle id, device ids, which device sent which operation, order and time of operations, ciphertext sizes, number of recipients, client IP address; for a join not yet approved, its public keys and a random principal id | Item and note text, due dates, who a reminder is for, member names, keys, pairing secret |
 
 A hostile relay can delay, drop or reorder operations (**accepted residual risk**). It cannot forge or alter one
 (device signatures), read one (`age`), or add a recipient: the member list is signed by the admin, and a join request
