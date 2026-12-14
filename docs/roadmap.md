@@ -136,7 +136,9 @@ The next increment after MVP-2, and the first one where people work together:
     admin compares in person or by voice before approving. Only the admin changes the membership.
 - **Devices:** a lost phone is replaced by a new join; the admin's device publishes a snapshot of the shared state to
   the current members. A removed device keeps its unsent changes in quarantine (answer 5).
-- **Notifications:** local only, after a sync (on open and about every 15 minutes). No third-party push service.
+- **Notifications:** local only, after a sync (on open, on return to the app, after a change and on pull-down). No
+  third-party push service. A periodic background sync is **not built**: it needs a new dependency the owner has
+  not yet approved.
 - **Data:** each member's real data is on the members' devices, and on the relay only as ciphertext, under the same
   exclusions as answer 9. A limited circle of informed participants, not the G3 pilot. Answer 6 (synthetic data only)
   still holds for the repository, CI and fixtures.

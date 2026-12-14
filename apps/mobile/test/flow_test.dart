@@ -19,6 +19,11 @@ class FakeCore {
   final suggestions = <Map<String, Object?>>[];
   final skipped = <String>[];
 
+  /// The family, or null without one; what the next sync brings.
+  Map<String, Object?>? family;
+  var added = <Map<String, Object?>>[];
+  final assigned = <String>[];
+
   Map<String, Object?> _item(String text) => {
     'id': 'i${shop.length}-$text',
     'text': text,
@@ -126,12 +131,107 @@ class FakeCore {
       case 'skip_suggestion':
         suggestions.removeWhere((s) => s['key'] == r['key']);
         skipped.add(r['key'] as String);
+      case 'family':
+        ok = family;
+      case 'create_family':
+        family = familyOf(['${r['name']}']);
+      case 'assign':
+        final note = notes.firstWhere((n) => n['id'] == r['id']);
+        note['due'] = r['due'];
+        note['due_confirmed'] = true;
+        note['mine'] = false;
+        note['assigned_to'] = 'Mamma';
+        assigned.add(r['person'] as String);
+        ok = note;
+      case 'sync':
+        ok = {
+          'added': added,
+          'assigned': <Object>[],
+          'conflicts': <Object>[],
+          'waiting': false,
+          'removed': false,
+        };
+        added = [];
     }
     return jsonEncode({'ok': ok});
   }
 }
 
+/// A family where the first name is this phone's, which manages it.
+Map<String, Object?> familyOf(List<String> names) => {
+  'admin': true,
+  'waiting': false,
+  'code': null,
+  'removed': false,
+  'members': [
+    for (var i = 0; i < names.length; i++)
+      {'device': 'd$i', 'person': 'p$i', 'name': names[i], 'me': i == 0},
+  ],
+  'unsent': 0,
+  'last_sync': null,
+};
+
+Future<void> pumpApp(WidgetTester tester, FakeCore core) async {
+  await tester.pumpWidget(
+    RegiaApp(
+      regia: Regia(core.call, clock: () => core.now),
+      sync: (due, [_]) async {},
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('creating a family turns the tab into its member list', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await tester.tap(find.text('Famiglia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crea la famiglia'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('saranno visibili'), findsOneWidget);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'https://casa.example');
+    await tester.enterText(fields.at(1), 'chiave');
+    await tester.enterText(fields.at(2), 'Papà');
+    await tester.tap(find.text('Crea'));
+    await tester.pumpAndSettle();
+    expect(find.text('Papà (tu)'), findsOneWidget);
+    expect(find.text('Invita'), findsOneWidget);
+  });
+
+  testWidgets('a reminder can be given to another member', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Papà', 'Mamma']);
+    await pumpApp(tester, core);
+    await tester.enterText(find.byType(TextField), 'Ritirare il pacco');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(find.text('Per chi è?'), findsOneWidget);
+    await tester.tap(find.text('Mamma'));
+    await tester.pumpAndSettle();
+    expect(core.assigned, ['p1']);
+    expect(find.textContaining('per Mamma'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_active), findsNothing);
+  });
+
+  testWidgets('what the others added is told when the app opens', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Mamma', 'Papà'])
+      ..added = [
+        {'text': 'latte', 'by': 'Papà'},
+        {'text': 'pane', 'by': 'Papà'},
+      ];
+    await pumpApp(tester, core);
+    expect(find.text('Papà ha aggiunto 2 cose alla spesa.'), findsOneWidget);
+  });
+
   testWidgets('a note is reminded only after the person confirms it', (
     tester,
   ) async {
