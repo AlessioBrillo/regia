@@ -116,6 +116,31 @@ The next increment after MVP-1, and the first one other people use:
 - **Unchanged:** no backend, no sync, no sharing between people (ADR-002/003/004 stay open). A list shared in a family
   and place-based reminders come with the family-circle increment.
 
+## Owner decision (2026-12-14): MVP-3 "La famiglia in regìa"
+
+The next increment after MVP-2, and the first one where people work together:
+
+- **Scope:** one family circle of 2 to 5 people, each on their own Android phone. The shopping list is shared, and a
+  confirmed reminder can be assigned to a member. Content is end-to-end encrypted and travels through a self-hosted
+  relay that stores ciphertext only. Personal notes never leave the phone.
+- **Trial paths,** taken like the MVP-1 one: ADR-002, ADR-003, ADR-004 and ADR-006 may move to `accepted (trial,
+  MVP-3)` only with the reduced [CRY-01](experiments/CRY-01-group-keys-membership.md) run (cases K-01..K-04, K-07,
+  K-08, K-10, K-11) on top of the DAT-01 results. The choices under trial:
+  - keys: each operation is signed with the author's Ed25519 device key and encrypted with `age` (X25519) to the
+    current members. No group key: removing a member means no longer encrypting to them. More than five members,
+    organisations or a library advisory reopen it in favour of MLS;
+  - sync: the device store stays the truth on the device; shared changes are operations ordered by the relay. A
+    concurrent edit is resolved by that order and stays **visible**, never silent. Collaborative text reopens it;
+  - backend: a blind relay (`backend/relay`), not the ADR-006 modular monolith, which stays pending;
+  - joining: the person who creates the circle sends an invite code; the newcomer shows a verification code that the
+    admin compares in person or by voice before approving. Only the admin changes the membership.
+- **Devices:** a lost phone is replaced by a new join; the admin's device publishes a snapshot of the shared state to
+  the current members. A removed device keeps its unsent changes in quarantine (answer 5).
+- **Notifications:** local only, after a sync (on open and about every 15 minutes). No third-party push service.
+- **Data:** each member's real data is on the members' devices, and on the relay only as ciphertext, under the same
+  exclusions as answer 9. A limited circle of informed participants, not the G3 pilot. Answer 6 (synthetic data only)
+  still holds for the repository, CI and fixtures.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced
