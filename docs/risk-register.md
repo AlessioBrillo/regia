@@ -26,6 +26,10 @@ Source: technical report v1.0 §11. Probability and impact are initial estimates
 | R-20 | A tester loses their data | Medium | Medium | Phone changed, app reinstalled, store reported as damaged | Declared in onboarding and in HT-11: no backup or sync in MVP-2 (`allowBackup` off on purpose); export comes with the sync increment | 002 |
 | R-21 | A tester enters an excluded category | Medium | High | Health, minors or finance items appear in a list | Onboarding lists the exclusions before first use; data never leaves the phone; the feedback form asks for no content | — |
 | R-22 | A habit nudge is taken for a confirmed reminder | Medium | Medium | A tester expects a purchase to be "reminded" without having confirmed it | A nudge is worded as a proposal with its evidence, never as a reminder; nothing is added to a list without the person's choice; measured in HT-11 | — |
+| R-23 | The relay delays, drops or reorders shared operations | Low | Medium | A list differs between two phones | Self-hosted relay; signed and encrypted operations; last sync shown in the app; snapshot on membership change | 003, 006 |
+| R-24 | A member's device keys are extracted from the phone | Low | High | Rooted or forensically imaged device | App-private storage, `allowBackup` off; remove the member and join again; platform keystore when the trial is reopened | 004 |
+| R-25 | A removed member keeps what was already shared | High | Medium | Expectation that removal erases their copy | Stated in the app before sharing and on removal: removal stops future access only | 004 |
+| R-26 | A stranger joins with an intercepted invite code | Low | High | An unexpected pending device | Single-use expiring invite; the admin compares the verification code before approving | 004 |
 
 ## Real data gate (report §11.1)
 
