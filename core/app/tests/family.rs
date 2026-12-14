@@ -346,8 +346,8 @@ fn a_snapshot_does_not_invent_conflicts() {
 #[test]
 fn a_member_cannot_overwrite_what_was_never_shared_nor_sign_for_others() {
     let (url, _) = relay("forge");
-    let papa = App::open(&dir("fo-papa")).unwrap();
-    let mamma_dir = dir("fo-mamma");
+    let papa = App::open(&dir("forge-papa")).unwrap();
+    let mamma_dir = dir("forge-mamma");
     let mamma = App::open(&mamma_dir).unwrap();
     papa.create_family(&url, KEY, "Papa").unwrap();
     join(&papa, &mamma, "Mamma");
