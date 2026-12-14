@@ -7,8 +7,8 @@ An ADR is accepted only with reproducible evidence from an [experiment](../exper
 |---|---|---|---|
 | [001](001-rust-core-perimeter.md) | Perimeter of the shared Rust core | proposed | DAT-01 + CL-01 · G1 |
 | [002](002-data-model-source-of-truth.md) | Data model and source of truth | proposed | DAT-01 + CL-01 · G1 |
-| [003](003-sync-engine-conflict-semantics.md) | Sync engine and conflict semantics | proposed | DAT-01 + CL-01 · G1 |
-| [004](004-key-lifecycle-e2ee-mls.md) | Key lifecycle, E2EE and MLS | proposed | CRY-01 · G1 |
+| [003](003-sync-engine-conflict-semantics.md) | Sync engine and conflict semantics | accepted (trial, MVP-3, 2026-12-14) | DAT-01 + MVP-3 · G1 |
+| [004](004-key-lifecycle-e2ee-mls.md) | Key lifecycle, E2EE and MLS | accepted (trial, MVP-3, 2026-12-14) | [CRY-01 reduced](../experiments/cry-01/results-mvp3.md) · G1 |
 | [005](005-policy-engine.md) | Policy engine and label taxonomy | accepted (Cedar trial, 2026-11-12) | POL-01 · G1 |
 | [006](006-backend-modular-monolith.md) | Modular monolith, storage, backend API | proposed | After DAT-01, POL-01, WFE-01 · end of G1 |
 | [007](007-workflow-runtime.md) | State machine + outbox vs Temporal | proposed | WFE-01 · G1 |

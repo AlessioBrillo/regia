@@ -123,8 +123,8 @@ The next increment after MVP-2, and the first one where people work together:
 - **Scope:** one family circle of 2 to 5 people, each on their own Android phone. The shopping list is shared, and a
   confirmed reminder can be assigned to a member. Content is end-to-end encrypted and travels through a self-hosted
   relay that stores ciphertext only. Personal notes never leave the phone.
-- **Trial paths,** taken like the MVP-1 one: ADR-002, ADR-003, ADR-004 and ADR-006 may move to `accepted (trial,
-  MVP-3)` only with the reduced [CRY-01](experiments/CRY-01-group-keys-membership.md) run (cases K-01..K-04, K-07,
+- **Trial paths,** taken like the MVP-1 one: ADR-003 and ADR-004 may move to `accepted (trial, MVP-3)`, ADR-002 and
+  ADR-006 stay `proposed` with a note; all only with the reduced [CRY-01](experiments/CRY-01-group-keys-membership.md) run (cases K-01..K-04, K-07,
   K-08, K-10, K-11) on top of the DAT-01 results. The choices under trial:
   - keys: each operation is signed with the author's Ed25519 device key and encrypted with `age` (X25519) to the
     current members. No group key: removing a member means no longer encrypting to them. More than five members,
