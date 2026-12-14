@@ -1,0 +1,5 @@
+target
+.git
+apps/mobile/build
+apps/mobile/.dart_tool
+models

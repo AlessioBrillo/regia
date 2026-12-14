@@ -16,13 +16,17 @@
 //! `ponytail:` the whole object file is rewritten on every change, fine for one person's notes; replace it with
 //! the store chosen in ADR-002 when DAT-01 closes. An unreadable line stops every write: it is never dropped.
 
+mod family;
+
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
 };
 
+use family::kind_of;
+pub use family::{Added, FamilyMember, FamilyStatus, Joiner, SyncReport};
 pub use regia_assist::{
     due::{Due, PIPELINE},
     list::Items,
@@ -37,6 +41,7 @@ use regia_domain::{
         propose_due, reminder_due,
     },
 };
+pub use regia_share::ShareError;
 use serde::{Deserialize, Serialize};
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
@@ -112,6 +117,9 @@ pub enum AppError {
     /// No open note has this id.
     #[error("no open note with this id")]
     NotFound,
+    /// The family circle refused or could not be reached.
+    #[error(transparent)]
+    Family(ShareError),
 }
 
 /// A note as the app shows it.
@@ -129,6 +137,10 @@ pub struct Note {
     pub due_confirmed: bool,
     /// Stable, positive id for the platform notification of this note.
     pub notification_id: i32,
+    /// The family member who has to do it, when it is assigned.
+    pub assigned_to: Option<String>,
+    /// Whether this phone's person has to do it: true for anything not assigned.
+    pub mine: bool,
 }
 
 /// What [`App::capture`] returns: the stored note and what the rules read in it, for the person to confirm.
@@ -168,8 +180,8 @@ struct Identity {
     circle: CircleId,
 }
 
-/// The application state on one device.
-#[derive(Debug)]
+/// The application state on one device. A clone is the same store: every write takes the store's file lock.
+#[derive(Debug, Clone)]
 pub struct App {
     dir: PathBuf,
     me: PrincipalId,
@@ -302,6 +314,7 @@ impl App {
             })
             .collect();
         notes.sort_by_key(|n| (n.due.is_none(), n.due));
+        self.label(&objects, &mut notes)?;
         Ok(notes)
     }
 
@@ -315,7 +328,7 @@ impl App {
         Ok(self
             .notes()?
             .into_iter()
-            .filter(|n| n.due_confirmed && n.due.is_some_and(|d| d > now))
+            .filter(|n| n.mine && n.due_confirmed && n.due.is_some_and(|d| d > now))
             .collect())
     }
 
@@ -327,11 +340,13 @@ impl App {
     pub fn list(&self) -> Result<Vec<Note>, AppError> {
         let objects = self.load()?;
         let spesa = spesa_area(&objects);
+        // Two phones can add "latte" while apart: one row, and buying it closes both.
+        let mut seen = HashSet::new();
         Ok(objects
             .iter()
             .filter_map(|e| match e.object() {
                 Object::Task(t) if t.status == TaskStatus::Open && is_item(t, spesa) => {
-                    Some(note(t))
+                    seen.insert(item_key(&t.title.value)).then(|| note(t))
                 }
                 _ => None,
             })
@@ -367,16 +382,21 @@ impl App {
             .ok_or(AppError::NotFound)?;
         let area = Self::area_in(&mut objects)?;
         let mut added = Vec::new();
+        let mut created = Vec::new();
         for text in items {
             if !on_list(&objects, &text) {
                 let item = new_item(&base, &text, area)?;
                 added.push(note(&item));
-                objects.push(envelope(Object::Task(item))?);
+                objects.push(envelope(Object::Task(item.clone()))?);
+                created.push(item);
             }
         }
         objects[i] = envelope(Object::Task(with_status(&base, TaskStatus::Cancelled)))?;
         self.append_audit(&self.audit_line(&base, now, Op::File)?)?;
         self.save(&objects)?;
+        for item in &created {
+            self.share(&objects, item, kind_of(Op::Add), now)?;
+        }
         Ok(added)
     }
 
@@ -392,7 +412,7 @@ impl App {
         let mut objects = self.load()?;
         let area = Self::area_in(&mut objects)?;
         let mut added = Vec::new();
-        let mut first = None;
+        let mut created = Vec::new();
         for text in items {
             if on_list(&objects, &text) {
                 continue;
@@ -401,13 +421,16 @@ impl App {
                 capture_text_with_source(&text, self.circle, Timestamp(now), self.me)?;
             let item = new_item(&task, &text, area)?;
             added.push(note(&item));
-            first.get_or_insert_with(|| item.clone());
+            created.push(item.clone());
             objects.push(envelope(Object::Source(source))?);
             objects.push(envelope(Object::Task(item))?);
         }
-        if let Some(first) = first {
-            self.append_audit(&self.audit_line(&first, now, Op::Add)?)?;
+        if let Some(first) = created.first() {
+            self.append_audit(&self.audit_line(first, now, Op::Add)?)?;
             self.save(&objects)?;
+            for item in &created {
+                self.share(&objects, item, kind_of(Op::Add), now)?;
+            }
         }
         Ok(added)
     }
@@ -432,6 +455,8 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn suggestions(&self, now: OffsetDateTime) -> Result<Vec<Suggestion>, AppError> {
+        // A sync in another thread may be appending to the audit.
+        let _lock = self.lock()?;
         Ok(suggestions_in(&self.load()?, &self.audit()?, now.date())
             .into_iter()
             .map(|(s, _)| s)
@@ -444,6 +469,7 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn next_suggestion(&self, now: OffsetDateTime) -> Result<Option<Date>, AppError> {
+        let _lock = self.lock()?;
         Ok(suggestions_in(&self.load()?, &self.audit()?, Date::MAX)
             .first()
             .map(|(s, _)| s.due_on.max(now.date())))
@@ -474,8 +500,9 @@ impl App {
         item.header.provenance = item.title.provenance.clone();
         self.append_audit(&self.audit_line(&item, now, Op::Accept)?)?;
         let n = note(&item);
-        objects.push(envelope(Object::Task(item))?);
+        objects.push(envelope(Object::Task(item.clone()))?);
         self.save(&objects)?;
+        self.share(&objects, &item, kind_of(Op::Accept), now)?;
         Ok(n)
     }
 
@@ -491,7 +518,8 @@ impl App {
             .into_iter()
             .find(|(s, _)| s.key == key)
             .ok_or(AppError::NotFound)?;
-        self.append_audit(&self.audit_line(&bought[0], now, Op::Skip)?)
+        self.append_audit(&self.audit_line(&bought[0], now, Op::Skip)?)?;
+        self.share(&objects, &bought[0], kind_of(Op::Skip), now)
     }
 
     /// The "Spesa" area, created on first use inside the caller's write.
@@ -529,35 +557,69 @@ impl App {
         Ok(file)
     }
 
+    /// Applies `change` to the open task `id` and, for a shopping item, to every other open item of the same name.
     fn update(
         &self,
         id: &str,
         now: OffsetDateTime,
         op: Op,
-        change: impl FnOnce(&Task) -> Result<Task, AppError>,
+        change: impl Fn(&Task) -> Result<Task, AppError>,
     ) -> Result<Note, AppError> {
         let id: ObjectId = id.parse().map_err(|_| AppError::NotFound)?;
         let _lock = self.lock()?;
         let mut objects = self.load()?;
-        let (i, task) = objects
+        let spesa = spesa_area(&objects);
+        let open: Vec<(usize, &Task)> = objects
             .iter()
             .enumerate()
-            .find_map(|(i, e)| match e.object() {
-                Object::Task(t) if t.status == TaskStatus::Open && t.header.id == id => {
-                    Some((i, t))
-                }
+            .filter_map(|(i, e)| match e.object() {
+                Object::Task(t) if t.status == TaskStatus::Open => Some((i, t)),
                 _ => None,
             })
-            .ok_or(AppError::NotFound)?;
-        let updated = change(task)?;
-        objects[i] = envelope(Object::Task(updated.clone()))?;
+            .collect();
+        let task = open
+            .iter()
+            .find(|(_, t)| t.header.id == id)
+            .ok_or(AppError::NotFound)?
+            .1;
+        let same = is_item(task, spesa).then(|| item_key(&task.title.value));
+        let mut targets: Vec<(usize, Task)> = vec![];
+        for (i, t) in &open {
+            let twin = same
+                .as_ref()
+                .is_some_and(|k| is_item(t, spesa) && item_key(&t.title.value) == *k);
+            if t.header.id == id || twin {
+                targets.push((*i, change(t)?));
+            }
+        }
+        // The one asked for first: it is the note returned, and the purchase recorded once.
+        targets.sort_by_key(|(_, t)| t.header.id != id);
+        for (i, updated) in &targets {
+            objects[*i] = envelope(Object::Task(updated.clone()))?;
+        }
+        let updated = targets[0].1.clone();
         let line = self.audit_line(&updated, now, op)?;
         // The record goes first: a change never lands without its record. ponytail: if the save below fails,
         // the audit holds a record of a change that did not land and a retry adds another; write both in one
         // transaction when the ADR-002 store exists.
         self.append_audit(&line)?;
+        for (_, twin) in &targets[1..] {
+            self.append_audit(&self.audit_line(twin, now, Op::Cancel)?)?;
+        }
         self.save(&objects)?;
-        Ok(note(&updated))
+        for (_, task) in &targets {
+            // Twins are closed for the others without a second purchase.
+            let kind = if task.header.id == id {
+                kind_of(op)
+            } else {
+                kind_of(Op::Cancel)
+            };
+            self.share(&objects, task, kind, now)?;
+        }
+        let mut notes = [note(&updated)];
+        self.label(&objects, &mut notes)?;
+        let [n] = notes;
+        Ok(n)
     }
 
     fn audit_line(&self, task: &Task, now: OffsetDateTime, op: Op) -> Result<String, AppError> {
@@ -802,6 +864,8 @@ fn note(t: &Task) -> Note {
             .as_ref()
             .is_some_and(|f| f.assertion == regia_domain::Assertion::Confirmed),
         notification_id: notification_id(t.header.id),
+        assigned_to: None,
+        mine: true,
     }
 }
 

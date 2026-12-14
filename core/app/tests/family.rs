@@ -1,0 +1,379 @@
+//! MVP-3 end to end: a real relay on a local port and three phones (admin, partner, child). Synthetic data only.
+#![allow(clippy::unwrap_used)]
+
+use std::{fs, net::TcpListener, path::PathBuf, thread};
+
+use regia_app::{App, AppError, FamilyStatus};
+use regia_share::{Body, Change, DeviceKeys, Op, Relay};
+use time::{Duration, OffsetDateTime, UtcOffset};
+
+const KEY: &str = "test-create-key-0123456789";
+
+fn dir(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("regia-family-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// Starts a relay; returns its URL and database path.
+fn relay(name: &str) -> (String, PathBuf) {
+    let db = dir(name).join("relay.db");
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let app = regia_relay::app(&db, KEY).unwrap();
+    thread::spawn(move || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let listener = tokio::net::TcpListener::from_std(listener).unwrap();
+                axum::serve(listener, app).await.unwrap();
+            });
+    });
+    (url, db)
+}
+
+fn now() -> OffsetDateTime {
+    OffsetDateTime::from_unix_timestamp(1_765_350_000)
+        .unwrap()
+        .to_offset(UtcOffset::from_hms(1, 0, 0).unwrap())
+}
+
+fn texts(app: &App) -> Vec<String> {
+    let mut t: Vec<String> = app.list().unwrap().into_iter().map(|n| n.text).collect();
+    t.sort();
+    t
+}
+
+fn add(app: &App, item: &str) {
+    app.add_items(&[item.to_owned()], now()).unwrap();
+}
+
+fn id_of(app: &App, item: &str) -> String {
+    app.list()
+        .unwrap()
+        .into_iter()
+        .find(|n| n.text == item)
+        .unwrap()
+        .id
+}
+
+fn status(app: &App) -> FamilyStatus {
+    app.family().unwrap().unwrap()
+}
+
+/// Admin invites, the newcomer joins, the admin compares the code and approves.
+fn join(admin: &App, newcomer: &App, name: &str) {
+    let invite = admin.invite().unwrap();
+    let code = newcomer.join_family(&invite).unwrap();
+    assert!(newcomer.sync(now()).unwrap().waiting);
+    let pending = admin.pending_members().unwrap();
+    assert_eq!(pending.len(), 1, "{pending:?}");
+    assert_eq!(pending[0].code, code);
+    admin
+        .approve_member(&pending[0].device, name, now())
+        .unwrap();
+    assert!(!newcomer.sync(now()).unwrap().waiting);
+}
+
+fn person(app: &App, name: &str) -> String {
+    status(app)
+        .members
+        .into_iter()
+        .find(|m| m.name == name)
+        .unwrap()
+        .person
+}
+
+#[test]
+fn a_family_shares_the_list_and_assigned_reminders_and_nothing_else() {
+    let (url, db) = relay("share");
+    let papa = App::open(&dir("papa")).unwrap();
+    let mamma = App::open(&dir("mamma")).unwrap();
+
+    // Existing items are published; a personal note never is.
+    add(&papa, "latte-segreto");
+    papa.capture("Diario privato zanzibar", now()).unwrap();
+    papa.create_family(&url, KEY, "Papa-riservato").unwrap();
+    add(&mamma, "biscotti-segreti");
+    join(&papa, &mamma, "Mamma-riservata");
+    papa.sync(now()).unwrap();
+    assert_eq!(texts(&papa), ["biscotti-segreti", "latte-segreto"]);
+    assert_eq!(texts(&mamma), ["biscotti-segreti", "latte-segreto"]);
+    assert!(
+        mamma.notes().unwrap().is_empty(),
+        "personal note stays home"
+    );
+
+    // Papa writes, mamma is told.
+    add(&papa, "pane");
+    papa.sync(now()).unwrap();
+    let report = mamma.sync(now()).unwrap();
+    assert_eq!(report.added.len(), 1, "{report:?}");
+    assert_eq!(report.added[0].text, "pane");
+    assert_eq!(report.added[0].by, "Papa-riservato");
+
+    // Mamma buys it; it leaves both lists.
+    mamma.bought(&id_of(&mamma, "pane"), now()).unwrap();
+    mamma.sync(now()).unwrap();
+    papa.sync(now()).unwrap();
+    assert!(!texts(&papa).contains(&"pane".to_owned()));
+
+    // A reminder assigned to mamma rings on her phone only.
+    let note = papa
+        .capture("Ritirare il pacco domani alle dieci", now())
+        .unwrap();
+    let due = now() + Duration::hours(20);
+    papa.assign(&note.note.id, &person(&papa, "Mamma-riservata"), due, now())
+        .unwrap();
+    papa.sync(now()).unwrap();
+    let report = mamma.sync(now()).unwrap();
+    assert_eq!(report.assigned.len(), 1, "{report:?}");
+    assert_eq!(mamma.reminders(now()).unwrap().len(), 1);
+    assert!(papa.reminders(now()).unwrap().is_empty());
+    assert_eq!(
+        papa.notes().unwrap()[0].assigned_to.as_deref(),
+        Some("Mamma-riservata")
+    );
+
+    // She does it; he sees it done.
+    mamma.complete(&note.note.id, now()).unwrap();
+    mamma.sync(now()).unwrap();
+    papa.sync(now()).unwrap();
+    assert!(papa.notes().unwrap().iter().all(|n| n.id != note.note.id));
+
+    // The relay holds nothing readable.
+    let mut stored = fs::read(&db).unwrap();
+    stored.extend(fs::read(db.with_extension("db-wal")).unwrap_or_default());
+    for secret in [
+        "latte-segreto",
+        "biscotti-segreti",
+        "Ritirare il pacco",
+        "zanzibar",
+        "Papa-riservato",
+        "Mamma-riservata",
+    ] {
+        assert!(
+            !stored.windows(secret.len()).any(|w| w == secret.as_bytes()),
+            "{secret} readable on the relay"
+        );
+    }
+}
+
+#[test]
+fn a_removed_member_gets_nothing_new_and_keeps_the_unsent_changes() {
+    let (url, _) = relay("remove");
+    let papa = App::open(&dir("rm-papa")).unwrap();
+    let mamma = App::open(&dir("rm-mamma")).unwrap();
+    let figlio = App::open(&dir("rm-figlio")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    join(&papa, &figlio, "Figlio");
+    add(&figlio, "caramelle");
+    figlio.sync(now()).unwrap();
+
+    add(&figlio, "offline-del-figlio");
+    let device = status(&papa)
+        .members
+        .into_iter()
+        .find(|m| m.name == "Figlio")
+        .unwrap()
+        .device;
+    papa.remove_member(&device, now()).unwrap();
+    add(&papa, "dopo-la-rimozione");
+    papa.sync(now()).unwrap();
+
+    let report = figlio.sync(now()).unwrap();
+    assert!(report.removed, "{report:?}");
+    assert!(!texts(&figlio).contains(&"dopo-la-rimozione".to_owned()));
+    assert!(
+        texts(&figlio).contains(&"caramelle".to_owned()),
+        "copies stay"
+    );
+    assert!(status(&figlio).unsent > 0, "nothing is lost silently");
+    mamma.sync(now()).unwrap();
+    assert!(!texts(&mamma).contains(&"offline-del-figlio".to_owned()));
+    assert_eq!(status(&mamma).members.len(), 2);
+}
+
+#[test]
+fn a_new_phone_starts_from_the_snapshot_and_keeps_the_persons_reminders() {
+    let (url, _) = relay("phone");
+    let papa = App::open(&dir("ph-papa")).unwrap();
+    let mamma = App::open(&dir("ph-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    add(&papa, "latte");
+    let note = papa.capture("Chiamare il nonno", now()).unwrap();
+    let due = now() + Duration::hours(20);
+    let before = person(&papa, "Mamma");
+    papa.assign(&note.note.id, &before, due, now()).unwrap();
+    papa.sync(now()).unwrap();
+
+    let new_phone = App::open(&dir("ph-mamma-2")).unwrap();
+    join(&papa, &new_phone, "Mamma");
+    assert_eq!(person(&papa, "Mamma"), before);
+    assert_eq!(status(&papa).members.len(), 2);
+    assert_eq!(texts(&new_phone), ["latte"]);
+    assert_eq!(new_phone.reminders(now()).unwrap().len(), 1);
+}
+
+#[test]
+fn a_concurrent_change_is_resolved_by_relay_order_and_shown() {
+    let (url, _) = relay("conflict");
+    let papa = App::open(&dir("cf-papa")).unwrap();
+    let mamma = App::open(&dir("cf-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    add(&papa, "uova");
+    papa.sync(now()).unwrap();
+    mamma.sync(now()).unwrap();
+
+    // Both act on the same item while apart: one buys it, the other discards it.
+    let id = id_of(&papa, "uova");
+    papa.bought(&id, now()).unwrap();
+    mamma.cancel(&id, now()).unwrap();
+    papa.sync(now()).unwrap();
+    let report = mamma.sync(now()).unwrap();
+    assert_eq!(report.conflicts, ["uova"], "{report:?}");
+    let report = papa.sync(now()).unwrap();
+    assert_eq!(report.conflicts, ["uova"], "{report:?}");
+    assert!(texts(&papa).is_empty() && texts(&mamma).is_empty());
+}
+
+#[test]
+fn habits_are_learnt_from_everyones_purchases() {
+    let (url, _) = relay("habit");
+    let papa = App::open(&dir("hb-papa")).unwrap();
+    let mamma = App::open(&dir("hb-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    for week in 0..3 {
+        let at = now() + Duration::weeks(week);
+        let buyer = if week % 2 == 0 { &papa } else { &mamma };
+        buyer.add_items(&["latte".to_owned()], at).unwrap();
+        buyer.bought(&id_of(buyer, "latte"), at).unwrap();
+        buyer.sync(at).unwrap();
+        papa.sync(at).unwrap();
+        mamma.sync(at).unwrap();
+    }
+    let later = now() + Duration::weeks(4);
+    assert_eq!(mamma.suggestions(later).unwrap()[0].trips, 3);
+    assert_eq!(papa.suggestions(later).unwrap()[0].key, "latte");
+}
+
+#[test]
+fn without_a_family_the_app_works_as_before_and_bad_input_is_refused() {
+    let app = App::open(&dir("alone")).unwrap();
+    add(&app, "sale");
+    assert!(app.family().unwrap().is_none());
+    assert!(app.sync(now()).unwrap().added.is_empty());
+    assert!(matches!(app.invite(), Err(AppError::Family(_))));
+    assert!(matches!(app.join_family("ciao"), Err(AppError::Family(_))));
+    assert!(matches!(
+        app.create_family("http://example.org", KEY, "Papa"),
+        Err(AppError::Family(_))
+    ));
+    assert!(app.family().unwrap().is_none());
+}
+
+/// What a member's phone stores about the family, to act as the relay or as a modified client would.
+fn stored(dir: &std::path::Path) -> serde_json::Value {
+    serde_json::from_str(&fs::read_to_string(dir.join("family.json")).unwrap()).unwrap()
+}
+
+fn raw_relay(state: &serde_json::Value) -> Relay {
+    Relay::new(
+        state["relay"].as_str().unwrap(),
+        serde_json::from_value(state["circle"].clone()).unwrap(),
+        state["token"].as_str().unwrap(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_lost_answer_to_a_removal_does_not_block_the_family() {
+    let (url, _) = relay("lost");
+    let papa_dir = dir("lo-papa");
+    let papa = App::open(&papa_dir).unwrap();
+    let mamma = App::open(&dir("lo-mamma")).unwrap();
+    let figlio = App::open(&dir("lo-figlio")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    join(&papa, &figlio, "Figlio");
+    let device = status(&papa)
+        .members
+        .into_iter()
+        .find(|m| m.name == "Figlio")
+        .unwrap()
+        .device;
+    // The relay did it, the admin's phone never learnt it.
+    raw_relay(&stored(&papa_dir))
+        .remove(device.parse().unwrap())
+        .unwrap();
+
+    papa.sync(now()).unwrap();
+    assert_eq!(status(&papa).members.len(), 2);
+    add(&papa, "riso");
+    papa.sync(now()).unwrap();
+    mamma.sync(now()).unwrap();
+    assert_eq!(texts(&mamma), ["riso"]);
+}
+
+#[test]
+fn a_snapshot_does_not_invent_conflicts() {
+    let (url, _) = relay("nofalse");
+    let papa = App::open(&dir("nf-papa")).unwrap();
+    let figlio = App::open(&dir("nf-figlio")).unwrap();
+    let mamma = App::open(&dir("nf-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &figlio, "Figlio");
+    add(&papa, "olio");
+    papa.sync(now()).unwrap();
+    figlio.sync(now()).unwrap();
+    join(&papa, &mamma, "Mamma");
+    figlio.sync(now()).unwrap();
+    figlio.bought(&id_of(&figlio, "olio"), now()).unwrap();
+    figlio.sync(now()).unwrap();
+    let report = mamma.sync(now()).unwrap();
+    assert!(report.conflicts.is_empty(), "{report:?}");
+    assert!(texts(&mamma).is_empty());
+}
+
+#[test]
+fn a_member_cannot_overwrite_what_was_never_shared_nor_sign_for_others() {
+    let (url, _) = relay("forge");
+    let papa = App::open(&dir("forge-papa")).unwrap();
+    let mamma_dir = dir("forge-mamma");
+    let mamma = App::open(&mamma_dir).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    let private = papa.capture("Regalo a sorpresa", now()).unwrap().note;
+
+    // A modified client that somehow learnt the id of a personal note sends a "change" to it.
+    add(&mamma, "esca");
+    let state = stored(&mamma_dir);
+    let mut change: Change = serde_json::from_value(state["outbox"][0].clone()).unwrap();
+    let mut task = serde_json::to_value(&change.task).unwrap();
+    task["object"]["header"]["id"] = serde_json::json!(private.id);
+    task["object"]["title"]["value"] = serde_json::json!("sovrascritto");
+    change.task = serde_json::from_value(task).unwrap();
+    let roster: regia_share::Roster = serde_json::from_value(state["roster"].clone()).unwrap();
+    let op = Op {
+        id: uuid::Uuid::now_v7(),
+        circle: serde_json::from_value(state["circle"].clone()).unwrap(),
+        author: serde_json::from_value(state["device"].clone()).unwrap(),
+        body: Body::Changes {
+            changes: vec![change],
+        },
+    };
+    let keys = DeviceKeys::from_secret(state["keys"].as_str().unwrap()).unwrap();
+    let sealed = regia_share::seal(&keys, &op, &roster.members).unwrap();
+    raw_relay(&state).push(roster.version, &sealed).unwrap();
+
+    papa.sync(now()).unwrap();
+    assert_eq!(papa.notes().unwrap()[0].text, "Regalo a sorpresa");
+}

@@ -116,7 +116,13 @@ fn k09_k10_a_key_backup_reads_old_copies_only_and_a_lost_device_rejoins_from_a_s
 #[test]
 fn metrics_at_two_and_five_members() {
     let body = "x".repeat(600); // about one task envelope
-    for n in [2, 5, 50] {
+    // Post-quantum operations are very slow without optimisation: fifty members only in the measured release run.
+    let groups: &[usize] = if cfg!(debug_assertions) {
+        &[2, 5]
+    } else {
+        &[2, 5, 50]
+    };
+    for &n in groups {
         let names: Vec<String> = (0..n).map(|i| format!("d{i}")).collect();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let (d, relay) = family(&names);

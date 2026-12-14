@@ -78,9 +78,9 @@
     "semantic_hash": "2ecd06ed6677d3e33a9fef16ba909ef2"
   },
   "Cargo.toml": {
-    "mtime": 1797261151.4566748,
-    "seen": 1797261979.8954391,
-    "ast_hash": "1bc4f0e9c4856db1abbc596ba213c01e",
+    "mtime": 1797262140.0225773,
+    "seen": 1797263510.234723,
+    "ast_hash": "834975e5a2069b1c1497070d4dffe295",
     "semantic_hash": ""
   },
   "apps/mobile/analysis_options.yaml": {
@@ -174,10 +174,10 @@
     "semantic_hash": "99d3e170c3bb278ac11e8023ff5cad01"
   },
   "apps/mobile/rust/src/lib.rs": {
-    "mtime": 1797017964.4935813,
-    "seen": 1797082577.0099456,
-    "ast_hash": "f107088369c57e05c01dbe71708e1337",
-    "semantic_hash": "f107088369c57e05c01dbe71708e1337"
+    "mtime": 1797263413.9298062,
+    "seen": 1797263510.234723,
+    "ast_hash": "340edf106ff3de2bd36a4be0206837a9",
+    "semantic_hash": ""
   },
   "apps/mobile/scripts/build-apk.sh": {
     "mtime": 1797061556.473799,
@@ -204,16 +204,16 @@
     "semantic_hash": "6725b2c3c95907ca3bf9db8ab6c5cb5a"
   },
   "core/app/Cargo.toml": {
-    "mtime": 1796999763.5204594,
-    "seen": 1797082577.0099456,
-    "ast_hash": "704277c5747b925c5d22f1ac6a4cfcf8",
-    "semantic_hash": "704277c5747b925c5d22f1ac6a4cfcf8"
+    "mtime": 1797263105.1719644,
+    "seen": 1797263510.234723,
+    "ast_hash": "f2a4dfcdb4999efe322a15583ca52698",
+    "semantic_hash": ""
   },
   "core/app/src/lib.rs": {
-    "mtime": 1797061206.035442,
-    "seen": 1797082577.0099456,
-    "ast_hash": "8628eb9afb7ba68e5c8c702df5ef02fe",
-    "semantic_hash": "8628eb9afb7ba68e5c8c702df5ef02fe"
+    "mtime": 1797263338.8636196,
+    "seen": 1797263510.234723,
+    "ast_hash": "0bdcb76b4b8b7b4e1b4dd932039fd24c",
+    "semantic_hash": ""
   },
   "core/assist/Cargo.toml": {
     "mtime": 1796998953.017643,
@@ -1002,9 +1002,9 @@
     "semantic_hash": "cc2adc8871be1584edd2956a7f699a96"
   },
   "AGENTS.md": {
-    "mtime": 1797189990.4677556,
-    "seen": 1797261979.8954391,
-    "ast_hash": "044ca563598e7648501a0a426ce1689b",
+    "mtime": 1797263483.8614428,
+    "seen": 1797263510.234723,
+    "ast_hash": "7f8fb887c952d737aa8e2dda0d772d56",
     "semantic_hash": ""
   },
   "CLAUDE.md": {
@@ -1428,9 +1428,9 @@
     "semantic_hash": ""
   },
   "docs/threat-model/README.md": {
-    "mtime": 1797261081.1260426,
-    "seen": 1797261979.896307,
-    "ast_hash": "bc3393fe22c88db84606a521b3244278",
+    "mtime": 1797263483.8634944,
+    "seen": 1797263510.234723,
+    "ast_hash": "f1cf8a4e22de1928af7873904d7a43ef",
     "semantic_hash": ""
   },
   "docs/vision/technical-report-v1.0.it.md": {
@@ -1590,15 +1590,87 @@
     "semantic_hash": ""
   },
   "spikes/cry01/tests/cases.rs": {
-    "mtime": 1797261872.6860507,
-    "seen": 1797261979.8954391,
-    "ast_hash": "4b1841a223d06b8d1b2c555b7f6e267a",
+    "mtime": 1797262425.4121335,
+    "seen": 1797263510.234723,
+    "ast_hash": "88cada0de805424017bde9a3e354a206",
     "semantic_hash": ""
   },
   "docs/experiments/cry-01/results-mvp3.md": {
     "mtime": 1797261972.0846603,
     "seen": 1797261979.8954391,
     "ast_hash": "c97dff9b9af0f50f071c581cf9f3678e",
+    "semantic_hash": ""
+  },
+  "backend/relay/Cargo.toml": {
+    "mtime": 1797262995.382007,
+    "seen": 1797263510.234723,
+    "ast_hash": "b619e5c5f3e5930aa94512b199058f4d",
+    "semantic_hash": ""
+  },
+  "backend/relay/src/lib.rs": {
+    "mtime": 1797263153.3050728,
+    "seen": 1797263510.234723,
+    "ast_hash": "9f486b06035504f2d0beb5a69a675cde",
+    "semantic_hash": ""
+  },
+  "backend/relay/src/main.rs": {
+    "mtime": 1797263163.86053,
+    "seen": 1797263510.234723,
+    "ast_hash": "3d7e45cc486b89f8155606f05c67b27f",
+    "semantic_hash": ""
+  },
+  "core/app/src/family.rs": {
+    "mtime": 1797263338.8652997,
+    "seen": 1797263510.234723,
+    "ast_hash": "026e49a4ee731873e43c061e09ae8e4f",
+    "semantic_hash": ""
+  },
+  "core/app/tests/family.rs": {
+    "mtime": 1797263164.0306435,
+    "seen": 1797263510.234723,
+    "ast_hash": "22d7732a31195111fb34015a926a1db4",
+    "semantic_hash": ""
+  },
+  "core/share/Cargo.toml": {
+    "mtime": 1797262141.5003085,
+    "seen": 1797263510.234723,
+    "ast_hash": "ea113d3398cd241ab10afb42392d3f20",
+    "semantic_hash": ""
+  },
+  "core/share/src/client.rs": {
+    "mtime": 1797263153.3050728,
+    "seen": 1797263510.234723,
+    "ast_hash": "47be973b5a9b6937e1251493a9b931d5",
+    "semantic_hash": ""
+  },
+  "core/share/src/invite.rs": {
+    "mtime": 1797262161.2335467,
+    "seen": 1797263510.234723,
+    "ast_hash": "9ad243a74260c8e681a50b86bb68b45a",
+    "semantic_hash": ""
+  },
+  "core/share/src/keys.rs": {
+    "mtime": 1797262150.838394,
+    "seen": 1797263510.234723,
+    "ast_hash": "22fb1a729da26e48f34eedb8254471f5",
+    "semantic_hash": ""
+  },
+  "core/share/src/lib.rs": {
+    "mtime": 1797262145.4097,
+    "seen": 1797263510.234723,
+    "ast_hash": "c1942f95d6241bc21df8e105bcb2b890",
+    "semantic_hash": ""
+  },
+  "core/share/src/wire.rs": {
+    "mtime": 1797263165.57013,
+    "seen": 1797263510.234723,
+    "ast_hash": "66da498a71546e6f07b75c81af3d6677",
+    "semantic_hash": ""
+  },
+  "docs/handbook/tasks/HT-12-relay-deploy.md": {
+    "mtime": 1797262422.4882462,
+    "seen": 1797263510.234723,
+    "ast_hash": "054aa301cc73474a7cf946169d316447",
     "semantic_hash": ""
   }
 }
