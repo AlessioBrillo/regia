@@ -42,7 +42,7 @@ quanto funziona, mai cosa scrivono.
 | Sapevi cosa vedevano gli altri e cosa no? | sì / no |
 | Cose aggiunte da altri arrivate in ritardo o mai | numero |
 | Promemoria assegnati arrivati in tempo / in ritardo / mai | tre numeri |
-| Avvisi "modificato in due" visti, e se chiari | numero, 1-5 |
+| Avvisi "cambiato da due persone" visti, e se chiari | numero, 1-5 |
 | Liste diverse tra due telefoni dopo aver sincronizzato | numero |
 | Crash o errori (descritti senza contenuto) | testo breve |
 | Cosa ti è mancato di più? | testo breve, senza dati personali |

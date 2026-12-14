@@ -266,7 +266,7 @@ class _HomePageState extends State<HomePage>
       final lines = [
         ?report.news,
         for (final c in report.conflicts)
-          '«$c»: modificato in due, vale l\'ultima modifica.',
+          '«$c»: cambiato da due persone, vale l\'ultima modifica.',
         if (report.removed) 'Non fai più parte della famiglia.',
       ];
       if (lines.isNotEmpty) _say(lines.join('\n'));
