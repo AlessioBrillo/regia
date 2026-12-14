@@ -377,3 +377,35 @@ fn a_member_cannot_overwrite_what_was_never_shared_nor_sign_for_others() {
     papa.sync(now()).unwrap();
     assert_eq!(papa.notes().unwrap()[0].text, "Regalo a sorpresa");
 }
+
+#[test]
+fn a_member_who_leaves_and_joins_again_does_not_bring_back_what_was_bought() {
+    let (url, _) = relay("rejoin");
+    let papa = App::open(&dir("rj-papa")).unwrap();
+    let mamma = App::open(&dir("rj-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    add(&papa, "caffe");
+    add(&papa, "sapone");
+    papa.sync(now()).unwrap();
+    mamma.sync(now()).unwrap();
+
+    // Removed; while away one item is bought and one discarded.
+    let device = status(&papa)
+        .members
+        .into_iter()
+        .find(|m| !m.me)
+        .unwrap()
+        .device;
+    papa.remove_member(&device, now()).unwrap();
+    papa.bought(&id_of(&papa, "caffe"), now()).unwrap();
+    papa.cancel(&id_of(&papa, "sapone"), now()).unwrap();
+    papa.sync(now()).unwrap();
+
+    mamma.leave_family().unwrap();
+    join(&papa, &mamma, "Mamma");
+    papa.sync(now()).unwrap();
+    mamma.sync(now()).unwrap();
+    assert!(texts(&papa).is_empty(), "{:?}", texts(&papa));
+    assert!(texts(&mamma).is_empty(), "{:?}", texts(&mamma));
+}

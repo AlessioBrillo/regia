@@ -12,6 +12,16 @@ class Nudge {
   final DateTime at;
 }
 
+/// The nudge for the first proposal: 18:00 that day, or tomorrow 18:00 if that moment has passed.
+Nudge? nudgeFor(DateTime? day) {
+  if (day == null) return null;
+  final now = DateTime.now();
+  final at = DateTime(day.year, day.month, day.day, 18);
+  return Nudge(
+    at.isAfter(now) ? at : DateTime(now.year, now.month, now.day + 1, 18),
+  );
+}
+
 class Reminders {
   final _plugin = FlutterLocalNotificationsPlugin();
 
@@ -80,7 +90,8 @@ class Reminders {
   Future<void> _sync(List<Note> due, Nudge? nudge) async {
     // Without the exact-alarm permission Android may delay a reminder by minutes, but still delivers it.
     final exact = await _android?.canScheduleExactNotifications() ?? true;
-    await _plugin.cancelAll();
+    // Pending only: a reminder already on screen stays until the person dismisses it.
+    await _plugin.cancelAllPendingNotifications();
     var failed = 0;
     for (final n in due) {
       // Due in the meantime: the plugin refuses a past date, and it must not stop the others.

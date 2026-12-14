@@ -1,11 +1,13 @@
 // Regìa: write or dictate a note, confirm the reminder the rules propose, get notified. MVP-2 adds a shopping list
-// that proposes (never adds) what you usually buy again.
+// that proposes (never adds) what you usually buy again. MVP-3 shares that list and assigned reminders in a family.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'family.dart';
 import 'regia.dart';
 import 'reminders.dart';
 
@@ -48,6 +50,11 @@ String describe(RegiaError e) => switch (e.kind) {
   'corrupt' =>
     'Archivio danneggiato: nessuna modifica viene salvata finché non è riparato.',
   'storage' => 'Errore di salvataggio sul telefono.',
+  'offline' =>
+    'Il server di famiglia non risponde. Riprovo più tardi: non si perde nulla.',
+  'family_invalid' => 'Controlla i dati inseriti (${e.message}).',
+  'removed' => 'Questo telefono non fa più parte della famiglia.',
+  'waiting' => 'Manca ancora l\'approvazione.',
   _ => 'Errore (${e.kind}).',
 };
 
@@ -100,7 +107,8 @@ class Onboarding extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Tutto resta su questo telefono: niente account, niente cloud. Non c\'è nessun backup: '
+            'Tutto resta su questo telefono: niente account, niente cloud. Se crei una famiglia, la spesa e i '
+            'promemoria che assegni passano, cifrati, dal vostro server di casa. Non c\'è nessun backup: '
             'se cambi telefono o disinstalli l\'app, i dati si perdono.',
           ),
           const SizedBox(height: 12),
@@ -195,35 +203,30 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage>
     with SingleTickerProviderStateMixin {
   final _input = TextEditingController();
-  late final _tabs = TabController(length: 2, vsync: this)
+  late final _tabs = TabController(length: 3, vsync: this)
     ..addListener(() => setState(() {}));
   List<Note> _notes = [];
   List<Note> _items = [];
   List<Suggestion> _suggestions = [];
+  Family? _family;
+  bool _syncing = false;
+  late final AppLifecycleListener _lifecycle;
 
   Regia get _regia => widget.regia;
 
   @override
   void initState() {
     super.initState();
-    _refresh();
+    _lifecycle = AppLifecycleListener(onResume: _syncFamily);
+    _refresh().then((_) => _syncFamily());
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _tabs.dispose();
     _input.dispose();
     super.dispose();
-  }
-
-  /// The nudge for the first proposal: 18:00 that day, or tomorrow 18:00 if that moment has passed.
-  Nudge? _nudge(DateTime? day) {
-    if (day == null) return null;
-    final now = DateTime.now();
-    final at = DateTime(day.year, day.month, day.day, 18);
-    return Nudge(
-      at.isAfter(now) ? at : DateTime(now.year, now.month, now.day + 1, 18),
-    );
   }
 
   /// Reloads both lists and reschedules every reminder and the nudge from the core.
@@ -232,7 +235,9 @@ class _HomePageState extends State<HomePage>
       final notes = _regia.notes();
       final items = _regia.list();
       final suggestions = _regia.suggestions();
+      final family = _regia.family();
       setState(() {
+        _family = family;
         _notes = notes;
         _items = items;
         _suggestions = suggestions;
@@ -242,7 +247,7 @@ class _HomePageState extends State<HomePage>
     if (ok != true) return;
     final due = await _guard(() => _regia.reminders());
     if (due == null) return;
-    final nudge = await _guard(() => _nudge(_regia.nextSuggestion()));
+    final nudge = await _guard(() => nudgeFor(_regia.nextSuggestion()));
     try {
       await widget.sync(due, nudge);
     } on Object {
@@ -250,11 +255,72 @@ class _HomePageState extends State<HomePage>
     }
   }
 
-  /// Runs [action]; a refusal from the core becomes a message, never a crash.
-  Future<T?> _guard<T>(T Function() action) async {
+  /// Sends and receives the family's changes, then shows what arrived. Silent when offline unless [say].
+  Future<void> _syncFamily({bool say = false}) async {
+    if (_family == null || _syncing) return;
+    _syncing = true;
     try {
-      final r = action();
-      return r is Future ? await r : r;
+      final report = await _regia.syncFamily();
+      if (!mounted) return;
+      await _refresh();
+      final lines = [
+        ?report.news,
+        for (final c in report.conflicts)
+          '«$c»: cambiato da due persone, vale l\'ultima modifica.',
+        if (report.removed) 'Non fai più parte della famiglia.',
+      ];
+      if (lines.isNotEmpty) _say(lines.join('\n'));
+    } on RegiaError catch (e) {
+      if (say) _say(describe(e));
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  /// After a change made here: show it, then send it.
+  Future<void> _changed() async {
+    await _refresh();
+    await _syncFamily();
+  }
+
+  Future<void> _familyChanged() async {
+    await _refresh();
+    await _syncFamily(say: true);
+  }
+
+  /// Who a reminder is for, asked only when there is someone else. Null: the sheet was dismissed.
+  Future<String?> _who() async {
+    final others = _family?.others ?? const <Member>[];
+    if (others.isEmpty) return '';
+    return showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(title: Text('Per chi è?')),
+            ListTile(
+              leading: const Icon(Icons.person),
+              title: const Text('Per me'),
+              onTap: () => Navigator.pop(context, ''),
+            ),
+            for (final m in others)
+              ListTile(
+                leading: const Icon(Icons.group),
+                title: Text(m.name),
+                subtitle: const Text('Lo vedrà sul suo telefono'),
+                onTap: () => Navigator.pop(context, m.person),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Runs [action]; a refusal from the core becomes a message, never a crash.
+  Future<T?> _guard<T>(FutureOr<T> Function() action) async {
+    try {
+      return await action();
     } on RegiaError catch (e) {
       _say(describe(e));
       return null;
@@ -333,7 +399,7 @@ class _HomePageState extends State<HomePage>
     final items = text.split('\n');
     final added = await _guard(() => _regia.fileToList(c.note.id, items));
     if (added == null) return false;
-    await _refresh();
+    await _changed();
     _tabs.animateTo(1);
     _say(
       added.isEmpty
@@ -354,23 +420,23 @@ class _HomePageState extends State<HomePage>
     final added = await _guard(() => _regia.addItems(items));
     if (added == null) return;
     _input.clear();
-    await _refresh();
+    await _changed();
     if (added.isEmpty) _say('Erano già in lista.');
   }
 
   Future<void> _bought(Note n) async {
     await _guard(() => _regia.bought(n.id));
-    await _refresh();
+    await _changed();
   }
 
   Future<void> _accept(Suggestion s) async {
     await _guard(() => _regia.acceptSuggestion(s.key));
-    await _refresh();
+    await _changed();
   }
 
   Future<void> _skip(Suggestion s) async {
     await _guard(() => _regia.skipSuggestion(s.key));
-    await _refresh();
+    await _changed();
   }
 
   /// Shows what the rules read and lets the person decide. Nothing is reminded without a confirmation here.
@@ -439,13 +505,19 @@ class _HomePageState extends State<HomePage>
         if (due != null) await _confirm(c.note.id, due);
       case 'discard':
         await _guard(() => _regia.cancel(c.note.id));
-        await _refresh();
+        await _changed();
     }
   }
 
   Future<void> _confirm(String id, DateTime due) async {
-    final note = await _guard(() => _regia.confirm(id, due));
-    if (note != null) {
+    final person = await _who();
+    if (person == null) return;
+    final note = await _guard(
+      () => person.isEmpty
+          ? _regia.confirm(id, due)
+          : _regia.assign(id, person, due),
+    );
+    if (note != null && note.mine) {
       try {
         await widget.askExact?.call();
       } on Object {
@@ -453,7 +525,14 @@ class _HomePageState extends State<HomePage>
       }
     }
     await _refresh();
-    if (note != null) _say('Promemoria: ${when(note.due!)}');
+    if (note != null) {
+      _say(
+        note.mine
+            ? 'Promemoria: ${when(note.due!)}'
+            : 'Per ${note.assignedTo}: ${when(note.due!)}',
+      );
+    }
+    await _syncFamily();
   }
 
   /// Day then time; a day proposed without a time starts at 09:00, like the CLI.
@@ -511,12 +590,26 @@ class _HomePageState extends State<HomePage>
         if (due != null) await _confirm(n.id, due);
       case 'done':
         await _guard(() => _regia.complete(n.id));
-        await _refresh();
+        await _changed();
       case 'discard':
         await _guard(() => _regia.cancel(n.id));
-        await _refresh();
+        await _changed();
     }
   }
+
+  /// Pull down to sync with the family.
+  Widget _pullable(Widget child) => _family == null
+      ? child
+      : RefreshIndicator(
+          onRefresh: () => _syncFamily(say: true),
+          child: child is ListView
+              ? child
+              : ListView(
+                  children: [
+                    Padding(padding: const EdgeInsets.all(48), child: child),
+                  ],
+                ),
+        );
 
   Widget _spesa() {
     if (_items.isEmpty && _suggestions.isEmpty) {
@@ -581,18 +674,21 @@ class _HomePageState extends State<HomePage>
                 semanticLabel: 'Segna come fatto',
                 onChanged: (_) async {
                   await _guard(() => _regia.complete(n.id));
-                  await _refresh();
+                  await _changed();
                 },
               ),
               title: Text(n.text),
               subtitle: n.due == null
                   ? null
                   : Text(
-                      n.dueConfirmed
-                          ? when(n.due!)
-                          : '${when(n.due!)} · da confermare',
+                      [
+                        when(n.due!),
+                        if (!n.dueConfirmed) 'da confermare',
+                        if (n.assignedTo != null)
+                          n.mine ? 'per te' : 'per ${n.assignedTo}',
+                      ].join(' · '),
                     ),
-              trailing: n.dueConfirmed
+              trailing: n.dueConfirmed && n.mine
                   ? const Icon(
                       Icons.notifications_active,
                       semanticLabel: 'Promemoria attivo',
@@ -612,43 +708,62 @@ class _HomePageState extends State<HomePage>
         tabs: const [
           Tab(text: 'Note'),
           Tab(text: 'Spesa'),
+          Tab(text: 'Famiglia'),
         ],
       ),
     ),
-    body: TabBarView(controller: _tabs, children: [_notesList(), _spesa()]),
+    body: TabBarView(
+      controller: _tabs,
+      children: [
+        _pullable(_notesList()),
+        _pullable(_spesa()),
+        FamilyTab(
+          regia: _regia,
+          family: _family,
+          guard: _guard,
+          say: _say,
+          onChanged: _familyChanged,
+          onSync: () => _syncFamily(say: true),
+        ),
+      ],
+    ),
     // In the bottom bar, so a message appears above the field instead of covering it; lifted above the keyboard.
-    bottomNavigationBar: Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _input,
-                  minLines: 1,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    hintText: _tabs.index == 0
-                        ? 'Scrivi o detta col microfono della tastiera…'
-                        : 'Aggiungi alla spesa: latte, pane e uova',
-                    border: const OutlineInputBorder(),
-                  ),
+    bottomNavigationBar: _tabs.index == 2
+        ? null
+        : Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _input,
+                        minLines: 1,
+                        maxLines: 4,
+                        textCapitalization: TextCapitalization.sentences,
+                        decoration: InputDecoration(
+                          hintText: _tabs.index == 0
+                              ? 'Scrivi o detta col microfono della tastiera…'
+                              : 'Aggiungi alla spesa: latte, pane e uova',
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.send),
+                      tooltip: _tabs.index == 0
+                          ? 'Salva nota'
+                          : 'Aggiungi alla spesa',
+                      onPressed: _tabs.index == 0 ? _capture : _addItems,
+                    ),
+                  ],
                 ),
               ),
-              IconButton(
-                icon: const Icon(Icons.send),
-                tooltip: _tabs.index == 0
-                    ? 'Salva nota'
-                    : 'Aggiungi alla spesa',
-                onPressed: _tabs.index == 0 ? _capture : _addItems,
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
-    ),
   );
 }
