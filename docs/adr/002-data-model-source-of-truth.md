@@ -26,6 +26,12 @@ Benchmark DAT-01: 2 and 5 clients, offline edits, concurrent edits, delete/resto
 
 Constraint: Automerge + SQLite is a candidate, not a decision.
 
+## Trial note (MVP-3, 2026-12-14)
+
+Under the [ADR-003](003-sync-engine-conflict-semantics.md) trial the source of truth for every object, shared ones
+included, stays the store on each device (today JSON lines); the relay holds ciphertext operations, never the truth.
+This ADR stays `proposed`: the trial chooses no storage engine.
+
 ## Evidence
 
 None for the decision itself. Schema v0 (`regia-domain`, `Envelope`) is a logical wire contract that is

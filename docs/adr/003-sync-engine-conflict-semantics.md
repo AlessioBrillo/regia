@@ -1,6 +1,6 @@
 # ADR-003 — Sync engine and conflict semantics
 
-- Status: proposed
+- Status: accepted (trial, MVP-3, 2026-12-14)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-02, AR-03, R-01, R-02
@@ -21,9 +21,10 @@ Benchmark DAT-01 and workflow WF-04 scenarios (offline reorder, revocation while
 
 ## Decision
 
-**Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
-
-Constraint: not every field is a natural CRDT; explicit conflicts are allowed where a silent choice would lose intent.
+**Trial, for the shared shopping list and assigned reminders** (owner decision 2026-12-14): alternative B. A shared
+change is an operation carrying the whole object and the last version the author had seen; the relay gives the order.
+A change made on top of an older version still applies, in relay order, and the app says whose change it replaced.
+Operations of a removed device are refused and stay on it. CRDT (A) and hybrid (C) are not rejected.
 
 ## Evidence
 
@@ -35,16 +36,17 @@ Increment 4 ([results](../experiments/dat-01/results-increment-4.md)): alternati
 
 ## Consequences
 
-To be filled when the decision is taken.
+Whole-object replacement: two edits to different fields of one item do not merge. Acceptable for a list item.
 
 ## Migration / rollback
 
-To be filled when the decision is taken.
+The device store stays the truth; turning sharing off leaves a complete local copy.
 
 ## Residual risks
 
-To be filled when the decision is taken.
+Evidence is DAT-01's conflict cases with SQLite and a spike protocol, not this implementation; its own tests are the
+second half of the trial.
 
 ## Conditions to reopen
 
-To be filled when the decision is taken.
+Shared text editing, shared objects other than list items and reminders, or a conflict a person finds wrong in HT-13.

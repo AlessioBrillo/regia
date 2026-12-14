@@ -29,6 +29,9 @@ Constraint: per object, declare server-readable, end-to-end encrypted or transie
 
 None yet.
 
+MVP-3 (2026-12-14) runs a **blind relay** (`backend/relay`) as a trial outside this decision: it stores ciphertext and
+membership of one family circle, and is not the modular monolith.
+
 ## Consequences
 
 To be filled when the decision is taken.

@@ -1,6 +1,6 @@
 # CRY-01 — Group keys and membership
 
-Status: **plan, not executed.** Report §4.5, §5.6. Feeds ADR-004. Owner: @AlessioBrillo ([#17](https://github.com/AlessioBrillo/regia/issues/17)).
+Status: **reduced run of alternative B executed for MVP-3** ([results](cry-01/results-mvp3.md)); the comparison is not executed. Report §4.5, §5.6. Feeds ADR-004. Owner: @AlessioBrillo ([#17](https://github.com/AlessioBrillo/regia/issues/17)).
 
 ```text
 ID / version / owner:            CRY-01 / v1 (plan) / @AlessioBrillo

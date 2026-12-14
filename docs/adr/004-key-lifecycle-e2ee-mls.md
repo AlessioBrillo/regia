@@ -1,6 +1,6 @@
 # ADR-004 — Key lifecycle, E2EE and MLS
 
-- Status: proposed
+- Status: accepted (trial, MVP-3, 2026-12-14)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-05, R-02, R-09
@@ -21,26 +21,31 @@ Spike CRY-01: create circle, invite, accept, add device, remove member, rotate, 
 
 ## Decision
 
-**Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
-
-Constraint: no proprietary cryptography. Document where plaintext exists (device, RAM, relay, orchestrator, logs, AI provider, OCR/STT, object store, backups).
+**Trial, for one family circle of at most five devices** (owner decision 2026-12-14): alternative B without a group
+key. Each operation is signed with the author's Ed25519 device key and sealed with `age` post-quantum recipients to
+the devices that are members at that moment. The admin alone signs the membership. Joining needs the pairing secret
+from the invite code and a verification code the admin compares. No proprietary cryptography. MLS (A) is neither
+rejected nor evaluated; identity by passkey (owner answer 2) is deferred.
 
 ## Evidence
 
-None yet. Experiment plan: [CRY-01](../experiments/CRY-01-group-keys-membership.md) (planned, not executed).
+[CRY-01 reduced run](../experiments/cry-01/results-mvp3.md): cases K-01..K-04, K-07, K-08, K-10, K-11.
 
 ## Consequences
 
-To be filled when the decision is taken.
+A new device cannot read earlier operations: the admin publishes a snapshot when the membership changes. About
+1.6 kB per recipient per operation. Device keys are files in app-private storage.
 
 ## Migration / rollback
 
-To be filled when the decision is taken.
+The sealed format carries a version. Leaving the trial means a new circle and a snapshot; device data is untouched.
 
 ## Residual risks
 
-To be filled when the decision is taken.
+Removed members keep what they received (R-25); key extraction from a phone (R-24); relay sees metadata and can delay
+or drop (R-23); `age` post-quantum dependencies are not audited as far as this repository knows.
 
 ## Conditions to reopen
 
-To be filled when the decision is taken.
+More than five devices, organisations (G4), a second admin, iOS, a library advisory, or a case outside the run that
+shows access after removal.
