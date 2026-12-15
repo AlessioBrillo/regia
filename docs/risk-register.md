@@ -30,6 +30,8 @@ Source: technical report v1.0 §11. Probability and impact are initial estimates
 | R-24 | A member's device keys are extracted from the phone | Low | High | Rooted or forensically imaged device | App-private storage, `allowBackup` off; remove the member and join again; platform keystore when the trial is reopened | 004 |
 | R-25 | A removed member keeps what was already shared | High | Medium | Expectation that removal erases their copy | Stated in the app before sharing and on removal: removal stops future access only | 004 |
 | R-26 | A stranger joins with an intercepted invite code | Low | High | An unexpected pending device | Single-use expiring invite; the admin compares the verification code before approving | 004 |
+| R-27 | Background sync or geofences drain the battery or are killed by the phone's power saving | Medium | Medium | A reminder or shop notice does not arrive with the app closed | Periodic job at the 15-minute minimum, network constraint, system geofences (no polling); HT-14 measures arrival and battery; the app says what to allow | — |
+| R-28 | Saved places reveal where a person shops or lives | Low | Medium | Phone lost or inspected | Coordinates only on the device, never synced or logged; at most 5; deleting a place removes its geofence; location asked only when the first place is added | — |
 
 ## Real data gate (report §11.1)
 

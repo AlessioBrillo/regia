@@ -143,6 +143,26 @@ The next increment after MVP-2, and the first one where people work together:
   exclusions as answer 9. A limited circle of informed participants, not the G3 pilot. Answer 6 (synthetic data only)
   still holds for the repository, CI and fixtures.
 
+## Owner decision (2026-12-15): MVP-4 "Regìa sempre presente"
+
+The next increment after MVP-3. Two limits stop a family from using it for real: a shared change reaches a phone only
+if its app is open, and nothing reminds a person at the shop. This increment removes both:
+
+- **Scope:** (1) each phone of a family circle syncs by itself while the app is closed (periodic job, about every 15
+  minutes, the Android minimum) and shows a notification for what is new for that person; (2) a person saves up to 5
+  **places** ("Esselunga") by standing there, and when they enter one with a non-empty shopping list, the phone says
+  so ("Sei vicino a «Esselunga»: in lista latte, pane e altre 2"). On entering, the phone syncs first, so the list is
+  fresh.
+- **Data:** places are coordinates **on the phone only**, per device, never synced, never in the relay, never in a
+  log. The relay sees nothing new. No map, no geocoding, no external service: a place is saved by being there.
+  Background location is requested only when the person adds the first place, with an explanation; if refused,
+  everything else works. Same exclusions as answer 9. A limited circle of informed participants, not the G3 pilot.
+- **Dependencies** (owner delegated the choice, 2026-12-15; `apps/mobile` only, `core/` untouched): `workmanager`,
+  `native_geofence`, `geolocator`. Each is checked for licence, maintenance and `minSdk` before it is added.
+- **Unchanged:** ADRs 002/003/004/006 stay as in MVP-3. No domain change: a place is not an entity of the core.
+- **Not in this increment:** reminders tied to a place that are not shopping, calendar, agenda, models (AI-01 R3/R4),
+  iOS, third-party push. Next candidates: read-only calendar and agenda, then the AI runtimes.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced
