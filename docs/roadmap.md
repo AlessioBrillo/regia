@@ -151,8 +151,9 @@ if its app is open, and nothing reminds a person at the shop. This increment rem
 - **Scope:** (1) each phone of a family circle syncs by itself while the app is closed (periodic job, about every 15
   minutes, the Android minimum) and shows a notification for what is new for that person; (2) a person saves up to 5
   **places** ("Esselunga") by standing there, and when they enter one with a non-empty shopping list, the phone says
-  so ("Sei vicino a «Esselunga»: in lista latte, pane e altre 2"). On entering, the phone syncs first, so the list is
-  fresh.
+  so ("Sei vicino a «Esselunga»: in lista latte, pane e altre 2"). The notice comes at once from the list as it is;
+  the phone then syncs and repeats the notice if something changed, because the system gives the callback only a
+  few seconds.
 - **Data:** places are coordinates **on the phone only**, per device, never synced, never in the relay, never in a
   log. The relay sees nothing new. No map, no geocoding, no external service: a place is saved by being there.
   Background location is requested only when the person adds the first place, with an explanation; if refused,

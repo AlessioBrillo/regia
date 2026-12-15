@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:regia/main.dart';
+import 'package:regia/places.dart';
 import 'package:regia/regia.dart';
 import 'package:regia/reminders.dart';
 
@@ -182,6 +183,69 @@ Future<void> pumpApp(WidgetTester tester, FakeCore core) async {
 }
 
 void main() {
+  Future<List<bool>> planned(WidgetTester tester, FakeCore core) async {
+    final asked = <bool>[];
+    await tester.pumpWidget(
+      RegiaApp(
+        regia: Regia(core.call, clock: () => core.now),
+        sync: (due, [_]) async {},
+        planSync: (inFamily) async => asked.add(inFamily),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return asked;
+  }
+
+  testWidgets('the background sync is asked once, on in a family', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Mamma']);
+    expect(await planned(tester, core), [true]);
+  });
+
+  testWidgets('the background sync is off without a family', (tester) async {
+    expect(await planned(tester, FakeCore(DateTime(2025, 12, 10, 20))), [
+      false,
+    ]);
+  });
+
+  testWidgets('a failing background job does not break the app', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await tester.pumpWidget(
+      RegiaApp(
+        regia: Regia(core.call, clock: () => core.now),
+        sync: (due, [_]) async {},
+        planSync: (_) async => throw StateError('job refused'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Note'), findsOneWidget);
+  });
+
+  testWidgets('the shopping tab offers the saved places', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await tester.pumpWidget(
+      RegiaApp(
+        regia: Regia(core.call, clock: () => core.now),
+        sync: (due, [_]) async {},
+        places: PlaceStore(
+          names: () async => ['Coop'],
+          addHere: (_) async {},
+          remove: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spesa'));
+    await tester.pumpAndSettle();
+    expect(find.text('La lista della spesa è vuota.'), findsOneWidget);
+    expect(find.text('Luoghi della spesa'), findsOneWidget);
+    expect(find.text('Coop'), findsOneWidget);
+  });
+
   testWidgets('creating a family turns the tab into its member list', (
     tester,
   ) async {
