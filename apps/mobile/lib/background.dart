@@ -1,0 +1,121 @@
+// What runs with the app closed: a periodic family sync (WorkManager) and a notice when the person enters a saved
+// shop (system geofence). Both open the same store as the app; the core serialises their syncs with a file lock.
+// Places are coordinates in the geofence registry of this phone only: never synced, logged or sent anywhere.
+import 'dart:async';
+
+import 'package:native_geofence/native_geofence.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:workmanager/workmanager.dart';
+
+import 'regia.dart';
+import 'reminders.dart';
+
+const _syncTask = 'family-sync';
+const _placePrefix = 'place:';
+
+/// At most this many places, so the registry stays small and the explanation stays short.
+const maxPlaces = 5;
+
+/// Fixed radius around a saved shop. ponytail: one value; make it a choice if the trial (HT-14) asks for it.
+const placeRadiusMeters = 150.0;
+
+String placeId(String name) => '$_placePrefix$name';
+
+/// The place name inside a geofence id, or null for an id that is not ours.
+String? placeName(String id) =>
+    id.startsWith(_placePrefix) ? id.substring(_placePrefix.length) : null;
+
+/// Syncs the family, if there is one, and reschedules every reminder from the core. Returns what is new for this
+/// person, or null. Offline is silent: the next run tries again and nothing queued is lost.
+Future<String?> backgroundSync(
+  Regia regia,
+  Future<void> Function(List<Note>, [Nudge?]) schedule,
+) async {
+  String? news;
+  if (regia.family() != null) {
+    try {
+      news = (await regia.syncFamily()).news;
+    } on RegiaError {
+      // Relay unreachable or membership not settled: shown by the app when it is opened.
+    }
+  }
+  await schedule(regia.reminders(), nudgeFor(regia.nextSuggestion()));
+  return news;
+}
+
+/// "Sei vicino a «Coop»: in lista latte, pane e uova." Null for an empty list: nothing to say.
+String? nearbyText(String place, List<Note> items) {
+  if (items.isEmpty) return null;
+  final names = [for (final n in items.take(3)) n.text];
+  final rest = items.length - names.length;
+  final what = rest > 0
+      ? '${names.join(', ')} e altre $rest'
+      : names.length == 1
+      ? names.first
+      : '${names.sublist(0, names.length - 1).join(', ')} e ${names.last}';
+  return 'Sei vicino a «$place»: in lista $what.';
+}
+
+/// Opens the store the way `main` does and runs [body] with it and a notifier that cannot ask for permissions.
+Future<void> _withStore(Future<void> Function(Regia, Reminders) body) async {
+  final regia = Regia.native();
+  final dir = await getApplicationSupportDirectory();
+  regia.open('${dir.path}/regia');
+  final reminders = Reminders();
+  await reminders.init(ask: false);
+  await body(regia, reminders);
+}
+
+/// The WorkManager entry point. A failure here never becomes a retry storm: the next period runs again.
+@pragma('vm:entry-point')
+void callbackDispatcher() {
+  Workmanager().executeTask((task, input) async {
+    try {
+      await _withStore((regia, reminders) async {
+        final news = await backgroundSync(regia, reminders.sync);
+        if (news != null) await reminders.show(Reminders.newsId, news);
+      });
+    } on Object {
+      // Store not openable or notifications unavailable: the app reports it when opened.
+    }
+    return true;
+  });
+}
+
+/// The geofence entry point. The system gives a callback only a few seconds, so it first says what the last sync
+/// left in the list, then syncs and says it again if something changed.
+@pragma('vm:entry-point')
+Future<void> onPlaceEntered(GeofenceCallbackParams params) async {
+  if (params.event != GeofenceEvent.enter) return;
+  try {
+    await _withStore((regia, reminders) async {
+      Future<void> say() async {
+        for (final g in params.geofences) {
+          final name = placeName(g.id);
+          final text = name == null ? null : nearbyText(name, regia.list());
+          if (text != null) await reminders.show(Reminders.nearbyId, text);
+        }
+      }
+
+      await say();
+      if (await backgroundSync(regia, reminders.sync) != null) await say();
+    });
+  } on Object {
+    // Nothing useful to do without the store.
+  }
+}
+
+/// Starts the periodic sync while there is a family and stops it otherwise. Safe to call at every start.
+Future<void> planBackgroundSync({required bool inFamily}) async {
+  final manager = Workmanager();
+  await manager.initialize(callbackDispatcher);
+  if (!inFamily) return manager.cancelByUniqueName(_syncTask);
+  await manager.registerPeriodicTask(
+    _syncTask,
+    _syncTask,
+    // The Android minimum; the system may run it later to save battery.
+    frequency: const Duration(minutes: 15),
+    constraints: Constraints(networkType: NetworkType.connected),
+    existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+  );
+}

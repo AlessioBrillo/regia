@@ -1,5 +1,6 @@
 // Regìa: write or dictate a note, confirm the reminder the rules propose, get notified. MVP-2 adds a shopping list
 // that proposes (never adds) what you usually buy again. MVP-3 shares that list and assigned reminders in a family.
+// MVP-4 keeps the family in sync with the app closed and says when you are near a saved shop.
 import 'dart:async';
 import 'dart:io';
 
@@ -7,7 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'background.dart';
 import 'family.dart';
+import 'places.dart';
 import 'regia.dart';
 import 'reminders.dart';
 
@@ -34,6 +37,8 @@ Future<void> main() async {
       regia: regia,
       sync: reminders.sync,
       askExact: reminders.askExact,
+      places: nativePlaces(),
+      planSync: (inFamily) => planBackgroundSync(inFamily: inFamily),
       startError: startError,
       showOnboarding: !seen.existsSync(),
       onOnboarded: () => seen.writeAsStringSync('1'),
@@ -113,6 +118,11 @@ class Onboarding extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
+            'In famiglia, Regìa si sincronizza anche ad app chiusa. Se salvi un negozio, ti avvisa quando ci passi '
+            'vicino e in lista c\'è qualcosa: la posizione resta su questo telefono.',
+          ),
+          const SizedBox(height: 12),
+          const Text(
             'Non scrivere dati su salute, minori, soldi e conti, password o codici, documenti d\'identità.',
           ),
           const SizedBox(height: 12),
@@ -134,6 +144,8 @@ class RegiaApp extends StatefulWidget {
     required this.regia,
     required this.sync,
     this.askExact,
+    this.places,
+    this.planSync,
     this.startError,
     this.showOnboarding = false,
     this.onOnboarded,
@@ -142,6 +154,10 @@ class RegiaApp extends StatefulWidget {
   final Regia regia;
   final Future<void> Function()? askExact;
   final Future<void> Function(List<Note>, [Nudge?]) sync;
+
+  /// Saved shops and the background family sync; null where the phone features are not there (tests).
+  final PlaceStore? places;
+  final Future<void> Function(bool inFamily)? planSync;
   final String? startError;
   final bool showOnboarding;
   final VoidCallback? onOnboarded;
@@ -180,6 +196,8 @@ class _RegiaAppState extends State<RegiaApp> {
             regia: widget.regia,
             sync: widget.sync,
             askExact: widget.askExact,
+            places: widget.places,
+            planSync: widget.planSync,
           ),
   );
 }
@@ -190,11 +208,15 @@ class HomePage extends StatefulWidget {
     required this.regia,
     required this.sync,
     this.askExact,
+    this.places,
+    this.planSync,
   });
 
   final Regia regia;
   final Future<void> Function()? askExact;
   final Future<void> Function(List<Note>, [Nudge?]) sync;
+  final PlaceStore? places;
+  final Future<void> Function(bool inFamily)? planSync;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -210,6 +232,7 @@ class _HomePageState extends State<HomePage>
   List<Suggestion> _suggestions = [];
   Family? _family;
   bool _syncing = false;
+  bool? _planned;
   late final AppLifecycleListener _lifecycle;
 
   Regia get _regia => widget.regia;
@@ -245,6 +268,7 @@ class _HomePageState extends State<HomePage>
       return true;
     });
     if (ok != true) return;
+    await _planBackground();
     final due = await _guard(() => _regia.reminders());
     if (due == null) return;
     final nudge = await _guard(() => nudgeFor(_regia.nextSuggestion()));
@@ -252,6 +276,18 @@ class _HomePageState extends State<HomePage>
       await widget.sync(due, nudge);
     } on Object {
       _say("Alcuni promemoria non sono stati programmati: riapri l'app.");
+    }
+  }
+
+  /// The periodic sync runs only while this phone is in a family; asked again only when that changes.
+  Future<void> _planBackground() async {
+    final inFamily = _family != null && !_family!.removed;
+    if (_planned == inFamily || widget.planSync == null) return;
+    try {
+      await widget.planSync!(inFamily);
+      _planned = inFamily;
+    } on Object {
+      // The system refused the job: the app still syncs when it is open.
     }
   }
 
@@ -612,11 +648,10 @@ class _HomePageState extends State<HomePage>
         );
 
   Widget _spesa() {
-    if (_items.isEmpty && _suggestions.isEmpty) {
-      return const Center(child: Text('La lista della spesa è vuota.'));
-    }
     return ListView(
       children: [
+        if (_items.isEmpty && _suggestions.isEmpty)
+          const ListTile(title: Text('La lista della spesa è vuota.')),
         if (_suggestions.isNotEmpty)
           const ListTile(
             title: Text('Potrebbe servirti'),
@@ -658,6 +693,10 @@ class _HomePageState extends State<HomePage>
             ),
             title: Text(n.text),
           ),
+        if (widget.places != null) ...[
+          const Divider(),
+          PlacesSection(store: widget.places!, say: _say),
+        ],
       ],
     );
   }

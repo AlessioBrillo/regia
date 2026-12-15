@@ -25,8 +25,11 @@ Nudge? nudgeFor(DateTime? day) {
 class Reminders {
   final _plugin = FlutterLocalNotificationsPlugin();
 
-  /// Notification ids of notes are always positive, so 0 is free for the nudge.
+  /// Notification ids of notes are always positive, so 0 is free for the nudge and the negatives for the notices
+  /// shown at once from the background.
   static const nudgeId = 0;
+  static const newsId = -1;
+  static const nearbyId = -2;
 
   static const _nudgeDetails = NotificationDetails(
     android: AndroidNotificationDetails(
@@ -34,6 +37,19 @@ class Reminders {
       'Proposte',
       channelDescription: 'Cosa potrebbe servirti, da decidere tu',
       importance: Importance.defaultImportance,
+      visibility: NotificationVisibility.private,
+    ),
+    iOS: DarwinNotificationDetails(),
+  );
+
+  static const _noticeDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'family',
+      'Famiglia',
+      channelDescription:
+          'Novità dalla tua famiglia e promemoria vicino ai negozi',
+      importance: Importance.defaultImportance,
+      // The text is hidden on a locked screen (T-04).
       visibility: NotificationVisibility.private,
     ),
     iOS: DarwinNotificationDetails(),
@@ -61,16 +77,25 @@ class Reminders {
         AndroidFlutterLocalNotificationsPlugin
       >();
 
-  /// Sets up the plugin and asks for the notification permission (a system dialog, shown once by Android).
-  Future<void> init() async {
+  /// Sets up the plugin and, unless [ask] is false (a background task cannot show a dialog), asks for the
+  /// notification permission (a system dialog, shown once by Android).
+  Future<void> init({bool ask = true}) async {
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(),
       ),
     );
-    await _android?.requestNotificationsPermission();
+    if (ask) await _android?.requestNotificationsPermission();
   }
+
+  /// Shows [body] now, under [id] so that a newer notice replaces the older one of the same kind.
+  Future<void> show(int id, String body) => _plugin.show(
+    id: id,
+    title: 'Regìa',
+    body: body,
+    notificationDetails: _noticeDetails,
+  );
 
   /// Asks for exact alarms at most once per app start, and only when the person has just confirmed a reminder:
   /// on Android 14 the request opens system settings, and inexact alarms still deliver.
