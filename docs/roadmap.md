@@ -164,6 +164,17 @@ if its app is open, and nothing reminds a person at the shop. This increment rem
 - **Not in this increment:** reminders tied to a place that are not shopping, calendar, agenda, models (AI-01 R3/R4),
   iOS, third-party push. Next candidates: read-only calendar and agenda, then the AI runtimes.
 
+## Owner decision (2026-12-19): a consumer product
+
+- **Goal:** Regìa is to become a consumer product ([hypothesis](product/hypothesis.md), not validated).
+- **Principle §1.4** keeps governing technical choices: privacy before conversion, no advertising, no sale of data.
+  Price, stores and go-to-market live in `docs/product/`.
+- **Cloud AI** is allowed only with explicit consent; the provider is chosen by measuring quality against price on
+  synthetic data. This replaces "no content leaves the phone" only when it is built: the threat model, the risk
+  register and the onboarding change in the same increment as the code.
+- **Unchanged:** the excluded categories of answer 9; G3 (restricted pilot) before any store release; ADRs stay as
+  they are until their experiments say otherwise.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced
