@@ -6,7 +6,8 @@
 //!
 //! Request: `{"op": "open" | "capture" | "confirm" | "cancel" | "complete" | "notes" | "reminders" | "list" |
 //! "split_items" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
-//! "accept_suggestion" | "skip_suggestion", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
+//! "accept_suggestion" | "skip_suggestion" | "family" | "create_family" | "invite" | "join_family" |
+//! "pending_members" | "approve_member" | "remove_member" | "leave_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
 //! Nothing is logged: a note's text crosses this boundary only inside the response to the call that asked for it.
 
 use std::{
@@ -15,7 +16,10 @@ use std::{
     sync::{Mutex, PoisonError},
 };
 
-use regia_app::{App, AppError, Captured, Due, Note, Suggestion, split_items};
+use regia_app::{
+    App, AppError, Captured, Due, FamilyStatus, Note, ShareError, Suggestion, SyncReport,
+    split_items,
+};
 use regia_domain::capture::{CaptureError, DueError};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -82,6 +86,36 @@ enum Request {
         key: String,
         now: String,
     },
+    Family,
+    CreateFamily {
+        relay: String,
+        key: String,
+        name: String,
+    },
+    Invite,
+    JoinFamily {
+        code: String,
+    },
+    PendingMembers,
+    ApproveMember {
+        device: String,
+        name: String,
+        now: String,
+    },
+    RemoveMember {
+        device: String,
+        now: String,
+    },
+    LeaveFamily,
+    Assign {
+        id: String,
+        person: String,
+        due: String,
+        now: String,
+    },
+    Sync {
+        now: String,
+    },
 }
 
 /// An error kind the UI maps to its own words, and an English detail.
@@ -109,8 +143,20 @@ fn run(req: Request) -> Result<Value, Failure> {
         return Ok(Value::Null);
     }
     let app = guard
-        .as_ref()
+        .clone()
         .ok_or(("not_open", "open the store first".to_owned()))?;
+    // These wait on the network: the other calls must not wait with them.
+    let _held = (!matches!(
+        req,
+        Request::CreateFamily { .. }
+            | Request::Invite
+            | Request::JoinFamily { .. }
+            | Request::PendingMembers
+            | Request::ApproveMember { .. }
+            | Request::RemoveMember { .. }
+            | Request::Sync { .. }
+    ))
+    .then_some(guard);
     Ok(match req {
         Request::Open { .. } => Value::Null,
         Request::Capture { text, now } => {
@@ -152,6 +198,57 @@ fn run(req: Request) -> Result<Value, Failure> {
             app.skip_suggestion(&key, at(&now)?).map_err(|e| fail(&e))?;
             Value::Null
         }
+        family_request => run_family(&app, family_request)?,
+    })
+}
+
+/// The family circle requests (MVP-3).
+fn run_family(app: &App, req: Request) -> Result<Value, Failure> {
+    Ok(match req {
+        Request::Family => app
+            .family()
+            .map_err(|e| fail(&e))?
+            .as_ref()
+            .map_or(Value::Null, family),
+        Request::CreateFamily { relay, key, name } => {
+            app.create_family(&relay, &key, &name)
+                .map_err(|e| fail(&e))?;
+            Value::Null
+        }
+        Request::Invite => json!(app.invite().map_err(|e| fail(&e))?),
+        Request::JoinFamily { code } => json!(app.join_family(&code).map_err(|e| fail(&e))?),
+        Request::PendingMembers => Value::Array(
+            app.pending_members()
+                .map_err(|e| fail(&e))?
+                .iter()
+                .map(|j| json!({ "device": j.device, "code": j.code }))
+                .collect(),
+        ),
+        Request::ApproveMember { device, name, now } => {
+            app.approve_member(&device, &name, at(&now)?)
+                .map_err(|e| fail(&e))?;
+            Value::Null
+        }
+        Request::RemoveMember { device, now } => {
+            app.remove_member(&device, at(&now)?)
+                .map_err(|e| fail(&e))?;
+            Value::Null
+        }
+        Request::LeaveFamily => {
+            app.leave_family().map_err(|e| fail(&e))?;
+            Value::Null
+        }
+        Request::Assign {
+            id,
+            person,
+            due,
+            now,
+        } => note(
+            &app.assign(&id, &person, at(&due)?, at(&now)?)
+                .map_err(|e| fail(&e))?,
+        ),
+        Request::Sync { now } => report(&app.sync(at(&now)?).map_err(|e| fail(&e))?),
+        _ => return Err(("bad_request", "not a family request".to_owned())),
     })
 }
 
@@ -165,6 +262,11 @@ fn fail(e: &AppError) -> Failure {
         AppError::NotFound => "not_found",
         AppError::Corrupt { .. } => "corrupt",
         AppError::Storage(_) => "storage",
+        AppError::Family(ShareError::Network(_)) => "offline",
+        AppError::Family(ShareError::Invalid(_)) => "family_invalid",
+        AppError::Family(ShareError::Removed) => "removed",
+        AppError::Family(ShareError::NotApproved) => "waiting",
+        AppError::Family(_) => "family",
     };
     (kind, e.to_string())
 }
@@ -185,11 +287,45 @@ fn note(n: &Note) -> Value {
         "due": n.due.map(rfc),
         "due_confirmed": n.due_confirmed,
         "notification_id": n.notification_id,
+        "assigned_to": n.assigned_to,
+        "mine": n.mine,
     })
 }
 
 fn notes(ns: &[Note]) -> Value {
     Value::Array(ns.iter().map(note).collect())
+}
+
+fn family(f: &FamilyStatus) -> Value {
+    let members: Vec<Value> = f
+        .members
+        .iter()
+        .map(|m| json!({ "device": m.device, "person": m.person, "name": m.name, "me": m.me }))
+        .collect();
+    json!({
+        "admin": f.admin,
+        "waiting": f.waiting,
+        "code": f.code,
+        "removed": f.removed,
+        "members": members,
+        "unsent": f.unsent,
+        "last_sync": f.last_sync.map(rfc),
+    })
+}
+
+fn report(r: &SyncReport) -> Value {
+    let added: Vec<Value> = r
+        .added
+        .iter()
+        .map(|a| json!({ "text": a.text, "by": a.by }))
+        .collect();
+    json!({
+        "added": added,
+        "assigned": notes(&r.assigned),
+        "conflicts": r.conflicts,
+        "waiting": r.waiting,
+        "removed": r.removed,
+    })
 }
 
 fn captured(c: &Captured) -> Value {
@@ -321,6 +457,19 @@ mod tests {
         assert_eq!(call(&json!({"op": "notes"}))["ok"], json!([]));
 
         shopping(now);
+
+        // Without a family: nothing to show, nothing to sync, and a bad address is refused.
+        assert_eq!(call(&json!({"op": "family"})), json!({"ok": null}));
+        assert_eq!(
+            call(&json!({"op": "sync", "now": now}))["ok"]["added"],
+            json!([])
+        );
+        assert_eq!(
+            call(
+                &json!({"op": "create_family", "relay": "http://example.org", "key": "k", "name": "Papa"})
+            )["error"]["kind"],
+            "family_invalid"
+        );
 
         // The C ABI round trip.
         let req = CString::new(json!({"op": "notes"}).to_string()).unwrap();

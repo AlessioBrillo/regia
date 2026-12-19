@@ -8,6 +8,14 @@ Regìa: local-first, governed AI operations layer. Read [`README.md`](README.md)
 [`docs/vision/technical-report-v1.0.it.md`](docs/vision/technical-report-v1.0.it.md) (Italian) for the source report.
 Section numbers (§) below refer to that report.
 
+## Knowledge graph
+
+[`graphify-out/`](graphify-out/GRAPH_REPORT.md) is a tracked graph of the code and docs. Consult it before reading
+or searching the repository widely: `graphify query "<question>"`, or `graphify def|callers|callees|importers|tests|outline NAME`.
+Then read only the files and lines it points to. It is a map, not the truth: `INFERRED` edges can be wrong, and the
+source wins. After changing code, run `graphify update .` (no LLM) and commit the graph with the change; after larger
+doc changes, run `/graphify . --update`.
+
 ## Rules
 
 - Do not ratify an open decision in code. Sync engine, MLS, Temporal (Cedar is only a trial, ADR-005), client framework and AI providers
@@ -36,7 +44,8 @@ gitleaks, markdownlint, typos).
 ## Layout
 
 `core/domain` (crate `regia-domain`) · `core/assist` (crate `regia-assist`: `norm-1`, R0, due-date proposal) ·
-`core/app` (crate `regia-app`: the MVP-1 facade the phone app calls) ·
+`core/app` (crate `regia-app`: the MVP-1 facade the phone app calls) · `core/share` (crate `regia-share`: the MVP-3 family
+protocol, sealed operations and relay client) · `backend/relay` (crate `regia-relay`: the blind relay, ciphertext only) ·
 `docs/adr` · `docs/requirements` · `docs/risk-register.md` · `docs/threat-model` · `docs/experiments` · `docs/handbook` ·
 `docs/roadmap.md` · `spikes/` (throwaway experiment code, never a dependency of `core/`). `apps/mobile` (the MVP-1
-Flutter client, ADR-012 trial; `apps/mobile/rust` is the only crate allowed `unsafe`, on two FFI functions). `backend/`, `schemas/`, `evals/` do not exist yet by design.
+Flutter client, ADR-012 trial; `apps/mobile/rust` is the only crate allowed `unsafe`, on two FFI functions). `schemas/`, `evals/` do not exist yet by design.

@@ -1,8 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Reminders: reschedule after a reboot, fire at the confirmed minute. No network permission in release:
-         nothing leaves the phone (MVP-1). -->
+    <!-- Reminders: reschedule after a reboot, fire at the confirmed minute. The network is used only for a family
+         circle the person creates or joins (MVP-3): sealed operations to their own relay, over HTTPS. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Shops saved by the person (MVP-4): the position is read once to save a place and by the system geofence
+         afterwards, with the app closed; it stays on the phone and is never sent. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
     <application
         android:label="Regìa"
         android:allowBackup="false"
@@ -36,6 +42,15 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Geofence events (native_geofence): the system delivers them, and re-registers them after a reboot. -->
+        <receiver android:name="com.chunkytofustudios.native_geofence.receivers.NativeGeofenceBroadcastReceiver"
+                  android:exported="true"/>
+        <receiver android:name="com.chunkytofustudios.native_geofence.receivers.NativeGeofenceRebootBroadcastReceiver"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
             <intent-filter>

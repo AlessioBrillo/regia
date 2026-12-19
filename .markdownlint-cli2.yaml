@@ -6,3 +6,5 @@ config:
   MD033: false # inline HTML allowed
   MD041: false
   MD060: false # table pipe spacing is cosmetic
+ignores:
+  - graphify-out/** # generated

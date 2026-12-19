@@ -4,7 +4,8 @@ Regìa è un'app in prova. Questa pagina spiega come installarla e cosa aspettar
 
 ## Prima di installare
 
-- Tutto resta **sul tuo telefono**: niente account, niente server, niente cloud.
+- Tutto resta **sul tuo telefono**: niente account, niente cloud. L'unica eccezione è la famiglia, se la crei o
+  entri con un invito: spesa e promemoria assegnati passano, cifrati, da un server di casa di chi la gestisce.
 - **Non c'è backup.** Se cambi telefono, lo resetti o disinstalli l'app, note e liste si perdono.
 - **Non scrivere** dati su salute, minori, soldi e conti, password o codici, documenti d'identità.
 - Serve Android 8 o più recente, a 64 bit.
@@ -33,6 +34,16 @@ ha invitato: disinstallando perdi note e liste.
 - **Potrebbe servirti:** dopo almeno tre acquisti dello stesso articolo, Regìa ti propone di rimetterlo in lista
   quando di solito lo ricompri. È una proposta: decidi tu se aggiungerlo o no.
 
+## In famiglia
+
+- **Entrare:** scheda "Famiglia" → "Entra con un invito", incolla il codice ricevuto, poi leggi le 8 cifre a chi
+  gestisce la famiglia (di persona o al telefono).
+- **Cosa vedono gli altri:** la lista della spesa (anche gli acquisti passati) e i promemoria che assegni a qualcuno.
+  Le note restano solo tue.
+- **Quando arriva:** la sincronizzazione avviene con l'app aperta. Aprila, o trascina la lista verso il basso: un
+  promemoria che ti hanno assegnato suona solo dopo che l'app lo ha ricevuto.
+- **Uscire:** chi viene rimosso, o esce, tiene ciò che aveva già ricevuto.
+
 ## Dare un parere
 
 Alla fine della prova ricevi un breve questionario con numeri e scelte. Non mandare mai screenshot o il testo delle
@@ -40,4 +51,5 @@ tue note: non servono e restano tuoi.
 
 ## Smettere di usarla
 
-Disinstalla l'app: tutti i dati vengono cancellati dal telefono e non ne esiste nessuna copia altrove.
+Disinstalla l'app: tutti i dati vengono cancellati dal telefono. Se eri in una famiglia, chi la gestisce deve
+rimuoverti, e gli altri tengono le voci condivise; altrimenti non ne esiste nessuna copia altrove.

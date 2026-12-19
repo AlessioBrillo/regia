@@ -6,3 +6,4 @@
 *.pdf binary
 Cargo.lock linguist-generated=false
 docs/vision/** linguist-documentation
+graphify-out/** linguist-generated

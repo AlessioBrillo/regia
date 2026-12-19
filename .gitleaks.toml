@@ -1,0 +1,6 @@
+# graphify local caches (untracked, hashes look like keys). The tracked graph is still scanned.
+[extend]
+useDefault = true
+
+[[allowlists]]
+paths = ['''graphify-out/cache/''', '''graphify-out/\.graphify_partition_cache\.json''']

@@ -82,6 +82,27 @@ omissions: they depend on ADR-004. The owner's answers ([#15](https://github.com
 Binding now, independent of open ADRs: `Confidentiality::Secret` is "never sent to a cloud model or relay in the
 clear" (`core/domain/src/label.rs`); an unknown label or visibility is rejected, never defaulted.
 
+### MVP-3 relay path (owner decision 2026-12-14)
+
+What the relay operator can read on the family circle path, and nothing else:
+
+| Visible to the relay | Not visible |
+|---|---|
+| Circle id, device ids, which device sent which operation, order and time of operations, ciphertext sizes, number of recipients, client IP address; for a join not yet approved, its public keys and a random principal id | Item and note text, due dates, who a reminder is for, member names, keys, pairing secret |
+
+A hostile relay can delay, drop or reorder operations (**accepted residual risk**). It cannot forge or alter one
+(device signatures), read one (`age`), or add a recipient: the member list is signed by the admin, and a join request
+is authenticated with a secret that travels in the invite code, never through the relay. A replayed operation is
+ignored by its id. Device keys are files in the app's private directory, not in the platform keystore (R-24).
+
+### MVP-4 location (owner decision 2026-12-15)
+
+Saved places are coordinates in the system geofence registry of one phone. They are never sent to the relay, never in
+a note, a log, a notification text beyond the place's name, or the repository. The notification names the place and
+list items, with `private` lock-screen visibility (T-04). Background location is asked for only when the first place
+is added. **Accepted residual risk:** Android location services (Google Play services) see the position, as for any
+app that uses geofences; a person who does not accept that does not add a place.
+
 ## Agent controls (binding now, report §4.12)
 
 Imported content is untrusted data, never instructions · the model gets only authorised, minimised context · tools have

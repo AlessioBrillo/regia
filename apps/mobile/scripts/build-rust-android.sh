@@ -26,6 +26,9 @@ docker run --rm -v "$HOST:/src" -v regia-target:/tgt -v regia-cargo:/usr/local/c
   export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$BIN/aarch64-linux-android26-clang
   export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER=$BIN/x86_64-linux-android26-clang
   export AR=$BIN/llvm-ar
+  # C sources (ring, under TLS) are compiled by cc-rs, which looks for compilers by another name.
+  export CC_aarch64_linux_android=$BIN/aarch64-linux-android26-clang
+  export CC_x86_64_linux_android=$BIN/x86_64-linux-android26-clang
   rustup target add aarch64-linux-android x86_64-linux-android >/dev/null 2>&1
   FLAG=""; [ "$PROFILE" = release ] && FLAG=--release
   for pair in aarch64-linux-android:arm64-v8a x86_64-linux-android:x86_64; do

@@ -8,6 +8,9 @@ version = 2
 ignore = [
   "RUSTSEC-2026-0543", # chrono
   "RUSTSEC-2026-0555", # chrono-tz
+  # Unmaintained, not vulnerable: `age` (ADR-004 trial) -> i18n proc-macros -> basic-toml. It parses age's own
+  # i18n.toml at compile time and is not in the shipped binary. Revisit when age or i18n-embed drops it.
+  "RUSTSEC-2026-0374", # basic-toml
 ]
 
 [licenses]

@@ -1,0 +1,21 @@
+[package]
+name = "regia-spike-cry01"
+description = "CRY-01 reduced run (MVP-3): age + Ed25519 per-recipient sealing for a family circle. Throwaway; not a dependency of core/."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+age = "0.13"
+ed25519-dalek = "3"
+getrandom = "0.4"
+hmac = "0.13"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+
+[lints]
+workspace = true

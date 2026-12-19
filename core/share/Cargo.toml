@@ -1,0 +1,26 @@
+[package]
+name = "regia-share"
+description = "Regia MVP-3 family circle protocol: device keys, signed and sealed operations, invite codes and the relay client (ADR-003/004 trials)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+age = "0.13"
+base64 = "0.22"
+ed25519-dalek = "3"
+getrandom = "0.4"
+hmac = "0.13"
+regia-domain = { path = "../domain", version = "0.0.0" }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+thiserror.workspace = true
+ureq.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true
