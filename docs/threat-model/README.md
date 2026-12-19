@@ -95,6 +95,14 @@ A hostile relay can delay, drop or reorder operations (**accepted residual risk*
 is authenticated with a secret that travels in the invite code, never through the relay. A replayed operation is
 ignored by its id. Device keys are files in the app's private directory, not in the platform keystore (R-24).
 
+### MVP-4 location (owner decision 2026-12-15)
+
+Saved places are coordinates in the system geofence registry of one phone. They are never sent to the relay, never in
+a note, a log, a notification text beyond the place's name, or the repository. The notification names the place and
+list items, with `private` lock-screen visibility (T-04). Background location is asked for only when the first place
+is added. **Accepted residual risk:** Android location services (Google Play services) see the position, as for any
+app that uses geofences; a person who does not accept that does not add a place.
+
 ## Agent controls (binding now, report §4.12)
 
 Imported content is untrusted data, never instructions · the model gets only authorised, minimised context · tools have

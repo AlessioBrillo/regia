@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io' show Platform;
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
@@ -22,6 +23,8 @@ class Note {
     required this.due,
     required this.dueConfirmed,
     required this.notificationId,
+    this.assignedTo,
+    this.mine = true,
   });
 
   factory Note.fromJson(Map<String, dynamic> j) => Note(
@@ -30,6 +33,8 @@ class Note {
     due: j['due'] == null ? null : DateTime.parse(j['due'] as String),
     dueConfirmed: j['due_confirmed'] as bool,
     notificationId: j['notification_id'] as int,
+    assignedTo: j['assigned_to'] as String?,
+    mine: j['mine'] as bool? ?? true,
   );
 
   final String id;
@@ -39,6 +44,118 @@ class Note {
   final DateTime? due;
   final bool dueConfirmed;
   final int notificationId;
+
+  /// The family member who has to do it, when it is assigned.
+  final String? assignedTo;
+  final bool mine;
+}
+
+class Member {
+  Member(this.device, this.person, this.name, {required this.me});
+
+  factory Member.fromJson(Map<String, dynamic> j) => Member(
+    j['device'] as String,
+    j['person'] as String,
+    j['name'] as String,
+    me: j['me'] as bool,
+  );
+
+  final String device;
+  final String person;
+  final String name;
+  final bool me;
+}
+
+/// The family circle as this phone knows it.
+class Family {
+  Family({
+    required this.admin,
+    required this.waiting,
+    required this.removed,
+    required this.members,
+    required this.unsent,
+    this.code,
+    this.lastSync,
+  });
+
+  factory Family.fromJson(Map<String, dynamic> j) => Family(
+    admin: j['admin'] as bool,
+    waiting: j['waiting'] as bool,
+    removed: j['removed'] as bool,
+    members: (j['members'] as List)
+        .map((e) => Member.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    unsent: j['unsent'] as int,
+    code: j['code'] as String?,
+    lastSync: j['last_sync'] == null
+        ? null
+        : DateTime.parse(j['last_sync'] as String),
+  );
+
+  final bool admin;
+  final bool waiting;
+  final bool removed;
+  final List<Member> members;
+
+  /// Changes not yet sent.
+  final int unsent;
+
+  /// The code to read to the admin while waiting.
+  final String? code;
+  final DateTime? lastSync;
+
+  List<Member> get others => members.where((m) => !m.me).toList();
+}
+
+/// A device asking to join, and the code its owner must be showing.
+class Joiner {
+  Joiner(this.device, this.code);
+  final String device;
+  final String code;
+}
+
+/// What a sync brought.
+class SyncReport {
+  SyncReport({
+    required this.added,
+    required this.assigned,
+    required this.conflicts,
+    required this.waiting,
+    required this.removed,
+  });
+
+  factory SyncReport.fromJson(Map<String, dynamic> j) => SyncReport(
+    added: [
+      for (final a in (j['added'] as List).cast<Map<String, dynamic>>())
+        (text: a['text'] as String, by: a['by'] as String),
+    ],
+    assigned: (j['assigned'] as List)
+        .map((e) => Note.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    conflicts: (j['conflicts'] as List).cast<String>(),
+    waiting: j['waiting'] as bool,
+    removed: j['removed'] as bool,
+  );
+
+  final List<({String text, String by})> added;
+  final List<Note> assigned;
+  final List<String> conflicts;
+  final bool waiting;
+  final bool removed;
+
+  /// "Papà ha aggiunto 2 cose alla spesa", one line per person, then the reminders for you. Null when nothing is new.
+  String? get news {
+    final by = <String, int>{};
+    for (final a in added) {
+      by[a.by] = (by[a.by] ?? 0) + 1;
+    }
+    final lines = [
+      for (final e in by.entries)
+        '${e.key} ha aggiunto ${e.value == 1 ? 'una cosa' : '${e.value} cose'} alla spesa.',
+      for (final n in assigned) 'Nuovo promemoria per te: ${n.text}',
+    ];
+    return lines.isEmpty ? null : lines.join('\n');
+  }
 }
 
 /// What the rules read in a note: `at` (day and time), `day` (no time), `ask` (ambiguous) or `nothing`.
@@ -117,39 +234,55 @@ typedef _CallC = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _FreeC = Void Function(Pointer<Utf8>);
 typedef _FreeDart = void Function(Pointer<Utf8>);
 
-class Regia {
-  /// [call] takes a JSON request and returns the JSON response; tests pass a fake.
-  Regia(this._call, {DateTime Function()? clock})
-    : _now = clock ?? DateTime.now;
-
-  /// The Rust library bundled with the app.
-  factory Regia.native() {
-    final lib = Platform.isIOS
-        ? DynamicLibrary.process()
-        : DynamicLibrary.open('libregia_mobile.so');
-    final call = lib.lookupFunction<_CallC, _CallC>('regia_call');
-    final free = lib.lookupFunction<_FreeC, _FreeDart>('regia_free');
-    return Regia((request) {
-      final req = request.toNativeUtf8();
-      try {
-        final res = call(req);
-        if (res == nullptr) throw RegiaError('storage', 'no response');
-        try {
-          return res.toDartString();
-        } finally {
-          free(res);
-        }
-      } finally {
-        malloc.free(req);
-      }
-    });
+/// One request to the Rust library bundled with the app, on the calling isolate.
+String _native(String request) {
+  final lib = Platform.isIOS
+      ? DynamicLibrary.process()
+      : DynamicLibrary.open('libregia_mobile.so');
+  final call = lib.lookupFunction<_CallC, _CallC>('regia_call');
+  final free = lib.lookupFunction<_FreeC, _FreeDart>('regia_free');
+  final req = request.toNativeUtf8();
+  try {
+    final res = call(req);
+    if (res == nullptr) throw RegiaError('storage', 'no response');
+    try {
+      return res.toDartString();
+    } finally {
+      free(res);
+    }
+  } finally {
+    malloc.free(req);
   }
+}
+
+class Regia {
+  /// [call] takes a JSON request and returns the JSON response; tests pass a fake. [slowCall] serves the requests
+  /// that wait on the network.
+  Regia(
+    this._call, {
+    DateTime Function()? clock,
+    Future<String> Function(String)? slowCall,
+  }) : _now = clock ?? DateTime.now,
+       _slowCall = slowCall ?? ((request) async => _call(request));
+
+  /// The Rust library bundled with the app. Network requests run on their own isolate, so the screen stays live.
+  factory Regia.native() => Regia(
+    _native,
+    slowCall: (request) => Isolate.run(() => _native(request)),
+  );
 
   final String Function(String) _call;
+  final Future<String> Function(String) _slowCall;
   final DateTime Function() _now;
 
-  dynamic _send(Map<String, Object?> request) {
-    final res = jsonDecode(_call(jsonEncode(request))) as Map<String, dynamic>;
+  dynamic _send(Map<String, Object?> request) =>
+      _decode(_call(jsonEncode(request)));
+
+  Future<dynamic> _wait(Map<String, Object?> request) async =>
+      _decode(await _slowCall(jsonEncode(request)));
+
+  dynamic _decode(String response) {
+    final res = jsonDecode(response) as Map<String, dynamic>;
     final error = res['error'] as Map<String, dynamic>?;
     if (error != null) {
       throw RegiaError(error['kind'] as String, error['message'] as String);
@@ -227,6 +360,57 @@ class Regia {
   Note complete(String id) => Note.fromJson(
     _send({'op': 'complete', 'id': id, 'now': _nowText})
         as Map<String, dynamic>,
+  );
+
+  /// Null when this phone has no family.
+  Family? family() {
+    final j = _send({'op': 'family'}) as Map<String, dynamic>?;
+    return j == null ? null : Family.fromJson(j);
+  }
+
+  Future<void> createFamily(String relay, String key, String name) =>
+      _wait({'op': 'create_family', 'relay': relay, 'key': key, 'name': name});
+
+  /// A single-use invite code to send to one person.
+  Future<String> invite() async => await _wait({'op': 'invite'}) as String;
+
+  /// Returns the code to read to the admin.
+  Future<String> joinFamily(String code) async =>
+      await _wait({'op': 'join_family', 'code': code}) as String;
+
+  Future<List<Joiner>> pendingMembers() async => [
+    for (final j
+        in (await _wait({'op': 'pending_members'}) as List)
+            .cast<Map<String, dynamic>>())
+      Joiner(j['device'] as String, j['code'] as String),
+  ];
+
+  Future<void> approveMember(String device, String name) => _wait({
+    'op': 'approve_member',
+    'device': device,
+    'name': name,
+    'now': _nowText,
+  });
+
+  Future<void> removeMember(String device) =>
+      _wait({'op': 'remove_member', 'device': device, 'now': _nowText});
+
+  void leaveFamily() => _send({'op': 'leave_family'});
+
+  /// Confirms the reminder and gives it to a member: only they are reminded.
+  Note assign(String id, String person, DateTime due) => Note.fromJson(
+    _send({
+          'op': 'assign',
+          'id': id,
+          'person': person,
+          'due': rfc3339(due),
+          'now': _nowText,
+        })
+        as Map<String, dynamic>,
+  );
+
+  Future<SyncReport> syncFamily() async => SyncReport.fromJson(
+    await _wait({'op': 'sync', 'now': _nowText}) as Map<String, dynamic>,
   );
 
   List<Note> notes() => _list(_send({'op': 'notes'}));

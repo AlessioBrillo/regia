@@ -617,7 +617,8 @@ impl App {
             Object::Task(t) if t.header.id == id => Some(t.clone()),
             _ => None,
         });
-        if snapshot && before.is_some() {
+        // The log is newer than a snapshot; a copy left over from before this phone came back is not.
+        if snapshot && state.revs.contains_key(&id) {
             return Ok(());
         }
         // Only what is shared can be changed by others: never a personal note, whatever id a change carries.
@@ -782,7 +783,8 @@ impl App {
         })
     }
 
-    /// The shared state: open list items, open assigned tasks, and past purchases for the habit rules.
+    /// The shared state: every list item and assigned task, closed ones too, so that a phone coming back learns
+    /// what happened while it was away. `ponytail:` grows with the history; drop old cancelled items if it matters.
     fn snapshot(&self, state: &State) -> Result<Vec<Change>, AppError> {
         let objects = self.load()?;
         let audit = self.audit()?;
@@ -795,11 +797,10 @@ impl App {
             })
             .filter_map(|t| {
                 let list_item = is_item(t, spesa);
-                let events = events_of(&audit, t.header.id);
-                let open = t.status == TaskStatus::Open;
-                let history = list_item && events.iter().any(|e| e.kind == ShareEventKind::Bought);
-                ((open && (list_item || !t.assignees.is_empty())) || history)
-                    .then(|| change_of(state, &objects, t, list_item, events))
+                (list_item || !t.assignees.is_empty()).then(|| {
+                    let events = events_of(&audit, t.header.id);
+                    change_of(state, &objects, t, list_item, events)
+                })
             })
             .collect()
     }
@@ -813,10 +814,23 @@ impl App {
         if !state.publish_existing || state.me().is_none() {
             return Ok(());
         }
+        // What already belongs to this family came from it: a phone that left and came back must not send its old
+        // copies over what happened meanwhile.
+        let shared_before: BTreeSet<ObjectId> = self
+            .load()?
+            .iter()
+            .filter_map(|e| match e.object() {
+                Object::Task(t) if t.header.circle == state.circle => Some(t.header.id),
+                _ => None,
+            })
+            .collect();
         let mine: Vec<Change> = self
             .snapshot(&state)?
             .into_iter()
-            .filter(|c| task_id(c).is_some_and(|id| !state.revs.contains_key(&id)))
+            .filter(|c| {
+                task_id(c)
+                    .is_some_and(|id| !state.revs.contains_key(&id) && !shared_before.contains(&id))
+            })
             .collect();
         state.outbox.extend(mine);
         state.publish_existing = false;
