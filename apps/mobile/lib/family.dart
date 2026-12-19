@@ -1,0 +1,306 @@
+// The family tab: create or join, approve with a code read aloud, remove, and see what is still to send.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'main.dart' show when;
+import 'regia.dart';
+
+const _shared =
+    'La tua lista della spesa e i promemoria che assegni saranno visibili alla famiglia. '
+    'Le note restano solo su questo telefono.';
+
+class FamilyTab extends StatefulWidget {
+  const FamilyTab({
+    super.key,
+    required this.regia,
+    required this.family,
+    required this.guard,
+    required this.say,
+    required this.onChanged,
+    required this.onSync,
+  });
+
+  final Regia regia;
+  final Family? family;
+
+  /// Runs an action and turns a refusal into a message; null when it was refused.
+  final Future<T?> Function<T>(FutureOr<T> Function()) guard;
+  final void Function(String) say;
+  final Future<void> Function() onChanged;
+  final Future<void> Function() onSync;
+
+  @override
+  State<FamilyTab> createState() => _FamilyTabState();
+}
+
+class _FamilyTabState extends State<FamilyTab> {
+  List<Joiner> _pending = [];
+  bool _busy = false;
+
+  Regia get _regia => widget.regia;
+
+  /// One network action at a time; true when it succeeded.
+  Future<bool> _run(Future<void> Function() action) async {
+    if (_busy) return false;
+    setState(() => _busy = true);
+    final ok = await widget.guard(() async {
+      await action();
+      return true;
+    });
+    if (mounted) setState(() => _busy = false);
+    return ok == true;
+  }
+
+  /// A small form; null when dismissed.
+  Future<List<String>?> _ask(
+    String title,
+    String note,
+    List<String> labels,
+    String confirm,
+  ) {
+    final values = List.filled(labels.length, '');
+    return showDialog<List<String>>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(note),
+              for (var i = 0; i < labels.length; i++)
+                TextField(
+                  decoration: InputDecoration(labelText: labels[i]),
+                  autocorrect: false,
+                  onChanged: (v) => values[i] = v,
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annulla'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, values),
+            child: Text(confirm),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _create() async {
+    final v = await _ask('Crea la famiglia', _shared, [
+      'Indirizzo del server (https://…)',
+      'Chiave di creazione',
+      'Il tuo nome',
+    ], 'Crea');
+    if (v == null) return;
+    if (await _run(() => _regia.createFamily(v[0], v[1], v[2]))) {
+      await widget.onChanged();
+    }
+  }
+
+  Future<void> _join() async {
+    final v = await _ask('Entra in famiglia', _shared, [
+      'Incolla il codice di invito',
+    ], 'Entra');
+    if (v == null) return;
+    if (await _run(() => _regia.joinFamily(v[0]))) await widget.onChanged();
+  }
+
+  Future<void> _invite() async {
+    String? code;
+    if (!await _run(() async => code = await _regia.invite())) return;
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Invito per una persona'),
+        content: const Text(
+          'Vale una volta sola, per due giorni. Mandalo solo a chi vuoi far entrare: '
+          'poi ti leggerà un codice di 8 cifre.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: code!));
+              Navigator.pop(context);
+              widget.say('Invito copiato: incollalo in un messaggio.');
+            },
+            child: const Text('Copia invito'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _check() async {
+    await _run(() async {
+      final pending = await _regia.pendingMembers();
+      if (mounted) setState(() => _pending = pending);
+      if (pending.isEmpty) widget.say('Nessuna richiesta in attesa.');
+    });
+  }
+
+  Future<void> _approve(Joiner j) async {
+    final v = await _ask(
+      'Codice ${j.code}',
+      'Fatti leggere il codice dalla persona, di persona o al telefono. Approva solo se è identico. '
+          'Se è un nuovo telefono di qualcuno già in famiglia, usa lo stesso nome.',
+      ['Nome'],
+      'Il codice è identico: approva',
+    );
+    if (v == null) return;
+    if (await _run(() => _regia.approveMember(j.device, v[0]))) {
+      if (mounted) setState(() => _pending = []);
+      await widget.onChanged();
+    }
+  }
+
+  Future<bool> _sure(String title, String detail, String confirm) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(detail),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annulla'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(confirm),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+
+  Future<void> _remove(Member m) async {
+    if (!await _sure(
+      'Rimuovere ${m.name}?',
+      'Non riceverà più nulla. Quello che ha già ricevuto resta sul suo telefono.',
+      'Rimuovi',
+    )) {
+      return;
+    }
+    if (await _run(() => _regia.removeMember(m.device))) {
+      await widget.onChanged();
+    }
+  }
+
+  Future<void> _leave() async {
+    if (!await _sure(
+      'Lasciare la famiglia?',
+      'Questo telefono smette di condividere; lista e note restano. '
+          'Chiedi a chi gestisce la famiglia di rimuoverti.',
+      'Lascia',
+    )) {
+      return;
+    }
+    await widget.guard(_regia.leaveFamily);
+    await widget.onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.family;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (_busy) const LinearProgressIndicator(),
+        if (f == null) ...[
+          const Text(
+            'Condividi la spesa e assegna promemoria a chi vive con te. Serve il server di casa vostra.',
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _create,
+            child: const Text('Crea la famiglia'),
+          ),
+          OutlinedButton(
+            onPressed: _join,
+            child: const Text('Entra con un invito'),
+          ),
+        ] else if (f.waiting) ...[
+          const Text('Leggi questo codice a chi gestisce la famiglia:'),
+          Text(
+            f.code ?? '',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.displaySmall,
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: widget.onSync,
+            child: const Text('Mi ha approvato: controlla'),
+          ),
+          TextButton(onPressed: _leave, child: const Text('Annulla richiesta')),
+        ] else ...[
+          if (f.removed)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.block),
+                title: const Text('Non fai più parte della famiglia'),
+                subtitle: Text('Modifiche mai inviate: ${f.unsent}'),
+              ),
+            ),
+          for (final m in f.members)
+            ListTile(
+              leading: const Icon(Icons.person),
+              title: Text(m.me ? '${m.name} (tu)' : m.name),
+              trailing: f.admin && !m.me
+                  ? IconButton(
+                      icon: const Icon(Icons.person_remove),
+                      tooltip: 'Rimuovi ${m.name}',
+                      onPressed: () => _remove(m),
+                    )
+                  : null,
+            ),
+          if (f.admin) ...[
+            FilledButton.icon(
+              onPressed: _invite,
+              icon: const Icon(Icons.person_add),
+              label: const Text('Invita'),
+            ),
+            OutlinedButton(
+              onPressed: _check,
+              child: const Text('Vedi chi chiede di entrare'),
+            ),
+            for (final j in _pending)
+              ListTile(
+                leading: const Icon(Icons.hourglass_top),
+                title: Text('Richiesta con codice ${j.code}'),
+                trailing: FilledButton.tonal(
+                  onPressed: () => _approve(j),
+                  child: const Text('Controlla e approva'),
+                ),
+              ),
+          ],
+          const Divider(),
+          Text(
+            [
+              f.lastSync == null
+                  ? 'Mai sincronizzato.'
+                  : 'Ultima sincronizzazione: ${when(f.lastSync!)}.',
+              if (f.unsent > 0) 'Da inviare: ${f.unsent}.',
+            ].join(' '),
+          ),
+          TextButton(
+            onPressed: widget.onSync,
+            child: const Text('Sincronizza ora'),
+          ),
+          TextButton(
+            onPressed: _leave,
+            child: const Text('Lascia la famiglia'),
+          ),
+        ],
+      ],
+    );
+  }
+}
