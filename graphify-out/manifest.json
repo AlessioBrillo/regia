@@ -48,22 +48,22 @@
     "semantic_hash": "5331ca890200e7f2ed0ad6e2226c2197"
   },
   ".github/workflows/dependency-review.yml": {
-    "mtime": 1794069362.4085705,
-    "seen": 1797082577.0099456,
-    "ast_hash": "af576194dab7e0ba5a2388d8855961af",
-    "semantic_hash": "af576194dab7e0ba5a2388d8855961af"
+    "mtime": 1797697370.804347,
+    "seen": 1797883055.8618414,
+    "ast_hash": "690808ded7d25bcbbb82e796d39438ef",
+    "semantic_hash": ""
   },
   ".github/workflows/pr-title.yml": {
-    "mtime": 1794069362.409569,
-    "seen": 1797082577.0099456,
-    "ast_hash": "359caf0e560ff830c71a9a3eb26e1d0c",
-    "semantic_hash": "359caf0e560ff830c71a9a3eb26e1d0c"
+    "mtime": 1797697370.8058655,
+    "seen": 1797883055.8618414,
+    "ast_hash": "0e357ce5db87d1e6e85ca2374df3fee6",
+    "semantic_hash": ""
   },
   ".github/workflows/scorecard.yml": {
-    "mtime": 1794069362.4115822,
-    "seen": 1797082577.0099456,
-    "ast_hash": "22528e60b018ca3bd71566d6d116f2b6",
-    "semantic_hash": "22528e60b018ca3bd71566d6d116f2b6"
+    "mtime": 1797697370.808448,
+    "seen": 1797883055.8618414,
+    "ast_hash": "9d3223f591e6d3da5b0bc813804f062b",
+    "semantic_hash": ""
   },
   ".markdownlint-cli2.yaml": {
     "mtime": 1797189990.4652102,
@@ -144,15 +144,15 @@
     "semantic_hash": "748d701e783e68faf618c00464257a19"
   },
   "apps/mobile/lib/main.dart": {
-    "mtime": 1797365629.960873,
-    "seen": 1797695533.97073,
-    "ast_hash": "f322f8095136556e45a0e0fe25ec9cfa",
+    "mtime": 1797883037.3564358,
+    "seen": 1797883055.8618414,
+    "ast_hash": "e6e974856b173018370e807755ae092b",
     "semantic_hash": ""
   },
   "apps/mobile/lib/regia.dart": {
-    "mtime": 1797266257.3705149,
-    "seen": 1797363517.1343114,
-    "ast_hash": "acb6c0960d15e22d8404e82f527673e9",
+    "mtime": 1797881346.4462004,
+    "seen": 1797883055.8618414,
+    "ast_hash": "be091f4b1c2c920e198af67fcbfb7e33",
     "semantic_hash": ""
   },
   "apps/mobile/lib/reminders.dart": {
@@ -174,9 +174,9 @@
     "semantic_hash": "99d3e170c3bb278ac11e8023ff5cad01"
   },
   "apps/mobile/rust/src/lib.rs": {
-    "mtime": 1797266257.3731914,
-    "seen": 1797363517.1343114,
-    "ast_hash": "340edf106ff3de2bd36a4be0206837a9",
+    "mtime": 1797880702.9721234,
+    "seen": 1797883055.8618414,
+    "ast_hash": "e66deab6d1d452ee20f97fda559f538f",
     "semantic_hash": ""
   },
   "apps/mobile/scripts/build-apk.sh": {
@@ -198,9 +198,9 @@
     "semantic_hash": "5d80d921b7a820cfcabd2c3c2b77cc28"
   },
   "apps/mobile/test/flow_test.dart": {
-    "mtime": 1797365629.971295,
-    "seen": 1797695533.97073,
-    "ast_hash": "898a5cc2ffc140588c9d7b66ef954408",
+    "mtime": 1797883037.4249911,
+    "seen": 1797883055.8618414,
+    "ast_hash": "36116234d479951eb77044fe03506133",
     "semantic_hash": ""
   },
   "core/app/Cargo.toml": {
@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "core/app/src/lib.rs": {
-    "mtime": 1797266257.3859012,
-    "seen": 1797363517.1343114,
-    "ast_hash": "0bdcb76b4b8b7b4e1b4dd932039fd24c",
+    "mtime": 1797881690.4462502,
+    "seen": 1797883055.8628373,
+    "ast_hash": "f1b59f4aa0a0352ad108daa312d0eff8",
     "semantic_hash": ""
   },
   "core/assist/Cargo.toml": {
@@ -240,10 +240,10 @@
     "semantic_hash": "56e1701f861e83daf089e095ceb05d69"
   },
   "core/assist/src/lib.rs": {
-    "mtime": 1797016807.1579678,
-    "seen": 1797082577.0099456,
-    "ast_hash": "684924fee2f41bf9dbaadd9fb1e1ddb3",
-    "semantic_hash": "684924fee2f41bf9dbaadd9fb1e1ddb3"
+    "mtime": 1797880681.9603364,
+    "seen": 1797883055.8628373,
+    "ast_hash": "880c83d28cd5213f879f029ac5c22ec7",
+    "semantic_hash": ""
   },
   "core/assist/src/list.rs": {
     "mtime": 1797061206.0374427,
@@ -768,10 +768,10 @@
     "semantic_hash": "3ff93133778065c5b7b9396d5408d00f"
   },
   "spikes/dat01/Cargo.toml": {
-    "mtime": 1795991492.8626463,
-    "seen": 1797082577.0099456,
-    "ast_hash": "77ba0ea6dc7671dfa8e5a3e389ae840b",
-    "semantic_hash": "77ba0ea6dc7671dfa8e5a3e389ae840b"
+    "mtime": 1797697905.2183394,
+    "seen": 1797883055.8628373,
+    "ast_hash": "68aa0bcfde50fbb5b1f8e2368572abfa",
+    "semantic_hash": ""
   },
   "spikes/dat01/examples/backlog.rs": {
     "mtime": 1795211601.9549417,
@@ -870,10 +870,10 @@
     "semantic_hash": "31ec78e38e17a6f63d8ad1d17ebaa64b"
   },
   "spikes/pol01/Cargo.toml": {
-    "mtime": 1794514696.5778575,
-    "seen": 1797082577.0099456,
-    "ast_hash": "cb2f1e07f2e66d32d0963227f52fac7f",
-    "semantic_hash": "cb2f1e07f2e66d32d0963227f52fac7f"
+    "mtime": 1797697905.220857,
+    "seen": 1797883055.8628373,
+    "ast_hash": "4429aab310f2bc714e27ffc08c3ac7ad",
+    "semantic_hash": ""
   },
   "spikes/pol01/examples/latency.rs": {
     "mtime": 1794514696.578869,
@@ -1422,9 +1422,9 @@
     "semantic_hash": ""
   },
   "docs/roadmap.md": {
-    "mtime": 1797365629.9753942,
-    "seen": 1797695533.9721332,
-    "ast_hash": "a3b901a7406e11a08b1d315832f78ddc",
+    "mtime": 1797883046.3663962,
+    "seen": 1797883055.8633492,
+    "ast_hash": "316308975bd46f8b07990facda7d08aa",
     "semantic_hash": ""
   },
   "docs/threat-model/README.md": {
@@ -1668,8 +1668,8 @@
     "semantic_hash": ""
   },
   "docs/handbook/tasks/HT-12-relay-deploy.md": {
-    "mtime": 1797695462.5712793,
-    "seen": 1797695533.9721332,
+    "mtime": 1797696473.9895701,
+    "seen": 1797883055.8633492,
     "ast_hash": "531ffb7d60f670cda6408dec3e8d0af3",
     "semantic_hash": ""
   },
@@ -1716,9 +1716,21 @@
     "semantic_hash": ""
   },
   "backend/relay/deploy.sh": {
-    "mtime": 1797694974.2354374,
-    "seen": 1797695533.97073,
+    "mtime": 1797696473.9870312,
+    "seen": 1797883055.8618414,
     "ast_hash": "4e319fcd41f47214e7ac125552163f58",
+    "semantic_hash": ""
+  },
+  "core/assist/src/parts.rs": {
+    "mtime": 1797882255.72952,
+    "seen": 1797883055.8628373,
+    "ast_hash": "36c6cb8785b0f21695bf9289d4ba9ab3",
+    "semantic_hash": ""
+  },
+  "docs/product/hypothesis.md": {
+    "mtime": 1797832358.4857676,
+    "seen": 1797883055.8633492,
+    "ast_hash": "396dd033dab0059c2662634ff44f248c",
     "semantic_hash": ""
   }
 }

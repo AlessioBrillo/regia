@@ -10,6 +10,7 @@ pub mod due;
 pub mod habit;
 pub mod list;
 pub mod normalise;
+pub mod parts;
 pub mod r0;
 pub mod validate;
 

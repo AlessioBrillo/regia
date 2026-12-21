@@ -183,6 +183,25 @@ class Proposal {
   final String? reason;
 }
 
+/// One part of a sentence that says several things, and the member it names, if exactly one.
+class Part {
+  Part(this.text, {this.person, this.name});
+
+  factory Part.fromJson(Map<String, dynamic> j) {
+    final who = j['assignee'] as Map<String, dynamic>?;
+    return Part(
+      j['text'] as String,
+      person: who?['person'] as String?,
+      name: who?['name'] as String?,
+    );
+  }
+
+  /// Verbatim stretch of what the person said; captured on its own to be reviewed.
+  final String text;
+  final String? person;
+  final String? name;
+}
+
 class Captured {
   Captured(this.note, this.proposal, {this.items});
   final Note note;
@@ -304,6 +323,12 @@ class Regia {
       items: (j['items'] as List?)?.cast<String>(),
     );
   }
+
+  /// Reads [text] as one or more parts, nothing stored; each part is then captured on its own.
+  List<Part> splitNote(String text) =>
+      (_send({'op': 'split_note', 'text': text, 'now': _nowText}) as List)
+          .map((p) => Part.fromJson(p as Map<String, dynamic>))
+          .toList();
 
   /// Open shopping items.
   List<Note> list() => _list(_send({'op': 'list'}));
