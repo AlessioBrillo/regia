@@ -3,7 +3,7 @@
 > A local-first, privacy-preserving, governed AI operations layer: say or type anything, and it is captured, sourced,
 > filed into the right area and findable again, for people, families and, later, organisations.
 
-**Status: Gate G1 (compared foundations) in progress; G0 closed. MVP-1 (capture and personal reminders on the phone) in progress.** Nothing here is production software and no
+**Status: Gate G1 (compared foundations) in progress; G0 closed. The Android app (MVP-1..4: reminders, shopping with habits, end-to-end encrypted family circle, background sync, shop notices, one sentence read as several parts) is built and not yet used daily; the direction is a consumer product ([hypothesis](docs/product/hypothesis.md)).** Nothing here is production software and no
 data-protection guarantee is made yet. See the [roadmap](docs/roadmap.md).
 
 Regìa combines things that are individually tractable but hard to integrate: personal data shared across circles,
@@ -31,9 +31,9 @@ These are decided; everything else is a hypothesis to be proven by a reproducibl
 | [`core/app`](core/app) | `regia-app`: MVP-1 facade (capture, confirm, cancel, complete, reminders, content-free audit) over an on-device store |
 | [`spikes`](spikes) | Throwaway experiment code (POL-01, DAT-01, AI-01, WFE-01, VOX-01); never a dependency of `core/` |
 | [`docs/handbook`](docs/handbook) | Collaborator onboarding, handoff protocol, human-eval rubric, ready-to-run task cards |
-| [`docs/adr`](docs/adr) | Architecture Decision Records (ADR-001..012; ADR-005 accepted as a Cedar trial, the rest `proposed`) |
+| [`docs/adr`](docs/adr) | Architecture Decision Records (ADR-001..012; ADR-003, 004 and 005 accepted as trials, the rest `proposed`) |
 | [`docs/requirements`](docs/requirements/architecture-requirements.md) | Architecture requirements AR-01..AR-18 |
-| [`docs/risk-register.md`](docs/risk-register.md) | Risks R-01..R-19 |
+| [`docs/risk-register.md`](docs/risk-register.md) | Risks R-01..R-28 |
 | [`docs/threat-model`](docs/threat-model/README.md) | Threat model baseline |
 | [`docs/experiments`](docs/experiments/TEMPLATE.md) | Experiment card template and scoring weights |
 | [`docs/vision`](docs/vision/technical-report-v1.0.it.md) | Original technical report v1.0 (Italian) |
