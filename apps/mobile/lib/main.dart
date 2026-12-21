@@ -370,6 +370,9 @@ class _HomePageState extends State<HomePage>
 
   Future<void> _capture() async {
     final text = _input.text;
+    final parts = await _guard(() => _regia.splitNote(text));
+    if (parts == null) return;
+    if (parts.length > 1) return _captureMany(parts);
     final captured = await _guard(() => _regia.capture(text));
     if (captured == null) return;
     _input.clear();
@@ -377,6 +380,99 @@ class _HomePageState extends State<HomePage>
     if (!mounted) return;
     if (captured.items != null && await _offerList(captured)) return;
     if (mounted) await _review(captured);
+  }
+
+  /// One sentence, several things: each part is stored as a note, then all are shown together.
+  Future<void> _captureMany(List<Part> parts) async {
+    final got = <Captured>[];
+    for (final p in parts) {
+      final c = await _guard(() => _regia.capture(p.text));
+      if (c != null) got.add(c);
+    }
+    _input.clear();
+    await _refresh();
+    if (mounted && got.isNotEmpty) await _reviewMany(parts, got);
+  }
+
+  String _describe(Part p, Captured c) {
+    final pr = c.proposal;
+    if (c.items != null) return 'Spesa: ${c.items!.join(', ')}';
+    if (pr.kind != 'at') return 'Resta come nota, senza promemoria';
+    final who = p.name == null ? '' : ' per ${p.name}';
+    return 'Promemoria ${when(pr.at!)}$who';
+  }
+
+  /// Every part with what the rules read in it. Nothing is reminded or listed until "Conferma".
+  /// A part left unticked is discarded; one the rules could not date stays as a note.
+  Future<void> _reviewMany(List<Part> parts, List<Captured> got) async {
+    // `got` may be shorter than `parts` if a part was refused; match by note text.
+    final byText = {for (final c in got) c.note.text: c};
+    final shown = [
+      for (final p in parts)
+        if (byText[p.text.trim()] != null) (p, byText[p.text.trim()]!),
+    ];
+    final on = List<bool>.filled(shown.length, true);
+    final choice = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Ho letto ${shown.length} cose',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (var i = 0; i < shown.length; i++)
+                        CheckboxListTile(
+                          value: on[i],
+                          onChanged: (v) => set(() => on[i] = v ?? false),
+                          title: Text(shown[i].$1.text),
+                          subtitle: Text(_describe(shown[i].$1, shown[i].$2)),
+                        ),
+                    ],
+                  ),
+                ),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Solo note'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Conferma'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (choice != true) return;
+    for (var i = 0; i < shown.length; i++) {
+      final (p, c) = shown[i];
+      if (!on[i]) {
+        await _guard(() => _regia.cancel(c.note.id));
+      } else if (c.items != null) {
+        await _guard(() => _regia.fileToList(c.note.id, c.items!));
+      } else if (c.proposal.kind == 'at') {
+        await _confirm(c.note.id, c.proposal.at!, person: p.person ?? '');
+      }
+    }
+    await _changed();
   }
 
   /// "Is this a shopping list?" Items are only filed after the person confirms and may edit them first.
@@ -545,13 +641,11 @@ class _HomePageState extends State<HomePage>
     }
   }
 
-  Future<void> _confirm(String id, DateTime due) async {
-    final person = await _who();
-    if (person == null) return;
+  Future<void> _confirm(String id, DateTime due, {String? person}) async {
+    final who = person ?? await _who();
+    if (who == null) return;
     final note = await _guard(
-      () => person.isEmpty
-          ? _regia.confirm(id, due)
-          : _regia.assign(id, person, due),
+      () => who.isEmpty ? _regia.confirm(id, due) : _regia.assign(id, who, due),
     );
     if (note != null && note.mine) {
       try {

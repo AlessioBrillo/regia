@@ -1,17 +1,17 @@
-# Graph Report - regia  (2026-12-19)
+# Graph Report - regia  (2026-12-21)
 
 ## Corpus Check
-- 259 files · ~169,496 words
+- 261 files · ~171,977 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 61 file(s) not represented in the graph (top: (none) 15, .xml 8, .jsonl 8)
 
 ## Summary
-- 3057 nodes · 7531 edges · 140 communities (121 shown, 19 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 375 edges (avg confidence: 0.85)
+- 3096 nodes · 7594 edges · 140 communities (121 shown, 19 thin omitted)
+- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 381 edges (avg confidence: 0.85)
 - Token cost: 414,020 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6b6944c5`
+- Built from commit: `a2a033f0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -32,7 +32,7 @@
 - DAT-01 Sync Scenarios
 - Collaborator Handbook and Tasks
 - Synthetic Store Verification
-- Architecture Decision Records index
+- ObjectHeader
 - synthetic.rs
 - Experiment Cards
 - AppError
@@ -57,7 +57,7 @@
 - jsonl.rs
 - VOX-01 Transcript Parsing
 - POL-01 Case Tests
-- ObjectHeader
+- Serialize
 - Project Principles and Contributing
 - Mobile Reminders Notifications
 - Workflow Tests
@@ -65,17 +65,17 @@
 - DAT-01 Process Kill Tests
 - VOX-01 Runner and Scoring
 - review.rs
-- Risk register
+- Install Regia on Android (tester guide)
 - golden.rs
 - reminders.rs
-- Shopping List Proposals
+- parts.rs
 - Read View Decisions
 - llm.rs
 - POL-01 Latency and Requests
 - src/family.rs
 - examples/capture.rs
 - examples/verify.rs
-- alt_a.rs
+- report.rs
 - Risk register
 - extract.rs
 - Flutter Flow Tests
@@ -92,10 +92,10 @@
 - Query Example
 - Workflow Events
 - Regìa roadmap
-- storage
+- dat01/src/wire.rs
 - rust/src/lib.rs
 - Norm-1 Normalisation
-- ai01/examples/run.rs
+- envelope
 - examples/backlog.rs
 - Dependabot Config
 - Human Task Issue Template
@@ -106,21 +106,21 @@
 - AI-01 AI gateway, task router and runtime evaluation
 - wfe01/src/lib.rs
 - Op
-- HT-13 — La famiglia usa Regìa per 14 giorni
+- PolicyVersion
 - Experiment Issue Template
 - Feature Request Template
-- VOX-01 Audio Scripts
+- SourceKind
 - POL-01 Actions
 - tests/family.rs
 - ADR Proposal Template
-- examples/audit.rs
+- keys.rs
 - HT-12 — Mettere in funzione il relay della famiglia
 - CRY-01 results — reduced run for MVP-3 (2026-12-14)
 - Dependency Review Workflow
 - regia-spike-cry01
 - DAT-01 Increment 4 Tests
 - POL-01 Results
-- Timestamp
+- in-docker.sh
 - Markdownlint Config
 - idempotency.rs
 - cry01/tests/cases.rs
@@ -133,15 +133,15 @@
 - wfe01/tests/cases.rs
 - contact_links
 - r4.rs
-- score.rs
-- Object
+- ai01/examples/run.rs
+- SchemaError
 - setup.sh
 - main
 - MainActivity.kt
 - build-apk.sh
 - build-rust-android.sh
 - make-keystore.sh
-- duration
+- DateRole
 - normalize
 - places_test.dart
 - regia-spike-vox01
@@ -150,9 +150,9 @@
 - deploy.sh
 
 ## God Nodes (most connected - your core abstractions)
-1. `Timestamp` - 112 edges
+1. `Timestamp` - 111 edges
 2. `Circle` - 84 edges
-3. `AppError` - 73 edges
+3. `AppError` - 74 edges
 4. `Device` - 56 edges
 5. `Task` - 54 edges
 6. `Workflow` - 51 edges
@@ -162,33 +162,33 @@
 10. `AuditEvent` - 42 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `run()` --references--> `Timestamp`  [INFERRED]
-  spikes/ai01/examples/extract.rs → core/domain/src/entity.rs
+- `ADR-009 AI providers and runtimes (proposed)` --references--> `regia-assist crate (norm-1, R0, due-date proposal)`  [INFERRED]
+  docs/adr/009-ai-providers-runtimes.md → README.md
+- `score()` --calls--> `fail()`  [INFERRED]
+  spikes/ai01/src/score.rs → apps/mobile/rust/src/lib.rs
+- `app()` --calls--> `secret_hash()`  [INFERRED]
+  backend/relay/src/lib.rs → core/share/src/invite.rs
 - `create()` --calls--> `random_secret()`  [INFERRED]
   backend/relay/src/lib.rs → core/share/src/invite.rs
 - `join()` --calls--> `random_secret()`  [INFERRED]
   backend/relay/src/lib.rs → core/share/src/invite.rs
-- `run()` --calls--> `confirm_due()`  [INFERRED]
-  spikes/ai01/examples/extract.rs → core/domain/src/capture.rs
-- `covers_every_label_visibility_kind_and_date_role()` --calls--> `field()`  [INFERRED]
-  core/domain/src/synthetic.rs → spikes/dat01/tests/migration.rs
 
 ## Import Cycles
 - 1-file cycle: `spikes/ai01/tests/common/mod.rs -> spikes/ai01/tests/common/mod.rs`
-- 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/provenance.rs -> core/domain/src/lib.rs`
-- 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/reminder.rs -> core/domain/src/lib.rs`
-- 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/visibility.rs -> core/domain/src/lib.rs`
-- 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/view.rs -> core/domain/src/lib.rs`
-- 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/object.rs -> core/domain/src/lib.rs`
-- 2-file cycle: `core/domain/src/fingerprint.rs -> core/domain/src/lib.rs -> core/domain/src/fingerprint.rs`
 - 2-file cycle: `core/app/src/family.rs -> core/app/src/lib.rs -> core/app/src/family.rs`
+- 2-file cycle: `core/share/src/lib.rs -> core/share/src/wire.rs -> core/share/src/lib.rs`
 - 2-file cycle: `core/domain/src/audit.rs -> core/domain/src/lib.rs -> core/domain/src/audit.rs`
 - 2-file cycle: `core/domain/src/envelope.rs -> core/domain/src/lib.rs -> core/domain/src/envelope.rs`
-- 2-file cycle: `core/domain/src/id.rs -> core/domain/src/lib.rs -> core/domain/src/id.rs`
-- 2-file cycle: `core/share/src/lib.rs -> core/share/src/wire.rs -> core/share/src/lib.rs`
 - 2-file cycle: `core/share/src/client.rs -> core/share/src/lib.rs -> core/share/src/client.rs`
 - 2-file cycle: `core/share/src/invite.rs -> core/share/src/lib.rs -> core/share/src/invite.rs`
+- 2-file cycle: `core/domain/src/fingerprint.rs -> core/domain/src/lib.rs -> core/domain/src/fingerprint.rs`
+- 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/provenance.rs -> core/domain/src/lib.rs`
+- 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/reminder.rs -> core/domain/src/lib.rs`
+- 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/object.rs -> core/domain/src/lib.rs`
+- 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/visibility.rs -> core/domain/src/lib.rs`
+- 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/view.rs -> core/domain/src/lib.rs`
 - 2-file cycle: `core/share/src/keys.rs -> core/share/src/lib.rs -> core/share/src/keys.rs`
+- 2-file cycle: `core/domain/src/id.rs -> core/domain/src/lib.rs -> core/domain/src/id.rs`
 - 2-file cycle: `core/domain/src/label.rs -> core/domain/src/lib.rs -> core/domain/src/label.rs`
 - 3-file cycle: `core/domain/src/lib.rs -> core/domain/src/object.rs -> core/domain/src/provenance.rs -> core/domain/src/lib.rs`
 - 3-file cycle: `core/domain/src/lib.rs -> core/domain/src/object.rs -> core/domain/src/visibility.rs -> core/domain/src/lib.rs`
@@ -211,24 +211,24 @@
 ## Communities (140 total, 19 thin omitted)
 
 ### Community 0 - "Slice and Fingerprint Tests"
-Cohesion: 0.12
-Nodes (31): ActionDraft, ActionError, BlankValue, NoSource, propose_action_for_task(), CONTEXT_DOMAIN, context_fingerprint_is_deterministic_and_binding(), digest() (+23 more)
+Cohesion: 0.16
+Nodes (22): CONTEXT_DOMAIN, context_fingerprint_is_deterministic_and_binding(), digest(), domains_are_separated(), FingerprintError, Blank, Serialise, hex() (+14 more)
 
 ### Community 1 - "relay/src/lib.rs"
-Cohesion: 0.12
-Nodes (32): activate(), admin(), After, bearer(), bump(), Caller, count(), Create (+24 more)
+Cohesion: 0.08
+Nodes (36): activate(), admin(), After, app(), bearer(), bump(), Caller, count() (+28 more)
 
 ### Community 2 - "Act and Reminders Example"
 Cohesion: 0.10
-Nodes (32): Args, ask_approval(), DEFAULT_POLICY_HASH, DEFAULT_PROPOSAL_HASH, DEMO_APPROVER, DEMO_PRINCIPAL, drive(), due_hint() (+24 more)
+Nodes (33): Args, ask_approval(), DEFAULT_POLICY_HASH, DEFAULT_PROPOSAL_HASH, DEMO_APPROVER, DEMO_PRINCIPAL, drive(), due_hint() (+25 more)
 
 ### Community 3 - "Mobile FFI Dart Bindings"
 Cohesion: 0.02
-Nodes (87): acceptSuggestion, addItems, admin, approveMember, assign, assigned, assignedTo, at (+79 more)
+Nodes (89): acceptSuggestion, addItems, admin, approveMember, assign, assigned, assignedTo, at (+81 more)
 
 ### Community 5 - "DAT-01 Alt B Op Log"
-Cohesion: 0.09
-Nodes (29): AltB, Batch, BSync, covered(), Cuts, cuts_on(), db(), derive() (+21 more)
+Cohesion: 0.08
+Nodes (36): Derived, AltB, Batch, BSync, covered(), Cuts, cuts_on(), db() (+28 more)
 
 ### Community 6 - "DAT-01 Alt C"
 Cohesion: 0.10
@@ -236,95 +236,95 @@ Nodes (9): ASync, AltC, CSync, frame_roundtrip_all_shapes(), Halves, on_a(), pac
 
 ### Community 7 - "Flutter App UI"
 Cohesion: 0.03
-Nodes (54): _accept, _actions, _addItems, _bought, build, _capture, _changed, _confirm (+46 more)
+Nodes (57): _accept, _actions, _addItems, _bought, build, _capture, _captureMany, _changed (+49 more)
 
 ### Community 8 - "Provenance and Sources"
-Cohesion: 0.08
-Nodes (21): BlankReason, Confidence, ConfidenceOutOfRange, fact_json_roundtrip(), Locator, CharSpan, Page, TimeSpan (+13 more)
+Cohesion: 0.11
+Nodes (15): Confidence, ConfidenceOutOfRange, fact_json_roundtrip(), Locator, CharSpan, Page, TimeSpan, LocatorWire (+7 more)
 
 ### Community 9 - "Audit Events"
-Cohesion: 0.11
-Nodes (21): allow_without_approver_is_unrepresentable(), AuditDecision, Allow, Deny, AuditEvent, AuditEventWire, AuditRecord, AuditResult (+13 more)
+Cohesion: 0.13
+Nodes (20): allow_without_approver_is_unrepresentable(), AuditDecision, Allow, Deny, AuditEvent, AuditEventWire, AuditRecord, AuditResult (+12 more)
 
 ### Community 10 - "R0 Deterministic Rules"
 Cohesion: 0.13
 Nodes (35): amount(), clause(), clauses(), clean_title(), clock(), dated(), digits(), DOC_CUES (+27 more)
 
 ### Community 11 - "domain/src/lib.rs"
-Cohesion: 0.12
-Nodes (26): Area, Circle, DatedValue, Document, Event, Membership, Person, Source (+18 more)
+Cohesion: 0.10
+Nodes (30): AreaFile, Area, Circle, DatedValue, Document, Event, Membership, Person (+22 more)
 
 ### Community 12 - "DAT-01 Membership and Migration"
-Cohesion: 0.11
-Nodes (34): Sim, create(), dependent_setup(), for_both!, move_world(), mv(), NEW, OLD (+26 more)
+Cohesion: 0.10
+Nodes (38): Reason, Dependent, MovedAway, Revoked, Sim, create(), dependent_setup(), for_both! (+30 more)
 
 ### Community 13 - "DAT-01 Sync Scenarios"
-Cohesion: 0.08
-Nodes (29): Dataset, Item, Act, act(), Create, Delete, Offline, Online (+21 more)
+Cohesion: 0.07
+Nodes (34): run(), Dataset, Item, Act, act(), Create, Delete, Offline (+26 more)
 
 ### Community 14 - "Collaborator Handbook and Tasks"
 Cohesion: 0.10
-Nodes (28): W-01..W-06 workflow cases, WFE-01 increment 1 execution report (withdrawn), G3 pilot checklist (draft), Real data in G3: owner decision pending, Agent prepares, person executes, owner decides, Handoff protocol, Human AI evaluation rubric, Safety gate that overrides the rubric score (+20 more)
+Nodes (29): W-01..W-06 workflow cases, WFE-01 increment 1 execution report (withdrawn), G3 pilot checklist (draft), Real data in G3: owner decision pending, Agent prepares, person executes, owner decides, Handoff protocol, Human AI evaluation rubric, Safety gate that overrides the rubric score (+21 more)
 
 ### Community 15 - "Synthetic Store Verification"
 Cohesion: 0.23
 Nodes (28): append_line(), a_reminder_follows_the_latest_decision_of_its_action(), a_reminder_must_match_one_completed_action(), a_succeeded_action_without_a_reminder_is_valid(), a_visible_reminder_must_match_circle_and_owner(), absent_optional_stores_are_skipped_not_failed(), allow_without_approver_is_a_refused_line(), an_invalid_reminder_window_is_rejected() (+20 more)
 
-### Community 16 - "Architecture Decision Records index"
+### Community 16 - "ObjectHeader"
 Cohesion: 0.15
-Nodes (18): ADR template, ADR-001 Shared Rust core perimeter (proposed), Experiment CL-01 (mobile client and bindings), ADR-004 Key lifecycle, E2EE and MLS (proposed), Spike CRY-01 (group keys, planned), ADR-005 Policy engine and labels (accepted trial), ADR-006 Modular monolith, storage and backend API (proposed), ADR-007 State machine and outbox vs Temporal (proposed) (+10 more)
+Nodes (11): every_field_is_required(), header(), json_roundtrip(), ObjectHeader, unknown_fields_are_rejected(), BlankReason, Provenance, Sourced (+3 more)
 
 ### Community 17 - "synthetic.rs"
 Cohesion: 0.11
-Nodes (27): BASE_MS, BASE_SECS, canary_marks_exactly_restricted_and_secret_and_they_are_never_server_readable(), cardinalities_match_the_declared_profile(), collect_sources(), covers_every_label_visibility_kind_and_date_role(), DAY, depth() (+19 more)
+Nodes (27): BASE_MS, BASE_SECS, canary_marks_exactly_restricted_and_secret_and_they_are_never_server_readable(), capture_into_a_chosen_circle_keeps_the_citation(), cardinalities_match_the_declared_profile(), collect_sources(), covers_every_label_visibility_kind_and_date_role(), DAY (+19 more)
 
 ### Community 18 - "Experiment Cards"
 Cohesion: 0.11
 Nodes (28): ADR-002 Data model and source of truth (proposed), Benchmark DAT-01 (data model and sync), S-08 byte criterion (reported metric, not a gate), ADR-003 Sync engine and conflict semantics (proposed), CRY-01 Group keys and membership, MLS (RFC 9420) group keys, K-08 Revocation while a device is offline, DAT-01 increment 3 raw bench and S-08 output (+20 more)
 
 ### Community 19 - "AppError"
-Cohesion: 0.16
+Cohesion: 0.15
 Nodes (14): App, change_of(), member_name(), State, SyncReport, task_id(), AppError, Capture (+6 more)
 
 ### Community 20 - "DAT-01 Replica and Backlog"
-Cohesion: 0.10
-Nodes (6): Error, Replica, Schema, V0, V1, MAX_ROUNDS
+Cohesion: 0.08
+Nodes (9): CANARY, CLIENTS, SHARED, Error, Replica, Schema, V0, V1 (+1 more)
 
 ### Community 21 - "POL-01 Rego Oracle"
-Cohesion: 0.18
-Nodes (6): Decision, Engine, Request, input(), POLICY, RegoEngine
+Cohesion: 0.13
+Nodes (10): Decision, Engine, engines(), EXCLUDED_CATEGORIES, Request, is_view(), Oracle, input() (+2 more)
 
 ### Community 22 - "AI-01 Router"
-Cohesion: 0.12
-Nodes (14): AuditRecord, Candidate, Gateway, Meta, Refusal, CanaryForbidsCloud, LabelForbidsCloud, NeedsConsent (+6 more)
+Cohesion: 0.11
+Nodes (18): TaskResult, Validation, Failed, Valid, AuditRecord, Candidate, Gateway, Meta (+10 more)
 
 ### Community 23 - "App"
-Cohesion: 0.16
-Nodes (21): kind_of(), a_dictated_note_becomes_a_reminder_only_after_confirmation_and_survives_a_restart(), a_habit_is_proposed_when_due_accepted_with_its_evidence_and_survives_a_restart(), a_skipped_proposal_comes_back_one_interval_later(), App, buy(), Captured, envelope() (+13 more)
+Cohesion: 0.27
+Nodes (8): kind_of(), a_habit_is_proposed_when_due_accepted_with_its_evidence_and_survives_a_restart(), App, buy(), Note, note(), usable(), with_status()
 
 ### Community 24 - "slice_check.rs"
 Cohesion: 0.30
 Nodes (16): capture_text_in_circle(), act_approved(), act_default_deny(), act_withheld_approval(), at(), capture_and_review(), cited_query(), evaluate_to_policy() (+8 more)
 
 ### Community 25 - "Assist Task Contract"
-Cohesion: 0.15
-Nodes (18): Dated, Obj, ObjKind, Document, Event, Note, Task, Outcome (+10 more)
+Cohesion: 0.14
+Nodes (21): CONTRACT_VERSION, Dated, Obj, ObjKind, Document, Event, Note, Task (+13 more)
 
 ### Community 26 - "background.dart"
 Cohesion: 0.07
 Nodes (25): backgroundSync, body, callbackDispatcher, dir, init, initialize, manager, maxPlaces (+17 more)
 
 ### Community 27 - "alt_a.rs"
-Cohesion: 0.14
-Nodes (14): actor(), AltA, cuts_of(), derive(), derive_vis(), device_of(), max_stamp(), taint() (+6 more)
+Cohesion: 0.09
+Nodes (16): actor(), AltA, changed_objs(), cuts_of(), decode(), derive(), derive_vis(), device_of() (+8 more)
 
 ### Community 28 - "Gen"
 Cohesion: 0.23
 Nodes (11): CircleInfo, document(), event(), Gen, generate(), memberships(), people(), persons() (+3 more)
 
 ### Community 29 - "cry01/src/lib.rs"
-Cohesion: 0.09
-Nodes (11): DeviceKeys, Secret, Device, join_ok(), join_tag(), key_bytes(), Public, Relay (+3 more)
+Cohesion: 0.13
+Nodes (8): Device, join_ok(), join_tag(), key_bytes(), Public, Relay, Signed, verification_code()
 
 ### Community 30 - "Audit and Reminder Inspection"
 Cohesion: 0.21
@@ -335,12 +335,12 @@ Cohesion: 0.20
 Nodes (12): at(), identity_is_the_action_identity(), invalid_window_is_unrepresentable(), InvalidReminderWindow, json_roundtrip(), only_a_completed_allowed_action_is_due(), record(), record_has_no_content_fields() (+4 more)
 
 ### Community 32 - "Workflow"
-Cohesion: 0.13
-Nodes (18): Approval, BlankValue, InconsistentWorkflow, opaque_string!, non_blank(), TransitionContext, TransitionError, ApprovalMissing (+10 more)
+Cohesion: 0.11
+Nodes (19): ActionProposal, Approval, BlankValue, InconsistentWorkflow, opaque_string!, non_blank(), TransitionContext, TransitionError (+11 more)
 
 ### Community 33 - "Technical Report Vision"
-Cohesion: 0.07
-Nodes (37): Experimental release checklist, Non-negotiable gates before multi-person real data (§8.2), AR-02 Real local-first, AR-03 Deterministic convergence, AR-07 Governed agent, AR-09 Replaceable AI providers, AR-11 Data portability, R-01 CRDT + SQL + E2EE complexity unsustainable (+29 more)
+Cohesion: 0.06
+Nodes (47): Experimental release checklist, Non-negotiable gates before multi-person real data (§8.2), AR-01 Explicit domains and contracts, AR-02 Real local-first, AR-03 Deterministic convergence, AR-04 Circle boundaries enforced everywhere, AR-05 Encryption consistent with threat model, AR-07 Governed agent (+39 more)
 
 ### Community 34 - "Scorecard Workflow"
 Cohesion: 0.08
@@ -351,7 +351,7 @@ Cohesion: 0.19
 Nodes (14): Fake, nothing(), req(), cloud(), cloud_runs_only_with_consent(), local_failing(), r01_secret_with_only_cloud_stops(), r02_restricted_never_falls_back_to_cloud() (+6 more)
 
 ### Community 36 - "Cedar Engine"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (6): CedarEngine, group(), Groups, POLICIES, SCHEMA, uid()
 
 ### Community 37 - "Flutter Pubspec"
@@ -359,8 +359,8 @@ Cohesion: 0.08
 Nodes (24): dependencies, ffi, flutter, flutter_local_notifications, flutter_localizations, geolocator, native_geofence, path_provider (+16 more)
 
 ### Community 38 - "jsonl.rs"
-Cohesion: 0.19
-Nodes (17): a_missing_store_is_an_error(), append_line_creates_the_store_and_preserves_existing_lines(), ContentFreeRead, crlf_terminators_are_parsed_and_preserved_for_rewrites(), FORBIDDEN_TOKENS, JsonlReport, parse_line(), path() (+9 more)
+Cohesion: 0.18
+Nodes (18): a_missing_store_is_an_error(), append_line_creates_the_store_and_preserves_existing_lines(), content_free_reader_skips_forbidden_and_counts_refused(), ContentFreeRead, crlf_terminators_are_parsed_and_preserved_for_rewrites(), FORBIDDEN_TOKENS, JsonlReport, parse_line() (+10 more)
 
 ### Community 39 - "VOX-01 Transcript Parsing"
 Cohesion: 0.14
@@ -370,13 +370,13 @@ Nodes (18): EN_TENS, EN_UNITS, IT_TENS, IT_UNITS, ms(), parse_vosk_lines(), pars
 Cohesion: 0.36
 Nodes (14): check(), p01_member_reads_own_circle(), p02_sibling_and_parent_are_denied(), p03_nested_circles_parent_owner_descends_view_only(), p04_restricted_and_secret_only_named(), p05_discover_is_separate_from_read_and_does_not_leak(), p06_missing_unknown_or_invalid_is_deny(), p07_untrusted_mutation_needs_approval() (+6 more)
 
-### Community 41 - "ObjectHeader"
-Cohesion: 0.17
-Nodes (10): every_field_is_required(), header(), json_roundtrip(), ObjectHeader, unknown_fields_are_rejected(), ServerVisibility, EndToEndEncrypted, ServerReadable (+2 more)
+### Community 41 - "Serialize"
+Cohesion: 0.10
+Nodes (9): IdError, Malformed, WrongVersion, typed_id!, ServerVisibility, EndToEndEncrypted, ServerReadable, TransientWorker (+1 more)
 
 ### Community 42 - "Project Principles and Contributing"
-Cohesion: 0.12
-Nodes (19): AGENTS.md agent instructions, CI gate (.woodpecker/ci.yml, ci-local), iOS launch screen assets, regia_call C ABI (regia-mobile crate), Regia mobile app (MVP-1 and MVP-2), Release APK signing key kept outside repository, Shopping lists and purchase-habit proposals, CLAUDE.md (includes AGENTS.md) (+11 more)
+Cohesion: 0.11
+Nodes (22): AGENTS.md agent instructions, CI gate (.woodpecker/ci.yml, ci-local), iOS launch screen assets, regia_call C ABI (regia-mobile crate), Regia mobile app (MVP-1 and MVP-2), Release APK signing key kept outside repository, Shopping lists and purchase-habit proposals, CLAUDE.md (includes AGENTS.md) (+14 more)
 
 ### Community 43 - "Mobile Reminders Notifications"
 Cohesion: 0.07
@@ -395,16 +395,16 @@ Cohesion: 0.16
 Nodes (12): delays(), kill_after(), reopen(), resync(), s07_a_killed_process_leaves_a_whole_store(), s07_b_killed_process_leaves_a_whole_store(), s07_kill(), s12_a_two_processes_lose_nothing() (+4 more)
 
 ### Community 47 - "VOX-01 Runner and Scoring"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (5): CPUS, docker(), mem_mib(), MEMORY, Run
 
 ### Community 48 - "review.rs"
-Cohesion: 0.15
-Nodes (16): AreaFile, Args, ask_confirmation(), LineOutcome, Confirmed, NoProposal, NotApplicable, Refused (+8 more)
+Cohesion: 0.16
+Nodes (15): Args, ask_confirmation(), LineOutcome, Confirmed, NoProposal, NotApplicable, Refused, Skipped (+7 more)
 
-### Community 49 - "Risk register"
-Cohesion: 0.08
-Nodes (27): Shopping re-add proposal after three purchases, Install Regia on Android (tester guide), Local-only data, no account, no backup, allowBackup off, no sync in MVP-1, Anonymous tester questionnaire (numbers only), Purchase habit proposal (needs at least three purchases), HT-11 Regìa tried by other people for 14 days, Criteri di accettazione (+19 more)
+### Community 49 - "Install Regia on Android (tester guide)"
+Cohesion: 0.09
+Nodes (19): Shopping re-add proposal after three purchases, Install Regia on Android (tester guide), Local-only data, no account, no backup, Criteri di accettazione, HT-13 — La famiglia usa Regìa per 14 giorni, Input e prerequisiti, Limiti noti, Obiettivo (+11 more)
 
 ### Community 50 - "golden.rs"
 Cohesion: 0.42
@@ -414,56 +414,56 @@ Nodes (8): golden(), c01_r0_always_returns_a_valid_result(), c02_c03_bad_output_
 Cohesion: 0.33
 Nodes (4): Args, main(), parse_args(), parse_now()
 
-### Community 52 - "Shopping List Proposals"
-Cohesion: 0.21
-Nodes (17): a_dictated_list_is_split_on_commas_and_conjunctions(), bare(), CUES, DATE_WORDS, date_words_are_left_out_of_items(), duplicates_are_dropped_by_key(), Items, items() (+9 more)
+### Community 52 - "parts.rs"
+Cohesion: 0.10
+Nodes (35): a_dictated_list_is_split_on_commas_and_conjunctions(), bare(), CUES, DATE_WORDS, date_words_are_left_out_of_items(), duplicates_are_dropped_by_key(), Items, items() (+27 more)
 
 ### Community 53 - "Read View Decisions"
-Cohesion: 0.13
+Cohesion: 0.15
 Nodes (15): TaskStatus, Cancelled, Done, Open, other_circles_are_withheld_but_public_and_circle_are_shown(), ReadDecision, Show, Withheld (+7 more)
 
 ### Community 54 - "llm.rs"
-Cohesion: 0.16
+Cohesion: 0.17
 Nodes (10): extract_system_prompt(), messages(), parse(), PROMPT_DOC, PROMPT_VERSION, system_prompt(), TOKENS_IN, TOKENS_OUT (+2 more)
 
 ### Community 55 - "POL-01 Latency and Requests"
 Cohesion: 0.16
-Nodes (14): Role, Guest, Member, Owner, main(), workload(), Context, engines() (+6 more)
+Nodes (13): Role, Guest, Member, Owner, main(), workload(), Context, Member (+5 more)
 
 ### Community 56 - "src/family.rs"
-Cohesion: 0.06
-Nodes (22): family(), Added, CHUNK, events_of(), FAMILY, FamilyMember, FamilyStatus, MAX_INVITES (+14 more)
+Cohesion: 0.05
+Nodes (32): family(), Added, CHUNK, events_of(), FAMILY, FamilyMember, FamilyStatus, Joiner (+24 more)
 
 ### Community 57 - "examples/capture.rs"
-Cohesion: 0.23
+Cohesion: 0.21
 Nodes (10): Args, join_segments(), main(), parse_args(), read_text(), read_voice(), seg(), Segment (+2 more)
 
 ### Community 58 - "examples/verify.rs"
 Cohesion: 0.39
 Nodes (3): Args, main(), parse_args()
 
-### Community 59 - "alt_a.rs"
-Cohesion: 0.07
-Nodes (29): changed_objs(), decode(), Derived, encode(), live(), SEP, Derived, SCHEMA (+21 more)
+### Community 59 - "report.rs"
+Cohesion: 0.27
+Nodes (8): ApprovalRequirement, NotRequired, Required, at(), context(), main(), proposal(), setup_workflow()
 
 ### Community 60 - "Risk register"
 Cohesion: 0.07
-Nodes (37): AR-01 Explicit domains and contracts, AR-04 Circle boundaries enforced everywhere, AR-05 Encryption consistent with threat model, AR-06 Knowledge provenance, AR-08 Resumable workflows, AR-10 Explicit degradation, AR-12 Observability without exfiltration, AR-13 Modular evolution (+29 more)
+Nodes (37): AR-06 Knowledge provenance, AR-12 Observability without exfiltration, AR-15 Verifiable security, R-02 Revocation misses offline devices and copies, R-03 Policy applied differently across surfaces, R-04 LLM invents facts, R-05 Prompt injection triggers external action, R-06 Retry duplicates remote mutation (+29 more)
 
 ### Community 61 - "extract.rs"
-Cohesion: 0.15
-Nodes (9): hh_mm(), value, Args, ask(), main(), parse_args(), parse_offset(), review() (+1 more)
+Cohesion: 0.17
+Nodes (7): Args, ask(), main(), parse_args(), parse_offset(), review(), rfc3339()
 
 ### Community 62 - "Flutter Flow Tests"
 Cohesion: 0.06
 Nodes (24): call, Core, family, item, main, offline, ops, added (+16 more)
 
 ### Community 63 - "ShareError"
-Cohesion: 0.10
-Nodes (15): Epoch, Pending, Pulled, read(), Relay, Sealed, Seq, Token (+7 more)
+Cohesion: 0.11
+Nodes (14): Epoch, Pending, read(), Relay, Sealed, Seq, Token, ShareError (+6 more)
 
 ### Community 64 - "POL-01 Oracle Tests"
-Cohesion: 0.21
+Cohesion: 0.23
 Nodes (5): ancestors(), Ids, ids(), request(), role()
 
 ### Community 65 - "Reminder Tests"
@@ -475,60 +475,60 @@ Cohesion: 0.44
 Nodes (7): approval_from_another_circle_is_refused_leaving_the_state_unchanged(), approved_slice_records_an_allow_without_recording_content(), at(), audit(), denied_slice_never_executes_and_records_a_deny(), evaluate(), setup()
 
 ### Community 67 - "app/src/lib.rs"
-Cohesion: 0.10
-Nodes (19): Joiner, a_day_without_time_is_proposed_but_not_stored_as_a_due_date(), a_dictated_list_is_filed_after_confirmation_and_keeps_the_notes_source(), a_lost_identity_is_not_silently_replaced(), a_torn_audit_line_stops_writes_and_changes_nothing(), an_unreadable_line_stops_every_write_and_is_kept(), AUDIT, EVIDENCE_TRIPS (+11 more)
+Cohesion: 0.09
+Nodes (23): a_day_without_time_is_proposed_but_not_stored_as_a_due_date(), a_dictated_list_is_filed_after_confirmation_and_keeps_the_notes_source(), a_dictated_note_becomes_a_reminder_only_after_confirmation_and_survives_a_restart(), a_lost_identity_is_not_silently_replaced(), a_skipped_proposal_comes_back_one_interval_later(), a_torn_audit_line_stops_writes_and_changes_nothing(), an_unreadable_line_stops_every_write_and_is_kept(), AUDIT (+15 more)
 
 ### Community 68 - "body"
-Cohesion: 0.17
-Nodes (11): description, label, body, attributes, id, type, validations, description (+3 more)
+Cohesion: 0.12
+Nodes (15): Args, main(), parse_args(), description, label, value, body, attributes (+7 more)
 
 ### Community 69 - "share/src/wire.rs"
-Cohesion: 0.16
-Nodes (13): verification_code(), a_member_reads_and_verifies_and_everyone_else_is_refused(), Body, Changes, Roster, Snapshot, MAX_PLAIN, Member (+5 more)
+Cohesion: 0.13
+Nodes (14): DeviceKeys, a_member_reads_and_verifies_and_everyone_else_is_refused(), Body, Changes, Roster, Snapshot, MAX_PLAIN, Member (+6 more)
 
 ### Community 70 - "places.dart"
 Cohesion: 0.09
 Nodes (18): _add, _askName, build, _busy, createState, fences, init, initState (+10 more)
 
 ### Community 71 - "invite.rs"
-Cohesion: 0.13
-Nodes (8): app(), Join, Invite, JoinRequest, PREFIX, random_bytes(), random_secret(), secret_hash()
+Cohesion: 0.15
+Nodes (6): Invite, JoinRequest, PREFIX, random_bytes(), random_secret(), secret_hash()
 
 ### Community 72 - "Confidentiality"
-Cohesion: 0.06
-Nodes (18): CONTRACT_VERSION, DateRole, Appointment, Due, Issued, Payment, IdError, Malformed (+10 more)
+Cohesion: 0.14
+Nodes (8): ALL, Confidentiality, Circle, Public, Restricted, Secret, UnknownLabel, title()
 
 ### Community 73 - "Query Example"
-Cohesion: 0.21
-Nodes (9): Args, assertion_name(), format_locator(), load_area_names(), main(), parse_args(), Assertion, Confirmed (+1 more)
+Cohesion: 0.22
+Nodes (10): Args, assertion_name(), clock(), format_locator(), load_area_names(), main(), parse_args(), Assertion (+2 more)
 
 ### Community 74 - "Workflow Events"
 Cohesion: 0.13
 Nodes (15): WorkflowEvent, ApprovalRequired, Approved, Compensated, Completed, ContextResolved, Denied, ExecutionStarted (+7 more)
 
 ### Community 75 - "Regìa roadmap"
-Cohesion: 0.11
-Nodes (26): ADR-012 Native clients versus cross-platform, Flutter + Rust core trial (apps/mobile), regia_call JSON-in JSON-out FFI (regia-mobile), CL-01 Client comparison, Device matrix (Windows, Android, iPhone+Mac, Arch), CL-01 reduced run (MVP-1, Flutter), HT-02 CL-01 device inventory, apps/mobile/scripts/build-apk.sh Android APK build (+18 more)
+Cohesion: 0.08
+Nodes (36): ADR-012 Native clients versus cross-platform, Flutter + Rust core trial (apps/mobile), regia_call JSON-in JSON-out FFI (regia-mobile), CL-01 Client comparison, Device matrix (Windows, Android, iPhone+Mac, Arch), CL-01 reduced run (MVP-1, Flutter), allowBackup off, no sync in MVP-1, apps/mobile/scripts/build-apk.sh Android APK build (+28 more)
 
-### Community 76 - "storage"
-Cohesion: 0.22
-Nodes (9): Op, Accept, Add, Bought, Cancel, Complete, Confirm, File (+1 more)
+### Community 76 - "dat01/src/wire.rs"
+Cohesion: 0.29
+Nodes (12): Msg, Have, Ops, BINARY_TAG, compact_encoding_is_smaller_than_json(), decode(), empty_message_is_refused(), encode() (+4 more)
 
 ### Community 77 - "rust/src/lib.rs"
 Cohesion: 0.06
-Nodes (46): APP, at(), call(), captured(), error_json(), fail(), Failure, handle() (+38 more)
+Nodes (47): APP, at(), call(), captured(), error_json(), fail(), Failure, handle() (+39 more)
 
 ### Community 78 - "Norm-1 Normalisation"
 Cohesion: 0.24
 Nodes (13): core(), EN_UNITS, everything_else_keeps_its_bytes(), IT_UNITS, normalise(), number(), pm_after(), spans() (+5 more)
 
-### Community 79 - "ai01/examples/run.rs"
-Cohesion: 0.21
-Nodes (12): R0, .ID, .VERSION, arg(), detail(), main(), pct(), tag() (+4 more)
+### Community 79 - "envelope"
+Cohesion: 0.36
+Nodes (7): envelope(), is_item(), on_list(), spesa_area(), Suggestion, suggestions_in(), item_key()
 
 ### Community 80 - "examples/backlog.rs"
-Cohesion: 0.08
-Nodes (14): main(), main(), MAX_RATIO, P95_MS, report(), loc(), main(), pct() (+6 more)
+Cohesion: 0.09
+Nodes (12): main(), main(), MAX_RATIO, P95_MS, report(), loc(), main(), pct() (+4 more)
 
 ### Community 81 - "Dependabot Config"
 Cohesion: 0.14
@@ -547,24 +547,24 @@ Cohesion: 0.14
 Nodes (13): CARGO_BUILD_JOBS, CARGO_HOME, CARGO_TERM_COLOR, RUSTDOCFLAGS, steps, commands, environment, image (+5 more)
 
 ### Community 86 - "Task"
-Cohesion: 0.12
-Nodes (29): AreaError, BlankReason, NoSource, NotProposed, build_task(), canary_markers_are_refused_and_ordinary_words_are_not(), capture_text_with_source(), capture_voice_in_circle() (+21 more)
+Cohesion: 0.10
+Nodes (46): ActionDraft, ActionError, BlankValue, NoSource, AreaError, BlankReason, NoSource, NotProposed (+38 more)
 
 ### Community 87 - "AI-01 AI gateway, task router and runtime evaluation"
-Cohesion: 0.11
-Nodes (28): ADR-008 AI gateway and task router (proposed), Experiment AI-01 (R0 baseline 117/124, 0 dangerous), ADR-009 AI providers and runtimes (proposed), Experiment VOX-01 (speech-to-text), AI-01 AI gateway, task router and runtime evaluation, R0 deterministic rules baseline, TaskRequest / TaskResult versioned contract, Frozen intent extraction prompt p1 (+20 more)
+Cohesion: 0.09
+Nodes (36): ADR template, ADR-001 Shared Rust core perimeter (proposed), ADR-006 Modular monolith, storage and backend API (proposed), ADR-007 State machine and outbox vs Temporal (proposed), WF-03 workflow state machine (core/domain/src/workflow.rs), Spike WFE-01 (increment 1 withdrawn), ADR-008 AI gateway and task router (proposed), Experiment AI-01 (R0 baseline 117/124, 0 dangerous) (+28 more)
 
 ### Community 88 - "wfe01/src/lib.rs"
-Cohesion: 0.14
+Cohesion: 0.12
 Nodes (8): ExternalSimulator, OutboxRecord, ServiceOutcome, DuplicateSuccess, Failure, Success, TimedOut, WorkflowRunner
 
 ### Community 89 - "Op"
 Cohesion: 0.18
 Nodes (11): create(), main(), now_ms(), write_a(), Op, Create, Delete, Move (+3 more)
 
-### Community 90 - "HT-13 — La famiglia usa Regìa per 14 giorni"
-Cohesion: 0.25
-Nodes (8): Criteri di accettazione, HT-13 — La famiglia usa Regìa per 14 giorni, Input e prerequisiti, Limiti noti, Obiettivo, Perché serve una persona, Procedura, Questionario (anonimo)
+### Community 90 - "PolicyVersion"
+Cohesion: 0.27
+Nodes (3): BlankPolicyVersion, PolicyVersion, String
 
 ### Community 91 - "Experiment Issue Template"
 Cohesion: 0.17
@@ -574,9 +574,13 @@ Nodes (11): label, placeholder, body, attributes, id, type, validations, descrip
 Cohesion: 0.17
 Nodes (11): description, label, body, attributes, id, type, validations, description (+3 more)
 
+### Community 93 - "SourceKind"
+Cohesion: 0.33
+Nodes (6): SourceKind, Email, Image, Pdf, Text, Voice
+
 ### Community 94 - "POL-01 Actions"
-Cohesion: 0.11
-Nodes (13): Action, .ALL, Create, Delete, Discover, Execute, Export, Read (+5 more)
+Cohesion: 0.17
+Nodes (10): Action, .ALL, Create, Delete, Discover, Execute, Export, Read (+2 more)
 
 ### Community 95 - "tests/family.rs"
 Cohesion: 0.17
@@ -586,17 +590,13 @@ Nodes (25): a_concurrent_change_is_resolved_by_relay_order_and_shown(), a_family
 Cohesion: 0.18
 Nodes (10): label, body, attributes, id, type, validations, description, labels (+2 more)
 
-### Community 97 - "examples/audit.rs"
-Cohesion: 0.48
-Nodes (3): Args, main(), parse_args()
-
 ### Community 98 - "HT-12 — Mettere in funzione il relay della famiglia"
 Cohesion: 0.20
 Nodes (10): Comandi, Criteri di accettazione, Dove finisce il risultato, Evidenze da conservare, HT-12 — Mettere in funzione il relay della famiglia, Input e prerequisiti, Obiettivo, Perché serve una persona (+2 more)
 
 ### Community 99 - "CRY-01 results — reduced run for MVP-3 (2026-12-14)"
-Cohesion: 0.25
-Nodes (7): Cases, CRY-01 results — reduced run for MVP-3 (2026-12-14), Effect, Gate, Library facts, Metrics, Setup
+Cohesion: 0.20
+Nodes (9): ADR-004 Key lifecycle, E2EE and MLS (proposed), Spike CRY-01 (group keys, planned), Cases, CRY-01 results — reduced run for MVP-3 (2026-12-14), Effect, Gate, Library facts, Metrics (+1 more)
 
 ### Community 100 - "Dependency Review Workflow"
 Cohesion: 0.20
@@ -610,9 +610,9 @@ Nodes (8): S-08 small backlog tests, DAT-01 increment 4 test run, Hybrid logical
 Cohesion: 0.39
 Nodes (5): POL-01 raw latency output, Cedar policy engine (cedar-policy 4.14.1), Hand-written policy oracle (differential fixture), POL-01 results, Rego via regorus 0.15.0
 
-### Community 104 - "Timestamp"
-Cohesion: 0.25
-Nodes (15): propose_area(), Timestamp, area_assignment_rejects_a_proposal_without_a_source_and_a_blank_reason(), capture_into_a_chosen_circle_keeps_the_citation(), capture_locator_counts_characters_not_bytes(), capture_refuses_blank_and_canary_text(), capture_text(), capture_yields_a_proposed_task_with_a_citation_and_no_area() (+7 more)
+### Community 104 - "in-docker.sh"
+Cohesion: 0.67
+Nodes (5): in_container(), MSYS_NO_PATHCONV, runner(), in-docker.sh script, sync_inputs()
 
 ### Community 105 - "Markdownlint Config"
 Cohesion: 0.20
@@ -623,8 +623,8 @@ Cohesion: 0.32
 Nodes (9): at(), context(), Ledger, proposal(), ready(), repeated_approval_and_completion_events_are_refused(), Setup, w03_retry_after_reconciliation_keeps_one_effect() (+1 more)
 
 ### Community 107 - "cry01/tests/cases.rs"
-Cohesion: 0.25
-Nodes (9): family(), k01_k02_every_member_reads_and_a_stranger_does_not(), k02_an_unknown_author_or_a_forged_body_is_refused(), k03_k07_a_new_device_reads_later_data_and_needs_a_snapshot_for_earlier_data(), k04_k08_k11_a_removed_member_gets_nothing_new_and_is_refused_but_keeps_copies(), k09_k10_a_key_backup_reads_old_copies_only_and_a_lost_device_rejoins_from_a_snapshot(), metrics_at_two_and_five_members(), RUNS (+1 more)
+Cohesion: 0.22
+Nodes (11): verification_code(), family(), k01_k02_every_member_reads_and_a_stranger_does_not(), k02_an_unknown_author_or_a_forged_body_is_refused(), k02_joining_needs_the_pairing_secret_and_a_matching_verification_code(), k03_k07_a_new_device_reads_later_data_and_needs_a_snapshot_for_earlier_data(), k04_k08_k11_a_removed_member_gets_nothing_new_and_is_refused_but_keeps_copies(), k09_k10_a_key_backup_reads_old_copies_only_and_a_lost_device_rejoins_from_a_snapshot() (+3 more)
 
 ### Community 108 - "r3.rs"
 Cohesion: 0.09
@@ -643,16 +643,16 @@ Cohesion: 0.31
 Nodes (12): a_regular_habit_is_proposed_one_interval_after_the_last_trip(), a_skip_moves_the_next_proposal_and_an_older_skip_does_not(), day(), Habit, MIN_TRIPS, next_due(), on(), RULES (+4 more)
 
 ### Community 112 - "due.rs"
-Cohesion: 0.24
-Nodes (12): TaskType, IntentExtraction, dated(), Due, Ask, At, Day, Nothing (+4 more)
+Cohesion: 0.15
+Nodes (14): dated(), Due, Ask, At, Day, Nothing, hh_mm(), iso_date() (+6 more)
 
 ### Community 113 - "family.dart"
 Cohesion: 0.08
 Nodes (20): _approve, _ask, build, _busy, _check, _create, createState, family (+12 more)
 
 ### Community 114 - "wfe01/tests/cases.rs"
-Cohesion: 0.13
-Nodes (20): ActionProposal, ApprovalRequirement, NotRequired, Required, Payload, at(), context(), main() (+12 more)
+Cohesion: 0.28
+Nodes (11): Payload, at(), context(), proposal(), setup_workflow(), w01_crash_resume(), w02_timeout_outcome_unknown_reconciled(), w03_retry_keeps_one_effect() (+3 more)
 
 ### Community 115 - "contact_links"
 Cohesion: 0.33
@@ -662,13 +662,13 @@ Nodes (5): blank_issues_enabled, contact_links, about, name, url
 Cohesion: 0.23
 Nodes (3): add_tokens(), content(), Mistral
 
-### Community 117 - "score.rs"
-Cohesion: 0.19
-Nodes (13): Expect, Golden, TaskResult, Validation, Failed, Valid, dangerous(), date_keys() (+5 more)
+### Community 117 - "ai01/examples/run.rs"
+Cohesion: 0.13
+Nodes (21): R0, .ID, .VERSION, arg(), detail(), main(), pct(), tag() (+13 more)
 
-### Community 118 - "Object"
-Cohesion: 0.11
-Nodes (20): Envelope, non_blank(), Object, Area, Circle, Document, Event, Membership (+12 more)
+### Community 118 - "SchemaError"
+Cohesion: 0.23
+Nodes (10): non_blank(), RawEnvelope, SchemaError, AreaSelfParent, Blank, EndsBeforeStart, ProposedAreaWithoutSource, SelfParent (+2 more)
 
 ### Community 119 - "setup.sh"
 Cohesion: 0.53
@@ -678,9 +678,9 @@ Nodes (5): check(), fetch(), MSYS_NO_PATHCONV, setup.sh script, tree_sha()
 Cohesion: 0.25
 Nodes (9): arg(), main(), pct(), check_wav_format(), sha256_hex(), wav_duration_ms(), only_16_khz_mono_pcm16_is_accepted(), transcript_schema_is_strict_and_hashes_are_hex() (+1 more)
 
-### Community 126 - "duration"
-Cohesion: 0.36
-Nodes (3): now(), reminder_scripts_get_the_expected_instant(), scripts()
+### Community 126 - "DateRole"
+Cohesion: 0.40
+Nodes (5): DateRole, Appointment, Due, Issued, Payment
 
 ### Community 127 - "normalize"
 Cohesion: 0.29
@@ -691,28 +691,28 @@ Cohesion: 0.10
 Nodes (14): PlaceError, RegiaError, addPlace, enterText, FakePhone, main, names, pump (+6 more)
 
 ### Community 135 - "storage"
-Cohesion: 0.70
-Nodes (3): Storage, storage(), write_atomic()
+Cohesion: 0.38
+Nodes (5): Storage, new_item(), read_jsonl(), storage(), write_atomic()
 
 ## Knowledge Gaps
-- **542 isolated node(s):** `Blank`, `Serialise`, `regia-spike-cry01`, `BlankReason`, `NoSource` (+537 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1036 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **548 isolated node(s):** `regia`, `dir`, `startError`, `reminders`, `seen` (+543 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1050 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **19 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Timestamp` connect `Timestamp` to `Slice and Fingerprint Tests`, `Act and Reminders Example`, `Audit Events`, `domain/src/lib.rs`, `Synthetic Store Verification`, `synthetic.rs`, `AppError`, `App`, `slice_check.rs`, `Gen`, `Audit and Reminder Inspection`, `Reminder Records`, `Workflow`, `jsonl.rs`, `Workflow Tests`, `reminders.rs`, `src/family.rs`, `examples/capture.rs`, `extract.rs`, `Reminder Tests`, `Domain Slice Tests`, `app/src/lib.rs`, `share/src/wire.rs`, `Task`, `idempotency.rs`, `wfe01/tests/cases.rs`?**
-  _High betweenness centrality (0.067) - this node is a cross-community bridge._
+- **Why does `Regìa roadmap` connect `Regìa roadmap` to `Technical Report Vision`, `CRY-01 results — reduced run for MVP-3 (2026-12-14)`, `Project Principles and Contributing`, `Collaborator Handbook and Tasks`, `AI-01 AI gateway, task router and runtime evaluation`, `Risk register`?**
+  _High betweenness centrality (0.079) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `Timestamp` (e.g. with `.assign()` and `.share()`) actually correct?**
   _`Timestamp` has 11 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Blank`, `Serialise`, `regia-spike-cry01` to the rest of the system?**
-  _542 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `Slice and Fingerprint Tests` be split into smaller, more focused modules?**
-  _Cohesion score 0.11538461538461539 - nodes in this community are weakly interconnected._
-- **Why does `Collaborator handbook` connect `Collaborator Handbook and Tasks` to `POL-01 Results`, `Project Principles and Contributing`, `Regìa roadmap`, `Architecture Decision Records index`, `Risk register`, `AI-01 AI gateway, task router and runtime evaluation`?**
-  _High betweenness centrality (0.057) - this node is a cross-community bridge._
+- **What connects `regia`, `dir`, `startError` to the rest of the system?**
+  _548 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `relay/src/lib.rs` be split into smaller, more focused modules?**
-  _Cohesion score 0.11688311688311688 - nodes in this community are weakly interconnected._
-- **Why does `Confidentiality` connect `Confidentiality` to `AI-01 Routing Tests`, `ObjectHeader`, `domain/src/lib.rs`, `r3.rs`, `DAT-01 Sync Scenarios`, `Synthetic Store Verification`, `due.rs`, `synthetic.rs`, `golden.rs`, `examples/backlog.rs`, `Read View Decisions`, `Task`, `score.rs`, `slice_check.rs`, `Assist Task Contract`, `AI-01 Router`, `Gen`, `POL-01 Actions`?**
-  _High betweenness centrality (0.053) - this node is a cross-community bridge._
+  _Cohesion score 0.0776255707762557 - nodes in this community are weakly interconnected._
+- **Why does `Confidentiality` connect `Confidentiality` to `AI-01 Routing Tests`, `domain/src/lib.rs`, `r3.rs`, `DAT-01 Sync Scenarios`, `Synthetic Store Verification`, `due.rs`, `ObjectHeader`, `synthetic.rs`, `golden.rs`, `examples/backlog.rs`, `Read View Decisions`, `Task`, `ai01/examples/run.rs`, `slice_check.rs`, `Assist Task Contract`, `AI-01 Router`, `POL-01 Rego Oracle`, `Gen`?**
+  _High betweenness centrality (0.077) - this node is a cross-community bridge._
+- **Should `Act and Reminders Example` be split into smaller, more focused modules?**
+  _Cohesion score 0.10365853658536585 - nodes in this community are weakly interconnected._
+- **Why does `Collaborator handbook` connect `Collaborator Handbook and Tasks` to `POL-01 Results`, `Project Principles and Contributing`, `Regìa roadmap`, `Install Regia on Android (tester guide)`, `AI-01 AI gateway, task router and runtime evaluation`?**
+  _High betweenness centrality (0.067) - this node is a cross-community bridge._

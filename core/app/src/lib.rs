@@ -735,6 +735,46 @@ fn is_item(t: &Task, spesa: Option<AreaId>) -> bool {
     spesa.is_some() && t.header.area.as_ref().map(|a| a.value) == spesa
 }
 
+/// One part of a sentence that says several things, and the other member it names, if exactly one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SplitPart {
+    /// Verbatim stretch of the input; capture it on its own to review it.
+    pub text: String,
+    /// The member named in it: person id, name and the words as written. Never set for a shopping list.
+    pub assignee: Option<(String, String, String)>,
+}
+
+impl App {
+    /// Reads a sentence as one or more parts (`parts-1`), nothing stored. Each part goes through [`App::capture`]
+    /// like a note typed on its own, so every one is confirmed by the person.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Capture`] for a blank note or a canary marker, before anything is split or written.
+    pub fn split_note(&self, text: &str, now: OffsetDateTime) -> Result<Vec<SplitPart>, AppError> {
+        if text.trim().is_empty() {
+            return Err(CaptureError::BlankText.into());
+        }
+        if has_canary(text) {
+            return Err(CaptureError::CanaryInput.into());
+        }
+        let members: Vec<FamilyMember> = self
+            .family()?
+            .map(|f| f.members.into_iter().filter(|m| !m.me).collect())
+            .unwrap_or_default();
+        let names: Vec<String> = members.iter().map(|m| m.name.clone()).collect();
+        Ok(regia_assist::parts::split_parts(text, &names, now)
+            .into_iter()
+            .map(|p| SplitPart {
+                assignee: p
+                    .assignee
+                    .map(|(i, words)| (members[i].person.clone(), members[i].name.clone(), words)),
+                text: p.text,
+            })
+            .collect())
+    }
+}
+
 /// Items typed or dictated into the list's own box ("latte, pane e uova"): no cue needed, and every word is kept,
 /// because nobody reviews them before they are on the list.
 #[must_use]

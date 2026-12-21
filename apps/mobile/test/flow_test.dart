@@ -95,6 +95,24 @@ class FakeCore {
         ok = notes.where((n) => n['due_confirmed'] == true).toList();
       case 'list':
         ok = shop;
+      case 'split_note':
+        final names = [
+          for (final m in (family?['members'] as List? ?? const []))
+            if ((m as Map)['me'] != true) m['name'] as String,
+        ];
+        ok = [
+          for (final t in (r['text'] as String).split(', '))
+            {
+              'text': t,
+              'assignee': names.any(t.contains)
+                  ? {
+                      'person': 'p${names.indexWhere(t.contains) + 1}',
+                      'name': names.firstWhere(t.contains),
+                      'evidence': names.firstWhere(t.contains),
+                    }
+                  : null,
+            },
+        ];
       case 'split_items':
         ok = (r['text'] as String)
             .split(RegExp(r'[,]|\se\s'))
@@ -333,6 +351,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nessuna nota aperta.'), findsOneWidget);
     expect(scheduled.last, isEmpty);
+  });
+
+  testWidgets('one sentence with several things is confirmed together', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Io', 'Marco']);
+    await pumpApp(tester, core);
+    await tester.enterText(
+      find.byType(TextField),
+      'Chiamare il dentista domani alle 10, Comprare latte e pane',
+    );
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+    expect(find.text('Ho letto 2 cose'), findsOneWidget);
+    expect(find.text('Spesa: latte, pane'), findsOneWidget);
+    expect(core.shop, isEmpty, reason: 'nothing is listed before Conferma');
+
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(core.shop.map((i) => i['text']), ['latte', 'pane']);
+    expect(core.notes.where((n) => n['due_confirmed'] == true), hasLength(1));
   });
 
   testWidgets('a dictated list is filed only after the person confirms it', (

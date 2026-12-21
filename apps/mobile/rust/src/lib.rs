@@ -5,7 +5,7 @@
 //! the two symbols with `dart:ffi`.
 //!
 //! Request: `{"op": "open" | "capture" | "confirm" | "cancel" | "complete" | "notes" | "reminders" | "list" |
-//! "split_items" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
+//! "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
 //! "accept_suggestion" | "skip_suggestion" | "family" | "create_family" | "invite" | "join_family" |
 //! "pending_members" | "approve_member" | "remove_member" | "leave_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
 //! Nothing is logged: a note's text crosses this boundary only inside the response to the call that asked for it.
@@ -58,6 +58,10 @@ enum Request {
     List,
     SplitItems {
         text: String,
+    },
+    SplitNote {
+        text: String,
+        now: String,
     },
     FileToList {
         id: String,
@@ -172,6 +176,18 @@ fn run(req: Request) -> Result<Value, Failure> {
         Request::Reminders { now } => notes(&app.reminders(at(&now)?).map_err(|e| fail(&e))?),
         Request::List => notes(&app.list().map_err(|e| fail(&e))?),
         Request::SplitItems { text } => json!(split_items(&text)),
+        Request::SplitNote { text, now } => json!(
+            app.split_note(&text, at(&now)?)
+                .map_err(|e| fail(&e))?
+                .iter()
+                .map(|p| json!({
+                    "text": p.text,
+                    "assignee": p.assignee.as_ref().map(|(person, name, words)| json!({
+                        "person": person, "name": name, "evidence": words,
+                    })),
+                }))
+                .collect::<Vec<_>>()
+        ),
         Request::FileToList { id, items, now } => notes(
             &app.file_to_list(&id, &items, at(&now)?)
                 .map_err(|e| fail(&e))?,
@@ -441,6 +457,18 @@ mod tests {
 
         let canary = call(&json!({"op": "capture", "text": "CANARY-1-2", "now": now}));
         assert_eq!(canary["error"]["kind"], "canary");
+        let split = call(&json!({
+            "op": "split_note",
+            "text": "Chiamare il dentista domani alle dieci, compra latte e pane",
+            "now": now,
+        }));
+        assert_eq!(split["ok"].as_array().unwrap().len(), 2);
+        assert_eq!(split["ok"][1]["text"], "compra latte e pane");
+        assert_eq!(split["ok"][1]["assignee"], Value::Null);
+        assert_eq!(
+            call(&json!({"op": "split_note", "text": "CANARY-1-2", "now": now}))["error"]["kind"],
+            "canary"
+        );
         assert_eq!(
             call(&json!({"op": "capture", "text": "x", "now": "ieri"}))["error"]["kind"],
             "bad_request"
