@@ -10,7 +10,7 @@ publish.workspace = true
 
 [dependencies]
 axum = "0.8"
-base64 = "0.22"
+base64 = "0.23"
 regia-domain = { path = "../../core/domain", version = "0.0.0" }
 regia-share = { path = "../../core/share", version = "0.0.0" }
 rusqlite = { version = "=0.44.0", features = ["bundled"] }
