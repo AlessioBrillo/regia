@@ -491,7 +491,7 @@ void main() {
       ),
     );
     expect(find.text('Benvenuto in Regìa'), findsOneWidget);
-    expect(find.textContaining('nessun backup'), findsOneWidget);
+    expect(find.textContaining('backup cifrato'), findsOneWidget);
     expect(find.textContaining('salute, minori'), findsOneWidget);
 
     await tester.tap(find.text('Ho capito'));

@@ -274,6 +274,26 @@ String _native(String request) {
   }
 }
 
+/// The state of the encrypted backup.
+class BackupStatus {
+  BackupStatus({required this.setUp, required this.confirmed, this.last});
+
+  factory BackupStatus.fromJson(Map<String, dynamic> j) => BackupStatus(
+    setUp: j['set_up'] as bool,
+    confirmed: j['confirmed'] as bool,
+    last: j['last'] == null ? null : DateTime.parse(j['last'] as String),
+  );
+
+  /// A recovery key exists.
+  final bool setUp;
+
+  /// The person typed its code back, so backups are allowed.
+  final bool confirmed;
+
+  /// The last backup the person saved.
+  final DateTime? last;
+}
+
 class Regia {
   /// [call] takes a JSON request and returns the JSON response; tests pass a fake. [slowCall] serves the requests
   /// that wait on the network.
@@ -437,6 +457,27 @@ class Regia {
   Future<SyncReport> syncFamily() async => SyncReport.fromJson(
     await _wait({'op': 'sync', 'now': _nowText}) as Map<String, dynamic>,
   );
+
+  BackupStatus backupStatus() => BackupStatus.fromJson(
+    _send({'op': 'backup_status'}) as Map<String, dynamic>,
+  );
+
+  /// A new recovery code, to show once and never keep.
+  String backupSetup() => _send({'op': 'backup_setup'}) as String;
+
+  /// Allows backups when [code] is the one just made.
+  void backupConfirm(String code) =>
+      _send({'op': 'backup_confirm', 'code': code});
+
+  /// Writes the sealed backup to [path].
+  void backupTo(String path) => _send({'op': 'backup_to', 'path': path});
+
+  /// The file is where the person wants it: this is the last backup.
+  void backupSaved() => _send({'op': 'backup_saved', 'now': _nowText});
+
+  /// Restores the backup at [path] into an empty store.
+  void restore(String path, String code) =>
+      _send({'op': 'restore', 'path': path, 'code': code});
 
   List<Note> notes() => _list(_send({'op': 'notes'}));
 

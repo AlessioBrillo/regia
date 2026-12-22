@@ -78,9 +78,9 @@
     "semantic_hash": "2ecd06ed6677d3e33a9fef16ba909ef2"
   },
   "Cargo.toml": {
-    "mtime": 1797266257.3640459,
-    "seen": 1797363517.1343114,
-    "ast_hash": "834975e5a2069b1c1497070d4dffe295",
+    "mtime": 1797891599.3285205,
+    "seen": 1797971367.6489923,
+    "ast_hash": "197036fa0058514be189d667b8310e30",
     "semantic_hash": ""
   },
   "apps/mobile/analysis_options.yaml": {
@@ -144,15 +144,15 @@
     "semantic_hash": "748d701e783e68faf618c00464257a19"
   },
   "apps/mobile/lib/main.dart": {
-    "mtime": 1797883037.3564358,
-    "seen": 1797883055.8618414,
-    "ast_hash": "e6e974856b173018370e807755ae092b",
+    "mtime": 1797968940.2848303,
+    "seen": 1797971367.6489923,
+    "ast_hash": "999a03baa885b1e977ac68c46d4f8636",
     "semantic_hash": ""
   },
   "apps/mobile/lib/regia.dart": {
-    "mtime": 1797881346.4462004,
-    "seen": 1797883055.8618414,
-    "ast_hash": "be091f4b1c2c920e198af67fcbfb7e33",
+    "mtime": 1797968906.7368186,
+    "seen": 1797971367.6489923,
+    "ast_hash": "cd15372472cf9798329f0a4566af00e3",
     "semantic_hash": ""
   },
   "apps/mobile/lib/reminders.dart": {
@@ -162,9 +162,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/pubspec.yaml": {
-    "mtime": 1797365629.9678488,
-    "seen": 1797695533.97073,
-    "ast_hash": "0ccd9e5a7cc0cdb004a3b9a54403a8f2",
+    "mtime": 1797969621.0960236,
+    "seen": 1797971367.6489923,
+    "ast_hash": "c8f3ea118ac8fb7cd02bb7fc4b1355a6",
     "semantic_hash": ""
   },
   "apps/mobile/rust/Cargo.toml": {
@@ -174,9 +174,9 @@
     "semantic_hash": "99d3e170c3bb278ac11e8023ff5cad01"
   },
   "apps/mobile/rust/src/lib.rs": {
-    "mtime": 1797880702.9721234,
-    "seen": 1797883055.8618414,
-    "ast_hash": "e66deab6d1d452ee20f97fda559f538f",
+    "mtime": 1797968855.1308856,
+    "seen": 1797971367.6489923,
+    "ast_hash": "b3398ff6f585ec2475a5b54ab32fba69",
     "semantic_hash": ""
   },
   "apps/mobile/scripts/build-apk.sh": {
@@ -198,9 +198,9 @@
     "semantic_hash": "5d80d921b7a820cfcabd2c3c2b77cc28"
   },
   "apps/mobile/test/flow_test.dart": {
-    "mtime": 1797883037.4249911,
-    "seen": 1797883055.8618414,
-    "ast_hash": "36116234d479951eb77044fe03506133",
+    "mtime": 1797968940.2860684,
+    "seen": 1797971367.6489923,
+    "ast_hash": "e1a9f1688bea6c9ca11a15bea983c410",
     "semantic_hash": ""
   },
   "core/app/Cargo.toml": {
@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "core/app/src/lib.rs": {
-    "mtime": 1797881690.4462502,
-    "seen": 1797883055.8628373,
-    "ast_hash": "f1b59f4aa0a0352ad108daa312d0eff8",
+    "mtime": 1797968261.924363,
+    "seen": 1797971367.6489923,
+    "ast_hash": "645ca2996f6f35b8842b831cc2173ea1",
     "semantic_hash": ""
   },
   "core/assist/Cargo.toml": {
@@ -240,8 +240,8 @@
     "semantic_hash": "56e1701f861e83daf089e095ceb05d69"
   },
   "core/assist/src/lib.rs": {
-    "mtime": 1797880681.9603364,
-    "seen": 1797883055.8628373,
+    "mtime": 1797886657.6213598,
+    "seen": 1797971367.6489923,
     "ast_hash": "880c83d28cd5213f879f029ac5c22ec7",
     "semantic_hash": ""
   },
@@ -768,9 +768,9 @@
     "semantic_hash": "3ff93133778065c5b7b9396d5408d00f"
   },
   "spikes/dat01/Cargo.toml": {
-    "mtime": 1797697905.2183394,
-    "seen": 1797883055.8628373,
-    "ast_hash": "68aa0bcfde50fbb5b1f8e2368572abfa",
+    "mtime": 1797891599.3285205,
+    "seen": 1797971367.6495316,
+    "ast_hash": "e23f6ed32ef1fb2f9ff153e84b26af1a",
     "semantic_hash": ""
   },
   "spikes/dat01/examples/backlog.rs": {
@@ -870,9 +870,9 @@
     "semantic_hash": "31ec78e38e17a6f63d8ad1d17ebaa64b"
   },
   "spikes/pol01/Cargo.toml": {
-    "mtime": 1797697905.220857,
-    "seen": 1797883055.8628373,
-    "ast_hash": "4429aab310f2bc714e27ffc08c3ac7ad",
+    "mtime": 1797891599.3295207,
+    "seen": 1797971367.6495316,
+    "ast_hash": "744dbf505fba434c362b603214752d3a",
     "semantic_hash": ""
   },
   "spikes/pol01/examples/latency.rs": {
@@ -954,10 +954,10 @@
     "semantic_hash": "b2fa56c842c6d61ea25236bfef95280d"
   },
   "spikes/vox01/src/lib.rs": {
-    "mtime": 1796728957.1742587,
-    "seen": 1797082577.0099456,
-    "ast_hash": "476cb262d5f7916e80447aceba1e2d9f",
-    "semantic_hash": "476cb262d5f7916e80447aceba1e2d9f"
+    "mtime": 1797891599.3295207,
+    "seen": 1797971367.6495316,
+    "ast_hash": "ecd8e4f9bc70183b8cca756b414ef72b",
+    "semantic_hash": ""
   },
   "spikes/vox01/tests/fixtures/whisper.json": {
     "mtime": 1796617314.0252614,
@@ -1032,10 +1032,10 @@
     "semantic_hash": "f054ba9b8341ce816832ff5b42f7d5c6"
   },
   "README.md": {
-    "mtime": 1796999763.5189211,
-    "seen": 1797082577.0099456,
-    "ast_hash": "9b2201fe54aa1f78e44f3afe0c2cc773",
-    "semantic_hash": "9b2201fe54aa1f78e44f3afe0c2cc773"
+    "mtime": 1797887317.0183742,
+    "seen": 1797971367.6495316,
+    "ast_hash": "3d7b7e91826ce2bad08ab0780c0a1fa7",
+    "semantic_hash": ""
   },
   "SECURITY.md": {
     "mtime": 1794068132.186548,
@@ -1050,10 +1050,10 @@
     "semantic_hash": "1f071770b984df8d1f437bb343f994c4"
   },
   "apps/mobile/README.md": {
-    "mtime": 1797061556.4704924,
-    "seen": 1797082577.0099456,
-    "ast_hash": "78ede791b4768bd08eed6a0c00f44d65",
-    "semantic_hash": "78ede791b4768bd08eed6a0c00f44d65"
+    "mtime": 1797969601.378342,
+    "seen": 1797971367.6495316,
+    "ast_hash": "c38be457517988336fe19de56c30685f",
+    "semantic_hash": ""
   },
   "apps/mobile/ios/Runner/Assets.xcassets/LaunchImage.imageset/README.md": {
     "mtime": 1797002749.2204635,
@@ -1320,9 +1320,9 @@
     "semantic_hash": "25bda7551ac7cfb1665d19182a87ef9b"
   },
   "docs/handbook/install-android.md": {
-    "mtime": 1797266257.40199,
-    "seen": 1797363517.1343114,
-    "ast_hash": "15e7b993f4d79591251a893c1b0f5583",
+    "mtime": 1797969601.3803618,
+    "seen": 1797971367.6495316,
+    "ast_hash": "d049ebc3918e25900eb024362b3dd244",
     "semantic_hash": ""
   },
   "docs/handbook/paper.md": {
@@ -1392,16 +1392,16 @@
     "semantic_hash": "66b8a8cde50218452eaa6b72e0bd15bb"
   },
   "docs/handbook/tasks/HT-10-mvp-daily-use.md": {
-    "mtime": 1797002749.2290144,
-    "seen": 1797082577.0099456,
-    "ast_hash": "a820a24c9a4081c273e74ef196d36339",
-    "semantic_hash": "a820a24c9a4081c273e74ef196d36339"
+    "mtime": 1797969601.3813634,
+    "seen": 1797971367.6495316,
+    "ast_hash": "59e19455e18e09436dd2324e8082daa8",
+    "semantic_hash": ""
   },
   "docs/handbook/tasks/HT-11-tester-trial.md": {
-    "mtime": 1797009300.5569422,
-    "seen": 1797082577.0099456,
-    "ast_hash": "ffe08d731d3fcf92a9217bde45b5f4b4",
-    "semantic_hash": "ffe08d731d3fcf92a9217bde45b5f4b4"
+    "mtime": 1797969601.3829234,
+    "seen": 1797971367.6495316,
+    "ast_hash": "9abc994ca5f34307c6c4c1cf9aea4b2d",
+    "semantic_hash": ""
   },
   "docs/release-checklist.md": {
     "mtime": 1794069362.473003,
@@ -1416,21 +1416,21 @@
     "semantic_hash": "0eb3a24089d28eb9a8c9f2854d191bdb"
   },
   "docs/risk-register.md": {
-    "mtime": 1797363577.7987797,
-    "seen": 1797364012.4827268,
-    "ast_hash": "542e2b04a462be1c5199eab51cd08186",
+    "mtime": 1797969606.5245802,
+    "seen": 1797971367.6495316,
+    "ast_hash": "51e86fb2f842cf8ab69e2590d57f44b1",
     "semantic_hash": ""
   },
   "docs/roadmap.md": {
-    "mtime": 1797883046.3663962,
-    "seen": 1797883055.8633492,
-    "ast_hash": "316308975bd46f8b07990facda7d08aa",
+    "mtime": 1797969614.8582847,
+    "seen": 1797971367.6495316,
+    "ast_hash": "e5f88f9dda9afa938efe77d6c19febf0",
     "semantic_hash": ""
   },
   "docs/threat-model/README.md": {
-    "mtime": 1797363577.800788,
-    "seen": 1797364012.4827268,
-    "ast_hash": "1f95a38ccd2ea2f13d92fbcb9684a3a1",
+    "mtime": 1797969606.5265775,
+    "seen": 1797971367.6495316,
+    "ast_hash": "684b559d2d17747dd7324e99f3d80d33",
     "semantic_hash": ""
   },
   "docs/vision/technical-report-v1.0.it.md": {
@@ -1602,9 +1602,9 @@
     "semantic_hash": ""
   },
   "backend/relay/Cargo.toml": {
-    "mtime": 1797266257.377536,
-    "seen": 1797363517.1343114,
-    "ast_hash": "b619e5c5f3e5930aa94512b199058f4d",
+    "mtime": 1797892469.8070197,
+    "seen": 1797971367.6489923,
+    "ast_hash": "bec8eea24d49a97472260ee1950bd06d",
     "semantic_hash": ""
   },
   "backend/relay/src/lib.rs": {
@@ -1632,9 +1632,9 @@
     "semantic_hash": ""
   },
   "core/share/Cargo.toml": {
-    "mtime": 1797266257.3875396,
-    "seen": 1797363517.1343114,
-    "ast_hash": "ea113d3398cd241ab10afb42392d3f20",
+    "mtime": 1797892469.8070197,
+    "seen": 1797971367.6495316,
+    "ast_hash": "a7e2313f1845073c4342c36a32428bd7",
     "semantic_hash": ""
   },
   "core/share/src/client.rs": {
@@ -1656,9 +1656,9 @@
     "semantic_hash": ""
   },
   "core/share/src/lib.rs": {
-    "mtime": 1797266257.3913326,
-    "seen": 1797363517.1343114,
-    "ast_hash": "c1942f95d6241bc21df8e105bcb2b890",
+    "mtime": 1797968173.0087812,
+    "seen": 1797971367.6495316,
+    "ast_hash": "de995523350c3844af4f8f715e860060",
     "semantic_hash": ""
   },
   "core/share/src/wire.rs": {
@@ -1680,9 +1680,9 @@
     "semantic_hash": ""
   },
   "docs/handbook/tasks/HT-13-family-trial.md": {
-    "mtime": 1797266257.4025328,
-    "seen": 1797363517.1343114,
-    "ast_hash": "9dc511e741598de766f195bd3a747aac",
+    "mtime": 1797969601.3841112,
+    "seen": 1797971367.6495316,
+    "ast_hash": "5fb76c95132f33bd6fa628e1e17106eb",
     "semantic_hash": ""
   },
   "docs/handbook/tasks/HT-14-always-on.md": {
@@ -1722,8 +1722,8 @@
     "semantic_hash": ""
   },
   "core/assist/src/parts.rs": {
-    "mtime": 1797882255.72952,
-    "seen": 1797883055.8628373,
+    "mtime": 1797886657.622331,
+    "seen": 1797971367.6489923,
     "ast_hash": "36c6cb8785b0f21695bf9289d4ba9ab3",
     "semantic_hash": ""
   },
@@ -1731,6 +1731,42 @@
     "mtime": 1797832358.4857676,
     "seen": 1797883055.8633492,
     "ast_hash": "396dd033dab0059c2662634ff44f248c",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/backup.dart": {
+    "mtime": 1797969752.2738128,
+    "seen": 1797971367.6489923,
+    "ast_hash": "addf333718f498945dea12c93f9d6ee6",
+    "semantic_hash": ""
+  },
+  "apps/mobile/lib/onboarding.dart": {
+    "mtime": 1797968919.7159195,
+    "seen": 1797971367.6489923,
+    "ast_hash": "64aefacf51eca2bcaba64063adf87b66",
+    "semantic_hash": ""
+  },
+  "apps/mobile/test/backup_test.dart": {
+    "mtime": 1797971076.8085902,
+    "seen": 1797971367.6489923,
+    "ast_hash": "8a849668d0eb2b048377a98cf9317257",
+    "semantic_hash": ""
+  },
+  "core/app/src/backup.rs": {
+    "mtime": 1797968855.1275485,
+    "seen": 1797971367.6489923,
+    "ast_hash": "b32058e53117e6eef40a9e53f7e6b8c6",
+    "semantic_hash": ""
+  },
+  "core/app/tests/backup.rs": {
+    "mtime": 1797968855.1295657,
+    "seen": 1797971367.6489923,
+    "ast_hash": "52fee1f58d5067486ee4b478a84fde2a",
+    "semantic_hash": ""
+  },
+  "core/share/src/recovery.rs": {
+    "mtime": 1797968265.3521657,
+    "seen": 1797971367.6495316,
+    "ast_hash": "129d76bcc3665370ec85163e8d54c902",
     "semantic_hash": ""
   }
 }

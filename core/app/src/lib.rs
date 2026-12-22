@@ -16,6 +16,7 @@
 //! `ponytail:` the whole object file is rewritten on every change, fine for one person's notes; replace it with
 //! the store chosen in ADR-002 when DAT-01 closes. An unreadable line stops every write: it is never dropped.
 
+mod backup;
 mod family;
 
 use std::{
@@ -25,6 +26,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub use backup::{BackupError, BackupStatus};
 use family::kind_of;
 pub use family::{Added, FamilyMember, FamilyStatus, Joiner, SyncReport};
 pub use regia_assist::{
@@ -120,6 +122,9 @@ pub enum AppError {
     /// The family circle refused or could not be reached.
     #[error(transparent)]
     Family(ShareError),
+    /// The backup cannot be made or restored.
+    #[error(transparent)]
+    Backup(#[from] BackupError),
 }
 
 /// A note as the app shows it.
@@ -676,11 +681,17 @@ fn read_jsonl<T: serde::de::DeserializeOwned>(
     path: &Path,
     file: &'static str,
 ) -> Result<Vec<T>, AppError> {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(vec![]),
-        Err(e) => return Err(storage(file, &e)),
-    };
+    match fs::read_to_string(path) {
+        Ok(text) => parse_jsonl(&text, file),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(vec![]),
+        Err(e) => Err(storage(file, &e)),
+    }
+}
+
+fn parse_jsonl<T: serde::de::DeserializeOwned>(
+    text: &str,
+    file: &'static str,
+) -> Result<Vec<T>, AppError> {
     text.lines()
         .enumerate()
         .filter(|(_, l)| !l.trim().is_empty())
@@ -689,13 +700,13 @@ fn read_jsonl<T: serde::de::DeserializeOwned>(
 }
 
 /// Temp file, sync, rename: a crash leaves the old file or the new one, never half of one.
-fn write_atomic(path: &Path, text: &str) -> Result<(), AppError> {
+fn write_atomic(path: &Path, text: impl AsRef<[u8]>) -> Result<(), AppError> {
     let name = path
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let temp = path.with_extension("tmp");
     let mut file = fs::File::create(&temp).map_err(|e| storage(&name, &e))?;
-    file.write_all(text.as_bytes())
+    file.write_all(text.as_ref())
         .and_then(|()| file.sync_all())
         .map_err(|e| storage(&name, &e))?;
     drop(file);
