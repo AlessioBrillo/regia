@@ -26,7 +26,7 @@ use uuid::Uuid;
 
 use crate::{App, AppError, Note, Op, envelope, is_item, note, spesa_area, storage, write_atomic};
 
-const FAMILY: &str = "family.json";
+pub(crate) const FAMILY: &str = "family.json";
 const SYNC_LOCK: &str = ".sync-lock";
 /// Changes per operation, so that a snapshot stays well under the relay's request limit.
 const CHUNK: usize = 50;

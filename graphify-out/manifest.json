@@ -174,9 +174,9 @@
     "semantic_hash": "99d3e170c3bb278ac11e8023ff5cad01"
   },
   "apps/mobile/rust/src/lib.rs": {
-    "mtime": 1797968855.1308856,
-    "seen": 1797971367.6489923,
-    "ast_hash": "b3398ff6f585ec2475a5b54ab32fba69",
+    "mtime": 1797971812.1509497,
+    "seen": 1797972173.3640664,
+    "ast_hash": "cf07015450565801dafd2c442e92bb5e",
     "semantic_hash": ""
   },
   "apps/mobile/scripts/build-apk.sh": {
@@ -1422,9 +1422,9 @@
     "semantic_hash": ""
   },
   "docs/roadmap.md": {
-    "mtime": 1797969614.8582847,
-    "seen": 1797971367.6495316,
-    "ast_hash": "e5f88f9dda9afa938efe77d6c19febf0",
+    "mtime": 1797971614.615528,
+    "seen": 1797972173.3655694,
+    "ast_hash": "47eafcc68551c31de5e197ab556b2231",
     "semantic_hash": ""
   },
   "docs/threat-model/README.md": {
@@ -1620,9 +1620,9 @@
     "semantic_hash": ""
   },
   "core/app/src/family.rs": {
-    "mtime": 1797266257.3848822,
-    "seen": 1797363517.1343114,
-    "ast_hash": "82957c5423104d7979a03d2b38e4d4f9",
+    "mtime": 1797971728.432207,
+    "seen": 1797972173.3640664,
+    "ast_hash": "3fb6b6230e0861a206cee2cd596a68e8",
     "semantic_hash": ""
   },
   "core/app/tests/family.rs": {
@@ -1734,9 +1734,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/backup.dart": {
-    "mtime": 1797969752.2738128,
-    "seen": 1797971367.6489923,
-    "ast_hash": "addf333718f498945dea12c93f9d6ee6",
+    "mtime": 1797971737.0760763,
+    "seen": 1797972173.3640664,
+    "ast_hash": "e2be20e2d772b89937f41299e70d0b67",
     "semantic_hash": ""
   },
   "apps/mobile/lib/onboarding.dart": {
@@ -1752,15 +1752,15 @@
     "semantic_hash": ""
   },
   "core/app/src/backup.rs": {
-    "mtime": 1797968855.1275485,
-    "seen": 1797971367.6489923,
-    "ast_hash": "b32058e53117e6eef40a9e53f7e6b8c6",
+    "mtime": 1797971728.433207,
+    "seen": 1797972173.3640664,
+    "ast_hash": "03ed436197be3142682ced154434f343",
     "semantic_hash": ""
   },
   "core/app/tests/backup.rs": {
-    "mtime": 1797968855.1295657,
-    "seen": 1797971367.6489923,
-    "ast_hash": "52fee1f58d5067486ee4b478a84fde2a",
+    "mtime": 1797972011.8555098,
+    "seen": 1797972173.3640664,
+    "ast_hash": "d0724beeacb4d7a1fb8249438e06c3ed",
     "semantic_hash": ""
   },
   "core/share/src/recovery.rs": {

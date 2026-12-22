@@ -66,7 +66,6 @@ fn a_backup_restores_on_a_fresh_phone_and_the_same_code_keeps_working() {
     // The restored phone makes backups the same code opens, without a new setup.
     let status = restored.backup_status().unwrap();
     assert!(status.set_up && status.confirmed && status.last.is_none());
-    assert!(app.backup_status().unwrap().last.is_some());
     let again = d.join("again.backup");
     restored.backup_to(&again).unwrap();
     let third = App::open(&d.join("third")).unwrap();
@@ -107,7 +106,52 @@ fn no_backup_until_the_code_is_confirmed() {
     assert!(!file.exists());
     app.backup_confirm(&code).unwrap();
     app.backup_to(&file).unwrap();
+    // Written is not yet "the last backup": that is when the person has put the file where they want it.
+    assert_eq!(app.backup_status().unwrap().last, None);
+    app.backup_saved(now()).unwrap();
     assert_eq!(app.backup_status().unwrap().last, Some(now()));
+}
+
+#[test]
+fn a_new_code_replaces_the_old_one_only_when_confirmed() {
+    let (app, old, old_file, d) = phone_with_backup("rotate");
+    let new = app.backup_setup().unwrap();
+    // Left half way: the old key still works and backups are still allowed.
+    assert!(app.backup_status().unwrap().confirmed);
+    let file = d.join("still-old.backup");
+    app.backup_to(&file).unwrap();
+    let probe = App::open(&d.join("probe-old")).unwrap();
+    assert!(probe.restore(&fs::read(&file).unwrap(), &old).is_ok());
+    app.backup_confirm(&new).unwrap();
+    let after = d.join("new.backup");
+    app.backup_to(&after).unwrap();
+    // Now only the new code opens new backups, and the old file still needs the old code.
+    let sealed = fs::read(&after).unwrap();
+    let wrong = App::open(&d.join("probe-wrong")).unwrap();
+    assert_eq!(
+        kind(wrong.restore(&sealed, &old).unwrap_err()),
+        BackupError::Unreadable
+    );
+    let right = App::open(&d.join("probe-new")).unwrap();
+    assert_eq!(
+        right.restore(&sealed, &new).unwrap().notes().unwrap().len(),
+        2
+    );
+    let older = App::open(&d.join("probe-older")).unwrap();
+    assert!(older.restore(&fs::read(&old_file).unwrap(), &old).is_ok());
+}
+
+#[test]
+fn restore_refuses_a_phone_that_is_already_in_a_family() {
+    let (_, code, file, d) = phone_with_backup("family");
+    let fresh = App::open(&d.join("in-family")).unwrap();
+    fs::write(d.join("in-family/family.json"), "{}").unwrap();
+    let sealed = fs::read(&file).unwrap();
+    assert_eq!(
+        kind(fresh.restore(&sealed, &code).unwrap_err()),
+        BackupError::NotEmpty
+    );
+    assert!(!d.join("in-family/objects.jsonl").exists());
 }
 
 #[test]

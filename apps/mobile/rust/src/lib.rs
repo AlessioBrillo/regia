@@ -594,7 +594,10 @@ mod tests {
             Value::Null
         );
         assert_eq!(call(&to)["ok"], Value::Null);
-        assert_eq!(call(&json!({"op": "backup_status"}))["ok"]["last"], Value::Null);
+        assert_eq!(
+            call(&json!({"op": "backup_status"}))["ok"]["last"],
+            Value::Null
+        );
         call(&json!({"op": "backup_saved", "now": now}));
         assert_eq!(call(&json!({"op": "backup_status"}))["ok"]["last"], now);
         let before = call(&json!({"op": "notes"}));

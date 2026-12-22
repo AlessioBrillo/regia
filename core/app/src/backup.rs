@@ -38,8 +38,8 @@ pub enum BackupError {
     /// The file is not a backup made for this code, or is damaged.
     #[error("the file is not a backup that this code opens")]
     Unreadable,
-    /// This phone already has notes: restore on a fresh install.
-    #[error("this phone already has notes")]
+    /// This phone already has notes or a family: restore on a fresh install.
+    #[error("this phone already has notes or a family")]
     NotEmpty,
 }
 
@@ -59,6 +59,10 @@ pub struct BackupStatus {
 struct Setup {
     recipient: String,
     confirmed: bool,
+    /// A new key made while a confirmed one exists: it replaces it only once the person typed its code back, so
+    /// leaving the page half way never blocks backups.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pending: Option<String>,
     #[serde(default, with = "time::serde::rfc3339::option")]
     last: Option<OffsetDateTime>,
 }
@@ -97,8 +101,8 @@ impl App {
         ))
     }
 
-    /// Makes a new recovery key and returns its private code: shown once, never stored. It replaces the previous
-    /// key for later backups (earlier backups still need their own code) and must be confirmed again.
+    /// Makes a new recovery key and returns its private code: shown once, never stored. It must be confirmed
+    /// before it replaces a confirmed key for later backups (earlier backups still need their own code).
     ///
     /// # Errors
     ///
@@ -106,15 +110,23 @@ impl App {
     pub fn backup_setup(&self) -> Result<String, AppError> {
         let key = recovery::generate();
         let _lock = self.lock()?;
-        self.write_setup(&Setup {
-            recipient: key.recipient,
-            confirmed: false,
-            last: None,
-        })?;
+        let setup = match self.setup()? {
+            Some(current) if current.confirmed => Setup {
+                pending: Some(key.recipient),
+                ..current
+            },
+            _ => Setup {
+                recipient: key.recipient,
+                confirmed: false,
+                pending: None,
+                last: None,
+            },
+        };
+        self.write_setup(&setup)?;
         Ok(key.code)
     }
 
-    /// The person typed the code back: if it is the one of the current key, backups are allowed.
+    /// The person typed the code back: if it is the one of the newest key, backups are allowed (and use it).
     ///
     /// # Errors
     ///
@@ -123,10 +135,18 @@ impl App {
         let _lock = self.lock()?;
         let mut setup = self.setup()?.ok_or(BackupError::NotSetUp)?;
         let given = recovery::recipient_of(code).map_err(|_| BackupError::WrongCode)?;
-        if given != setup.recipient {
+        if setup.pending.as_ref() == Some(&given) {
+            setup = Setup {
+                recipient: given,
+                confirmed: true,
+                pending: None,
+                last: None,
+            };
+        } else if given == setup.recipient {
+            setup.confirmed = true;
+        } else {
             return Err(BackupError::WrongCode.into());
         }
-        setup.confirmed = true;
         self.write_setup(&setup)
     }
 
@@ -175,11 +195,11 @@ impl App {
     ///
     /// # Errors
     ///
-    /// [`BackupError::NotEmpty`] when this phone already has notes, [`BackupError::WrongCode`] for a code that is
+    /// [`BackupError::NotEmpty`] when this phone already has notes or a family, [`BackupError::WrongCode`] for a code that is
     /// not a recovery code, [`BackupError::Unreadable`] for a file this code does not open; a storage error.
     pub fn restore(&self, sealed: &[u8], code: &str) -> Result<Self, AppError> {
         let _lock = self.lock()?;
-        if !self.load()?.is_empty() {
+        if !self.load()?.is_empty() || self.dir.join(crate::family::FAMILY).exists() {
             return Err(BackupError::NotEmpty.into());
         }
         let plain = recovery::open(sealed, code).map_err(|e| match e {
@@ -205,6 +225,7 @@ impl App {
         self.write_setup(&Setup {
             recipient,
             confirmed: true,
+            pending: None,
             last: None,
         })?;
         Self::open(&self.dir)

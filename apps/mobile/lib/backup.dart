@@ -122,7 +122,7 @@ class _BackupPageState extends State<BackupPage> {
     'backup_file' =>
       'Questo file non è un backup che si apre con questo codice, oppure è danneggiato.',
     'backup_not_empty' =>
-      'Questo telefono ha già delle note: ripristina su un\'installazione nuova.',
+      'Questo telefono ha già delle note o una famiglia: ripristina su un\'installazione nuova.',
     _ => describe(e),
   };
 
@@ -378,7 +378,7 @@ class _BackupPageState extends State<BackupPage> {
           const SizedBox(height: 8),
           const Text(
             'Su un telefono nuovo: installa Regìa, poi scegli il file di backup e inserisci il codice. '
-            'Funziona solo se qui non ci sono ancora note.',
+            'Funziona solo se qui non ci sono ancora note né una famiglia.',
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
