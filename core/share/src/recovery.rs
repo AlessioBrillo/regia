@@ -12,7 +12,7 @@ use age::{pq, secrecy::ExposeSecret};
 use crate::ShareError;
 
 /// Largest backup read back, so a hostile file cannot fill the memory.
-const MAX_PLAIN: u64 = 256 * 1024 * 1024;
+const MAX_PLAIN: u64 = 64 * 1024 * 1024;
 
 /// A fresh recovery key.
 #[derive(Debug, Clone)]

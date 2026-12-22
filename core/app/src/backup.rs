@@ -9,7 +9,10 @@
 //! phone joins the family again) and the saved shops (coordinates stay on one phone, R-28).
 //! Restore refuses a store that already has notes and checks every line before writing anything.
 
-use std::{fs, io, path::Path};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 use regia_domain::{AuditEvent, Envelope};
 use regia_share::{ShareError, recovery};
@@ -135,7 +138,11 @@ impl App {
         let _lock = self.lock()?;
         let mut setup = self.setup()?.ok_or(BackupError::NotSetUp)?;
         let given = recovery::recipient_of(code).map_err(|_| BackupError::WrongCode)?;
-        if setup.pending.as_ref() == Some(&given) {
+        if let Some(pending) = &setup.pending {
+            // A new key is waiting: only its code counts, so typing the old one cannot pass for the new one.
+            if *pending != given {
+                return Err(BackupError::WrongCode.into());
+            }
             setup = Setup {
                 recipient: given,
                 confirmed: true,
@@ -218,9 +225,18 @@ impl App {
         if recipient != bundle.recipient {
             return Err(BackupError::Unreadable.into());
         }
-        write_atomic(&self.dir.join(IDENTITY), &bundle.identity)?;
-        write_atomic(&self.dir.join(AUDIT), &bundle.audit)?;
-        write_atomic(&self.dir.join(OBJECTS), &bundle.objects)?;
+        // Stage all three first: a full disk shows up here, before anything of this phone is replaced.
+        let staged = [
+            (IDENTITY, &bundle.identity),
+            (AUDIT, &bundle.audit),
+            (OBJECTS, &bundle.objects),
+        ]
+        .map(|(name, text)| stage(&self.dir, name, text));
+        let staged: Vec<_> = staged.into_iter().collect::<Result<_, _>>()?;
+        // The notes file goes last: until it is in place the store is empty and the restore can be repeated.
+        for (name, temp) in staged {
+            fs::rename(&temp, self.dir.join(name)).map_err(|e| storage(name, &e))?;
+        }
         // The person just proved they hold the code: the same code keeps working on this phone.
         self.write_setup(&Setup {
             recipient,
@@ -248,6 +264,16 @@ impl App {
         let json = serde_json::to_string(setup).map_err(|e| storage(BACKUP, &e))?;
         write_atomic(&self.dir.join(BACKUP), json)
     }
+}
+
+/// Writes `text` next to its final place, synced, under a temporary name.
+fn stage(dir: &Path, name: &'static str, text: &str) -> Result<(&'static str, PathBuf), AppError> {
+    let temp = dir.join(format!("{name}.restore"));
+    let mut file = fs::File::create(&temp).map_err(|e| storage(name, &e))?;
+    io::Write::write_all(&mut file, text.as_bytes())
+        .and_then(|()| file.sync_all())
+        .map_err(|e| storage(name, &e))?;
+    Ok((name, temp))
 }
 
 fn read_text(path: &Path, file: &str) -> Result<String, AppError> {

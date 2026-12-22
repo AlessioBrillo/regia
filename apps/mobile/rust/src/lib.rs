@@ -336,7 +336,7 @@ fn read_backup(path: &str) -> Result<Vec<u8>, Failure> {
     let len = std::fs::metadata(path)
         .map_err(|e| ("storage", e.to_string()))?
         .len();
-    if len > 256 * 1024 * 1024 {
+    if len > 64 * 1024 * 1024 {
         return Err(too_big());
     }
     std::fs::read(path).map_err(|e| ("storage", e.to_string()))

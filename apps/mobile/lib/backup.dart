@@ -69,6 +69,51 @@ class BackupPage extends StatefulWidget {
   State<BackupPage> createState() => _BackupPageState();
 }
 
+/// Asks for the recovery code; owns, and disposes, the field that holds it.
+class _CodeDialog extends StatefulWidget {
+  const _CodeDialog();
+
+  @override
+  State<_CodeDialog> createState() => _CodeDialogState();
+}
+
+class _CodeDialogState extends State<_CodeDialog> {
+  final _field = TextEditingController();
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Codice di recupero'),
+    content: TextField(
+      controller: _field,
+      autofocus: true,
+      minLines: 2,
+      maxLines: 5,
+      autocorrect: false,
+      enableSuggestions: false,
+      decoration: const InputDecoration(
+        hintText: 'Incolla o scrivi il codice',
+        border: OutlineInputBorder(),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Annulla'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _field.text),
+        child: const Text('Ripristina'),
+      ),
+    ],
+  );
+}
+
 class _BackupPageState extends State<BackupPage> {
   BackupStatus? _status;
 
@@ -180,7 +225,7 @@ class _BackupPageState extends State<BackupPage> {
       });
     });
     if (ok) {
-      _typed.clear();
+      if (mounted) _typed.clear();
       _say('Codice confermato. Ora puoi salvare un backup.');
       await widget.onChanged();
     }
@@ -214,34 +259,7 @@ class _BackupPageState extends State<BackupPage> {
 
   Future<String?> _askCode() => showDialog<String>(
     context: context,
-    builder: (context) {
-      final field = TextEditingController();
-      return AlertDialog(
-        title: const Text('Codice di recupero'),
-        content: TextField(
-          controller: field,
-          autofocus: true,
-          minLines: 2,
-          maxLines: 5,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: const InputDecoration(
-            hintText: 'Incolla o scrivi il codice',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annulla'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, field.text),
-            child: const Text('Ripristina'),
-          ),
-        ],
-      );
-    },
+    builder: (context) => const _CodeDialog(),
   );
 
   Future<void> _restore() async {

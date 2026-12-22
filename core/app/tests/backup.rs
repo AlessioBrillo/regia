@@ -122,6 +122,11 @@ fn a_new_code_replaces_the_old_one_only_when_confirmed() {
     app.backup_to(&file).unwrap();
     let probe = App::open(&d.join("probe-old")).unwrap();
     assert!(probe.restore(&fs::read(&file).unwrap(), &old).is_ok());
+    // While the new key waits, the old code cannot pass for it.
+    assert_eq!(
+        kind(app.backup_confirm(&old).unwrap_err()),
+        BackupError::WrongCode
+    );
     app.backup_confirm(&new).unwrap();
     let after = d.join("new.backup");
     app.backup_to(&after).unwrap();
