@@ -51,7 +51,7 @@ quanto funziona, mai cosa scrivono.
 
 - La sincronizzazione avviene **solo con l'app aperta** (avvio, ritorno in primo piano, dopo una modifica,
   trascinando verso il basso): un promemoria assegnato suona solo se l'app è stata aperta dopo l'assegnazione.
-- Nessun backup: un telefono perso rientra con un nuovo invito e riceve spesa e promemoria condivisi, non le note.
+- Un telefono perso rientra con un nuovo invito e riceve spesa e promemoria condivisi; le note tornano solo dal backup cifrato della persona (MVP-5b), con il suo codice.
 
 ## Criteri di accettazione
 

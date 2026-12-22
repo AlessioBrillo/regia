@@ -6,7 +6,10 @@ Regìa è un'app in prova. Questa pagina spiega come installarla e cosa aspettar
 
 - Tutto resta **sul tuo telefono**: niente account, niente cloud. L'unica eccezione è la famiglia, se la crei o
   entri con un invito: spesa e promemoria assegnati passano, cifrati, da un server di casa di chi la gestisce.
-- **Non c'è backup.** Se cambi telefono, lo resetti o disinstalli l'app, note e liste si perdono.
+- **Il backup è tuo.** Dal pulsante in alto crei un codice di recupero (lo vedi una sola volta: scrivilo su carta o nel
+  gestore di password) e salvi un file cifrato dove vuoi. Senza il codice il file non si apre e nessuno può
+  recuperarlo. Se cambi telefono: installa Regìa, «Ripristina da un file», inserisci il codice. Famiglia e negozi
+  salvati non sono nel backup: si rientra con un nuovo invito e si risalvano i negozi.
 - **Non scrivere** dati su salute, minori, soldi e conti, password o codici, documenti d'identità.
 - Serve Android 8 o più recente, a 64 bit.
 

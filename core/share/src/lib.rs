@@ -9,6 +9,7 @@
 mod client;
 mod invite;
 mod keys;
+pub mod recovery;
 mod wire;
 
 pub use client::{Pending, Pulled, Relay, Sealed};

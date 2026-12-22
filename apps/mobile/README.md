@@ -4,7 +4,7 @@ Write or dictate a note; the app proposes the reminder it reads in it ("domani a
 discard it, and a local notification fires at that time. A note that reads as a shopping list ("comprare latte, pane
 e uova") is offered as list items; when you tick items off, the app learns how often you buy them and proposes
 putting them back, never adding them on its own. Everything stays on the phone: no account, no network permission in
-release builds, no backup. This client is the reduced CL-01 run of the ADR-012 trial
+release builds; the only copy that leaves the phone is an encrypted backup the person saves themselves. This client is the reduced CL-01 run of the ADR-012 trial
 ([roadmap](../../docs/roadmap.md), decisions of 2026-12-10 and 2026-12-11).
 
 ## Layout
@@ -34,7 +34,7 @@ sh apps/mobile/scripts/make-keystore.sh    # writes ~/.regia-signing (or $REGIA_
 ```
 
 A phone that has a debug-signed build (any APK built before the key existed) must uninstall it before installing a
-release-signed one, and uninstalling erases its notes: there is no backup.
+release-signed one, and uninstalling erases its notes: save an encrypted backup first (button at the top of the home page).
 
 `build-apk.sh` then signs with it; without it the APK is debug-signed and the script warns. Give testers the
 [install guide](../../docs/handbook/install-android.md) and run the [HT-11](../../docs/handbook/tasks/HT-11-tester-trial.md)
@@ -59,5 +59,6 @@ then `flutter build ios`.
   (WF-05). A proposed time keeps its wall clock across a daylight-saving change.
 - A proposed but unconfirmed time is listed at the capture-time offset, so across a daylight-saving change the
   list may show it one hour off until it is confirmed; the review sheet shows the intended wall clock.
-- Losing the phone loses the notes: no sync and no backup in MVP-1.
+- Losing the phone loses the notes unless a backup was saved (MVP-5b): a sealed file that only the recovery code opens, with the
+  code kept by the person. A restore needs a fresh install, and the family is joined again with a new invite.
 - An unreadable line in the store stops every write and is kept, never dropped.

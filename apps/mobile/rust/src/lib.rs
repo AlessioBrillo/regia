@@ -6,7 +6,8 @@
 //!
 //! Request: `{"op": "open" | "capture" | "confirm" | "cancel" | "complete" | "notes" | "reminders" | "list" |
 //! "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
-//! "accept_suggestion" | "skip_suggestion" | "family" | "create_family" | "invite" | "join_family" |
+//! "accept_suggestion" | "skip_suggestion" | "backup_status" | "backup_setup" | "backup_confirm" | "backup_to" |
+//! "backup_saved" | "restore" | "family" | "create_family" | "invite" | "join_family" |
 //! "pending_members" | "approve_member" | "remove_member" | "leave_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
 //! Nothing is logged: a note's text crosses this boundary only inside the response to the call that asked for it.
 
@@ -17,8 +18,8 @@ use std::{
 };
 
 use regia_app::{
-    App, AppError, Captured, Due, FamilyStatus, Note, ShareError, Suggestion, SyncReport,
-    split_items,
+    App, AppError, BackupError, Captured, Due, FamilyStatus, Note, ShareError, Suggestion,
+    SyncReport, split_items,
 };
 use regia_domain::capture::{CaptureError, DueError};
 use serde::Deserialize;
@@ -90,6 +91,21 @@ enum Request {
         key: String,
         now: String,
     },
+    BackupStatus,
+    BackupSetup,
+    BackupConfirm {
+        code: String,
+    },
+    BackupTo {
+        path: String,
+    },
+    BackupSaved {
+        now: String,
+    },
+    Restore {
+        path: String,
+        code: String,
+    },
     Family,
     CreateFamily {
         relay: String,
@@ -149,6 +165,11 @@ fn run(req: Request) -> Result<Value, Failure> {
     let app = guard
         .clone()
         .ok_or(("not_open", "open the store first".to_owned()))?;
+    if let Request::Restore { path, code } = req {
+        let sealed = read_backup(&path)?;
+        *guard = Some(app.restore(&sealed, &code).map_err(|e| fail(&e))?);
+        return Ok(Value::Null);
+    }
     // These wait on the network: the other calls must not wait with them.
     let _held = (!matches!(
         req,
@@ -212,6 +233,23 @@ fn run(req: Request) -> Result<Value, Failure> {
         ),
         Request::SkipSuggestion { key, now } => {
             app.skip_suggestion(&key, at(&now)?).map_err(|e| fail(&e))?;
+            Value::Null
+        }
+        Request::BackupStatus => {
+            let b = app.backup_status().map_err(|e| fail(&e))?;
+            json!({ "set_up": b.set_up, "confirmed": b.confirmed, "last": b.last.map(rfc) })
+        }
+        Request::BackupSetup => json!(app.backup_setup().map_err(|e| fail(&e))?),
+        Request::BackupConfirm { code } => {
+            app.backup_confirm(&code).map_err(|e| fail(&e))?;
+            Value::Null
+        }
+        Request::BackupTo { path } => {
+            app.backup_to(Path::new(&path)).map_err(|e| fail(&e))?;
+            Value::Null
+        }
+        Request::BackupSaved { now } => {
+            app.backup_saved(at(&now)?).map_err(|e| fail(&e))?;
             Value::Null
         }
         family_request => run_family(&app, family_request)?,
@@ -278,6 +316,11 @@ fn fail(e: &AppError) -> Failure {
         AppError::NotFound => "not_found",
         AppError::Corrupt { .. } => "corrupt",
         AppError::Storage(_) => "storage",
+        AppError::Backup(BackupError::NotSetUp) => "backup_not_set",
+        AppError::Backup(BackupError::NotConfirmed) => "backup_unconfirmed",
+        AppError::Backup(BackupError::WrongCode) => "backup_code",
+        AppError::Backup(BackupError::Unreadable) => "backup_file",
+        AppError::Backup(BackupError::NotEmpty) => "backup_not_empty",
         AppError::Family(ShareError::Network(_)) => "offline",
         AppError::Family(ShareError::Invalid(_)) => "family_invalid",
         AppError::Family(ShareError::Removed) => "removed",
@@ -285,6 +328,18 @@ fn fail(e: &AppError) -> Failure {
         AppError::Family(_) => "family",
     };
     (kind, e.to_string())
+}
+
+/// A backup file, read whole; a file larger than the core would open is refused before reading it.
+fn read_backup(path: &str) -> Result<Vec<u8>, Failure> {
+    let too_big = || ("backup_file", "not a backup file".to_owned());
+    let len = std::fs::metadata(path)
+        .map_err(|e| ("storage", e.to_string()))?
+        .len();
+    if len > 64 * 1024 * 1024 {
+        return Err(too_big());
+    }
+    std::fs::read(path).map_err(|e| ("storage", e.to_string()))
 }
 
 fn at(s: &str) -> Result<OffsetDateTime, Failure> {
@@ -485,6 +540,7 @@ mod tests {
         assert_eq!(call(&json!({"op": "notes"}))["ok"], json!([]));
 
         shopping(now);
+        backup(&dir, now);
 
         // Without a family: nothing to show, nothing to sync, and a bad address is refused.
         assert_eq!(call(&json!({"op": "family"})), json!({"ok": null}));
@@ -513,6 +569,50 @@ mod tests {
                 .contains("bad_request")
         );
         unsafe { regia_free(raw) };
+    }
+
+    /// Backup through the JSON call: a code, its confirmation, a file, and a restore on a fresh store. Reopens `dir`
+    /// at the end, because the restore replaces the global store.
+    fn backup(dir: &std::path::Path, now: &str) {
+        let kind = |v: &Value| v["error"]["kind"].as_str().unwrap_or_default().to_owned();
+        let file = dir.join("regia.backup");
+        let path = file.to_str().unwrap();
+        assert_eq!(call(&json!({"op": "backup_status"}))["ok"]["set_up"], false);
+        let to = json!({"op": "backup_to", "path": path});
+        assert_eq!(kind(&call(&to)), "backup_not_set");
+        let code = call(&json!({"op": "backup_setup"}))["ok"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert_eq!(kind(&call(&to)), "backup_unconfirmed");
+        assert_eq!(
+            kind(&call(&json!({"op": "backup_confirm", "code": "hello"}))),
+            "backup_code"
+        );
+        assert_eq!(
+            call(&json!({"op": "backup_confirm", "code": code}))["ok"],
+            Value::Null
+        );
+        assert_eq!(call(&to)["ok"], Value::Null);
+        assert_eq!(
+            call(&json!({"op": "backup_status"}))["ok"]["last"],
+            Value::Null
+        );
+        call(&json!({"op": "backup_saved", "now": now}));
+        assert_eq!(call(&json!({"op": "backup_status"}))["ok"]["last"], now);
+        let before = call(&json!({"op": "notes"}));
+
+        let fresh = dir.join("fresh");
+        call(&json!({"op": "open", "dir": fresh}));
+        let restore = json!({"op": "restore", "path": path, "code": code});
+        let other = json!({"op": "restore", "path": path, "code": "hello"});
+        assert_eq!(kind(&call(&other)), "backup_code");
+        assert_eq!(call(&restore)["ok"], Value::Null);
+        assert_eq!(call(&json!({"op": "notes"})), before);
+        assert_eq!(kind(&call(&restore)), "backup_not_empty");
+        let missing = json!({"op": "restore", "path": dir.join("none"), "code": code});
+        assert_eq!(kind(&call(&missing)), "storage");
+        call(&json!({"op": "open", "dir": dir}));
     }
 
     /// Shopping through the JSON call: a dictated list, four weekly purchases, then the proposal, its nudge day and a

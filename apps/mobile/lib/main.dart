@@ -8,8 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'backup.dart';
 import 'background.dart';
 import 'family.dart';
+import 'onboarding.dart';
 import 'places.dart';
 import 'regia.dart';
 import 'reminders.dart';
@@ -38,6 +40,7 @@ Future<void> main() async {
       sync: reminders.sync,
       askExact: reminders.askExact,
       places: nativePlaces(),
+      backupFiles: nativeBackupFiles(),
       planSync: (inFamily) => planBackgroundSync(inFamily: inFamily),
       startError: startError,
       showOnboarding: !seen.existsSync(),
@@ -89,55 +92,6 @@ String when(DateTime t) {
   return '${day(l)}, ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
 }
 
-/// What a person reads before the first use: what it does, where the data is, what not to write.
-class Onboarding extends StatelessWidget {
-  const Onboarding({super.key, required this.onDone});
-
-  final VoidCallback onDone;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          Text(
-            'Benvenuto in Regìa',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Scrivi o detta quello che ti viene in mente: appuntamenti, cose da fare, spesa. '
-            'Regìa propone una data o una lista, ma decidi sempre tu.',
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Tutto resta su questo telefono: niente account, niente cloud. Se crei una famiglia, la spesa e i '
-            'promemoria che assegni passano, cifrati, dal vostro server di casa. Non c\'è nessun backup: '
-            'se cambi telefono o disinstalli l\'app, i dati si perdono.',
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'In famiglia, Regìa si sincronizza anche ad app chiusa. Se salvi un negozio, ti avvisa quando ci passi '
-            'vicino e in lista c\'è qualcosa: la posizione resta su questo telefono.',
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Non scrivere dati su salute, minori, soldi e conti, password o codici, documenti d\'identità.',
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Consenti le notifiche (e, se Android lo chiede, «Sveglie e promemoria»): '
-            'servono perché i promemoria arrivino in orario.',
-          ),
-          const SizedBox(height: 24),
-          FilledButton(onPressed: onDone, child: const Text('Ho capito')),
-        ],
-      ),
-    ),
-  );
-}
-
 class RegiaApp extends StatefulWidget {
   const RegiaApp({
     super.key,
@@ -145,6 +99,7 @@ class RegiaApp extends StatefulWidget {
     required this.sync,
     this.askExact,
     this.places,
+    this.backupFiles,
     this.planSync,
     this.startError,
     this.showOnboarding = false,
@@ -157,6 +112,9 @@ class RegiaApp extends StatefulWidget {
 
   /// Saved shops and the background family sync; null where the phone features are not there (tests).
   final PlaceStore? places;
+
+  /// Where backups are saved and read; null where there are no file dialogs (tests).
+  final BackupFiles? backupFiles;
   final Future<void> Function(bool inFamily)? planSync;
   final String? startError;
   final bool showOnboarding;
@@ -197,6 +155,7 @@ class _RegiaAppState extends State<RegiaApp> {
             sync: widget.sync,
             askExact: widget.askExact,
             places: widget.places,
+            backupFiles: widget.backupFiles,
             planSync: widget.planSync,
           ),
   );
@@ -209,6 +168,7 @@ class HomePage extends StatefulWidget {
     required this.sync,
     this.askExact,
     this.places,
+    this.backupFiles,
     this.planSync,
   });
 
@@ -216,6 +176,7 @@ class HomePage extends StatefulWidget {
   final Future<void> Function()? askExact;
   final Future<void> Function(List<Note>, [Nudge?]) sync;
   final PlaceStore? places;
+  final BackupFiles? backupFiles;
   final Future<void> Function(bool inFamily)? planSync;
 
   @override
@@ -231,6 +192,7 @@ class _HomePageState extends State<HomePage>
   List<Note> _items = [];
   List<Suggestion> _suggestions = [];
   Family? _family;
+  bool _backupDue = false;
   bool _syncing = false;
   bool? _planned;
   late final AppLifecycleListener _lifecycle;
@@ -259,7 +221,13 @@ class _HomePageState extends State<HomePage>
       final items = _regia.list();
       final suggestions = _regia.suggestions();
       final family = _regia.family();
+      // Only when there is something to lose, and only where the phone can save a file.
+      final due =
+          widget.backupFiles != null &&
+          (notes.isNotEmpty || items.isNotEmpty) &&
+          backupDue(_regia.backupStatus(), DateTime.now());
       setState(() {
+        _backupDue = due;
         _family = family;
         _notes = notes;
         _items = items;
@@ -836,6 +804,25 @@ class _HomePageState extends State<HomePage>
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Regìa'),
+      actions: [
+        if (widget.backupFiles != null)
+          IconButton(
+            tooltip: _backupDue ? 'Backup: da fare' : 'Backup',
+            icon: Badge(
+              isLabelVisible: _backupDue,
+              child: const Icon(Icons.cloud_upload_outlined),
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (context) => BackupPage(
+                  regia: _regia,
+                  files: widget.backupFiles!,
+                  onChanged: _refresh,
+                ),
+              ),
+            ),
+          ),
+      ],
       bottom: TabBar(
         controller: _tabs,
         tabs: const [
