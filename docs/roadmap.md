@@ -183,6 +183,23 @@ if its app is open, and nothing reminds a person at the shop. This increment rem
 - **Unchanged:** no model runtime and no cloud (ADR-008/009 stay `proposed`), no new entity, no change to what leaves
   the phone. A model replaces the rules later behind the same split.
 
+## MVP-5b (2026-12-22): a backup the person can always recover
+
+Nobody entrusts real data to an app that loses it with the phone (R-20). The owner asked for the safest way that stays
+recoverable:
+
+- **Scope:** one sealed file with the person's identity, notes and audit, saved where they choose (Drive, Downloads,
+  a computer). It is sealed with `age` post-quantum to a **recovery key**: the app generates it, shows the private
+  code once and keeps only the public half, so a backup needs no code and only the code opens one, on any phone.
+  A backup is allowed only after the person typed the code back. A restore needs a fresh install, checks everything
+  before writing and keeps the same code working on the new phone.
+- **Left out on purpose:** the family (a copy of a device's private keys would be a second device pretending to be
+  the first; a new phone joins with a new invite) and the saved shops (coordinates stay on one phone, R-28).
+- **No passphrase and no keystore key:** a chosen passphrase is weak, and a key in the phone's keystore is lost with
+  the phone. The code is a key: lose it and nobody can open the file (R-29).
+- **Dependency:** `file_picker` (MIT, `minSdk` 21) in `apps/mobile` for the system save and open dialogs. `core/`
+  gains no dependency: the sealing lives in `regia-share` next to the family's `age` use.
+- **Not in this increment:** a copy on the relay, scheduled automatic backups, iOS.
 
 ## Out of the first vertical slice (not out of the vision)
 

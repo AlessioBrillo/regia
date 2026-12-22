@@ -29,7 +29,7 @@ scrivono.
 ## Procedura
 
 1. L'owner installa l'app con il tester e gli fa leggere la pagina iniziale (cosa fa, dove restano i dati, cosa non
-   scrivere, nessun backup).
+   scrivere, il backup cifrato e il codice di recupero).
 2. Il tester la usa come vuole: note, promemoria, lista della spesa, spuntando quello che compra.
 3. Dopo 14 giorni il tester compila il questionario (sotto). Le risposte sono numeri e scelte, mai il testo delle note.
 4. L'owner riporta le risposte, senza nomi, in `docs/experiments/cl-01/` e chiude l'issue.
@@ -51,7 +51,7 @@ scrivono.
 
 ## Limiti noti
 
-- Nessun backup e nessuna sincronizzazione: cambiando o resettando il telefono i dati si perdono (R-20).
+- Il backup è cifrato e lo salva il tester: senza il suo codice di recupero nessuno può aprirlo (R-20, R-29).
 - Le proposte servono almeno tre acquisti dello stesso articolo: nei primi giorni non ne arrivano.
 - Nessuna condivisione tra persone: la lista è solo di chi la scrive.
 

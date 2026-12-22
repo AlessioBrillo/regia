@@ -49,7 +49,7 @@ diverse (per esempio "giorno della settimana senza ora"), non si copia.
 
 - Il fuso è quello del telefono: un promemoria confermato è un istante preciso, quindi dopo un viaggio in un altro
   fuso scatta all'ora del fuso di partenza (WF-05).
-- `allowBackup` è spento: se perdi il telefono perdi le note. Nessuna sincronizzazione in MVP-1.
+- `allowBackup` è spento di proposito: il backup è quello cifrato che salvi tu dal pulsante in alto (MVP-5b). Prova una volta il ripristino su un'installazione nuova prima di fidarti.
 - Una riga illeggibile nell'archivio blocca ogni scrittura (messaggio "Archivio danneggiato"): segnala e non
   cancellare l'app.
 
