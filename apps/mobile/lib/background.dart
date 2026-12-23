@@ -1,4 +1,4 @@
-// What runs with the app closed: a periodic family sync (WorkManager), a notice when the person enters a saved
+// What runs with the app closed: the planning of the reminders and a family sync (WorkManager), a notice when the person enters a saved
 // shop (system geofence) and the buttons of a reminder. All open the same store as the app; the core serialises their
 // syncs with a file lock.
 // Places are coordinates in the geofence registry of this phone only: never synced, logged or sent anywhere.
@@ -13,6 +13,7 @@ import 'regia.dart';
 import 'reminders.dart';
 
 const _syncTask = 'family-sync';
+const _planTask = 'plan-reminders';
 const _placePrefix = 'place:';
 
 /// At most this many places, so the registry stays small and the explanation stays short.
@@ -41,9 +42,15 @@ Future<String?> backgroundSync(
       // Relay unreachable or membership not settled: shown by the app when it is opened.
     }
   }
-  await schedule(regia.reminders(), nudgeFor(regia.nextSuggestion()));
+  await planReminders(regia, schedule);
   return news;
 }
+
+/// Schedules every reminder again from the core.
+Future<void> planReminders(
+  Regia regia,
+  Future<void> Function(List<Note>, [Nudge?]) schedule,
+) => schedule(regia.reminders(), nudgeFor(regia.nextSuggestion()));
 
 /// "Sei vicino a «Coop»: in lista latte, pane e uova." Null for an empty list: nothing to say.
 String? nearbyText(String place, List<Note> items) {
@@ -79,7 +86,7 @@ Future<String?> reminderAction(
   } on RegiaError catch (e) {
     if (e.kind != 'not_found') return 'Non ho salvato la scelta: apri Regìa.';
   }
-  await schedule(regia.reminders(), nudgeFor(regia.nextSuggestion()));
+  await planReminders(regia, schedule);
   return regia.family() == null ? null : backgroundSync(regia, schedule);
 }
 
@@ -119,6 +126,7 @@ void callbackDispatcher() {
   Workmanager().executeTask((task, input) async {
     try {
       await _withStore((regia, reminders) async {
+        if (task == _planTask) return planReminders(regia, reminders.sync);
         final news = await backgroundSync(regia, reminders.sync);
         if (news != null) await reminders.show(Reminders.newsId, news);
       });
@@ -156,10 +164,18 @@ Future<void> onPlaceEntered(GeofenceCallbackParams params) async {
   }
 }
 
-/// Starts the periodic sync while there is a family and stops it otherwise. Safe to call at every start.
+/// Starts the hourly planning of the reminders, always, and the periodic sync only in a family. Safe to call at every
+/// start. When the exact-alarm permission is taken away Android drops the exact alarms, and at the next reboot the
+/// notification plugin drops what is left: without this, reminders stay silent until the app is opened.
 Future<void> planBackgroundSync({required bool inFamily}) async {
   final manager = Workmanager();
   await manager.initialize(callbackDispatcher);
+  await manager.registerPeriodicTask(
+    _planTask,
+    _planTask,
+    frequency: const Duration(hours: 1),
+    existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+  );
   if (!inFamily) return manager.cancelByUniqueName(_syncTask);
   await manager.registerPeriodicTask(
     _syncTask,

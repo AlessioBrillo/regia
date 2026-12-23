@@ -230,6 +230,14 @@ until now they were proposed for the morning or not at all.
 A repeating task carries a new optional field; every other object is unchanged. A phone with an older app skips the
 family update that contains one, so all the phones of a family are updated together. No older app is in use yet.
 
+### First run on Android (2026-12-24, emulator, Android 14)
+
+Release APK 0.8.1 on an x86_64 emulator, synthetic data. Worked: the one-sentence flow, a reminder with the app closed,
+"Fatto" and "Tra un'ora", a reminder after a reboot without opening the app, encrypted backup and restore on a wiped app.
+Found: without the "Sveglie e promemoria" permission a reminder has a window of up to an hour, and if the permission is
+taken away the next reboot lost every reminder until the app was opened. An hourly background job now plans them again.
+Not covered: a real phone (battery savers, makers' limits), the family, places, iOS.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced
