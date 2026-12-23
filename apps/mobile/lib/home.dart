@@ -1,14 +1,18 @@
-// The home page: the Note, Spesa and Famiglia tabs, capture and review, and the sync that keeps them current.
+// The home page: the Oggi, Spesa and Famiglia tabs, capture and review, and the sync that keeps them current.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import 'backup.dart';
+import 'done.dart';
 import 'family.dart';
 import 'format.dart';
 import 'places.dart';
 import 'regia.dart';
 import 'reminders.dart';
+
+/// What an empty home page offers to try: one sentence, a reminder and a shopping list.
+const example = "Domani alle 9 chiamare l'idraulico, compra latte e pane";
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -186,6 +190,80 @@ class _HomePageState extends State<HomePage>
   void _say(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Closes [n] with [close], shows it and offers to undo it, then tells the family.
+  Future<void> _close(Note n, String said, void Function(String) close) async {
+    final ok = await _guard(() {
+      close(n.id);
+      return true;
+    });
+    await _refresh();
+    if (ok == true && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('$said: ${n.text}'),
+            // A message with a button stays until tapped unless told otherwise.
+            persist: false,
+            duration: const Duration(seconds: 6),
+            action: SnackBarAction(
+              label: 'Annulla',
+              onPressed: () => _reopen(n),
+            ),
+          ),
+        );
+    }
+    await _syncFamily();
+  }
+
+  Future<bool> _reopen(Note n) async {
+    final back = await _guard(() => _regia.reopen(n.id));
+    await _changed();
+    return back != null;
+  }
+
+  Future<void> _showDone() async {
+    final done = await _guard(_regia.done);
+    if (done == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => DonePage(notes: done, reopen: _reopen),
+      ),
+    );
+  }
+
+  Future<void> _edit(Note n) async {
+    var edited = n.text;
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Correggi il testo'),
+        content: TextFormField(
+          initialValue: edited,
+          onChanged: (v) => edited = v,
+          autofocus: true,
+          minLines: 1,
+          maxLines: 6,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annulla'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, edited),
+            child: const Text('Salva'),
+          ),
+        ],
+      ),
+    );
+    if (text == null || text.trim() == n.text) return;
+    await _guard(() => _regia.edit(n.id, text));
+    await _changed();
   }
 
   Future<void> _capture() async {
@@ -419,10 +497,7 @@ class _HomePageState extends State<HomePage>
     if (added.isEmpty) _say('Erano già in lista.');
   }
 
-  Future<void> _bought(Note n) async {
-    await _guard(() => _regia.bought(n.id));
-    await _changed();
-  }
+  Future<void> _bought(Note n) => _close(n, 'Comprato', _regia.bought);
 
   Future<void> _accept(Suggestion s) async {
     await _guard(() => _regia.acceptSuggestion(s.key));
@@ -510,8 +585,7 @@ class _HomePageState extends State<HomePage>
         final person = at == null ? part?.person : null;
         if (due != null) await _confirm(c.note.id, due, person: person);
       case 'discard':
-        await _guard(() => _regia.cancel(c.note.id));
-        await _changed();
+        await _close(c.note, 'Eliminata', _regia.cancel);
     }
   }
 
@@ -575,6 +649,11 @@ class _HomePageState extends State<HomePage>
               onTap: () => Navigator.pop(context, 'pick'),
             ),
             ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Correggi il testo'),
+              onTap: () => Navigator.pop(context, 'edit'),
+            ),
+            ListTile(
               leading: const Icon(Icons.check),
               title: const Text('Fatto'),
               onTap: () => Navigator.pop(context, 'done'),
@@ -592,28 +671,19 @@ class _HomePageState extends State<HomePage>
       case 'pick':
         final due = await _pickDateTime(n.due);
         if (due != null) await _confirm(n.id, due);
+      case 'edit':
+        await _edit(n);
       case 'done':
-        await _guard(() => _regia.complete(n.id));
-        await _changed();
+        await _close(n, 'Fatto', _regia.complete);
       case 'discard':
-        await _guard(() => _regia.cancel(n.id));
-        await _changed();
+        await _close(n, 'Eliminata', _regia.cancel);
     }
   }
 
   /// Pull down to sync with the family.
   Widget _pullable(Widget child) => _family == null
       ? child
-      : RefreshIndicator(
-          onRefresh: () => _syncFamily(say: true),
-          child: child is ListView
-              ? child
-              : ListView(
-                  children: [
-                    Padding(padding: const EdgeInsets.all(48), child: child),
-                  ],
-                ),
-        );
+      : RefreshIndicator(onRefresh: () => _syncFamily(say: true), child: child);
 
   Widget _spesa() {
     return ListView(
@@ -669,42 +739,82 @@ class _HomePageState extends State<HomePage>
     );
   }
 
-  Widget _notesList() => _notes.isEmpty
-      ? const Center(child: Text('Nessuna nota aperta.'))
-      : ListView.builder(
-          itemCount: _notes.length,
-          itemBuilder: (context, i) {
-            final n = _notes[i];
-            return ListTile(
-              leading: Checkbox(
-                value: false,
-                semanticLabel: 'Segna come fatto',
-                onChanged: (_) async {
-                  await _guard(() => _regia.complete(n.id));
-                  await _changed();
-                },
-              ),
-              title: Text(n.text),
-              subtitle: n.due == null
-                  ? null
-                  : Text(
-                      [
-                        when(n.due!),
-                        if (!n.dueConfirmed) 'da confermare',
-                        if (n.assignedTo != null)
-                          n.mine ? 'per te' : 'per ${n.assignedTo}',
-                      ].join(' · '),
-                    ),
-              trailing: n.dueConfirmed && n.mine
-                  ? const Icon(
-                      Icons.notifications_active,
-                      semanticLabel: 'Promemoria attivo',
-                    )
-                  : null,
-              onTap: () => _actions(n),
-            );
-          },
-        );
+  Widget _notesList() {
+    final now = _regia.now;
+    return ListView(
+      children: [
+        if (_notes.isEmpty) ..._empty(),
+        for (final MapEntry(key: title, value: notes) in agenda(
+          _notes,
+          now,
+        ).entries) ...[
+          _header(title),
+          for (final n in notes) _noteTile(n, late: title == 'In ritardo'),
+        ],
+        const Divider(),
+        ListTile(
+          leading: const Icon(Icons.history),
+          title: const Text('Cose fatte'),
+          onTap: _showDone,
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _empty() => [
+    const Padding(
+      padding: EdgeInsets.fromLTRB(16, 32, 16, 8),
+      child: Text('Niente da ricordare.', textAlign: TextAlign.center),
+    ),
+    // One tap writes the sentence; sending it is up to the person.
+    ListTile(
+      leading: const Icon(Icons.lightbulb_outline),
+      title: const Text('Prova con una frase'),
+      subtitle: const Text('«$example»'),
+      onTap: () => _input.text = example,
+    ),
+  ];
+
+  Widget _header(String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          color: title == 'In ritardo'
+              ? Theme.of(context).colorScheme.error
+              : Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    ),
+  );
+
+  Widget _noteTile(Note n, {required bool late}) => ListTile(
+    leading: Checkbox(
+      value: false,
+      semanticLabel: 'Segna come fatto',
+      onChanged: (_) => _close(n, 'Fatto', _regia.complete),
+    ),
+    title: Text(n.text),
+    subtitle: n.due == null
+        ? null
+        : Text(
+            [
+              when(n.due!),
+              if (!n.dueConfirmed) 'da confermare',
+              if (n.assignedTo != null)
+                n.mine ? 'per te' : 'per ${n.assignedTo}',
+            ].join(' · '),
+          ),
+    trailing: n.dueConfirmed && n.mine && !late
+        ? const Icon(
+            Icons.notifications_active,
+            semanticLabel: 'Promemoria attivo',
+          )
+        : null,
+    onTap: () => _actions(n),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -732,7 +842,7 @@ class _HomePageState extends State<HomePage>
       bottom: TabBar(
         controller: _tabs,
         tabs: const [
-          Tab(text: 'Note'),
+          Tab(text: 'Oggi'),
           Tab(text: 'Spesa'),
           Tab(text: 'Famiglia'),
         ],

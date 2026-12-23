@@ -43,3 +43,37 @@ String when(DateTime t) {
   final l = t.toLocal();
   return '${day(l)}, ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
 }
+
+/// The home page's groups, in the order shown. Notes come from the core with the soonest first, and stay so.
+/// What others have to do is apart: it is not this person's to do.
+Map<String, List<Note>> agenda(List<Note> notes, DateTime now) {
+  final groups = {
+    for (final t in const [
+      'In ritardo',
+      'Oggi',
+      'Domani',
+      'Più avanti',
+      'Senza data',
+      'Affidati ad altri',
+    ])
+      t: <Note>[],
+  };
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  final after = DateTime(now.year, now.month, now.day + 2);
+  for (final n in notes) {
+    final due = n.due?.toLocal();
+    final group = !n.mine
+        ? 'Affidati ad altri'
+        : due == null
+        ? 'Senza data'
+        : due.isBefore(now)
+        ? 'In ritardo'
+        : due.isBefore(tomorrow)
+        ? 'Oggi'
+        : due.isBefore(after)
+        ? 'Domani'
+        : 'Più avanti';
+    groups[group]!.add(n);
+  }
+  return groups..removeWhere((_, n) => n.isEmpty);
+}

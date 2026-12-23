@@ -223,6 +223,32 @@ fn who_assigned_a_reminder_is_told_once_when_it_is_closed_and_nobody_else_is() {
 }
 
 #[test]
+fn a_correction_and_an_undo_reach_the_others() {
+    let (url, _) = relay("undo");
+    let papa = App::open(&dir("un-papa")).unwrap();
+    let marco = App::open(&dir("un-marco")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &marco, "Marco");
+    let id = give(&papa, "Ritirare il paco", "Marco");
+    marco.sync(now()).unwrap();
+
+    papa.edit(&id, "Ritirare il pacco", now()).unwrap();
+    papa.sync(now()).unwrap();
+    assert!(marco.sync(now()).unwrap().assigned.is_empty(), "not new");
+    assert_eq!(marco.reminders(now()).unwrap()[0].text, "Ritirare il pacco");
+
+    marco.complete(&id, now()).unwrap();
+    marco.sync(now()).unwrap();
+    assert_eq!(papa.sync(now()).unwrap().closed.len(), 1);
+    assert_eq!(papa.done().unwrap().len(), 1);
+    marco.reopen(&id, now()).unwrap();
+    marco.sync(now()).unwrap();
+    papa.sync(now()).unwrap();
+    assert_eq!(papa.notes().unwrap().len(), 1, "open again for both");
+    assert!(papa.done().unwrap().is_empty());
+}
+
+#[test]
 fn a_removed_member_gets_nothing_new_and_keeps_the_unsent_changes() {
     let (url, _) = relay("remove");
     let papa = App::open(&dir("rm-papa")).unwrap();

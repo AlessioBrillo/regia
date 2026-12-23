@@ -11,3 +11,5 @@ forse = "forse"
 # Italian UI strings of the MVP-2 app.
 cose = "cose"
 proposte = "proposte"
+# Italian UI strings of the MVP-7 app.
+frase = "frase"

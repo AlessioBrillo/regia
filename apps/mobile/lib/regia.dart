@@ -25,6 +25,7 @@ class Note {
     required this.notificationId,
     this.assignedTo,
     this.mine = true,
+    this.doneAt,
   });
 
   factory Note.fromJson(Map<String, dynamic> j) => Note(
@@ -35,6 +36,9 @@ class Note {
     notificationId: j['notification_id'] as int,
     assignedTo: j['assigned_to'] as String?,
     mine: j['mine'] as bool? ?? true,
+    doneAt: j['done_at'] == null
+        ? null
+        : DateTime.parse(j['done_at'] as String),
   );
 
   final String id;
@@ -48,6 +52,9 @@ class Note {
   /// The family member who has to do it, when it is assigned.
   final String? assignedTo;
   final bool mine;
+
+  /// When it was done; only in [Regia.done].
+  final DateTime? doneAt;
 }
 
 class Member {
@@ -441,6 +448,20 @@ class Regia {
     _send({'op': 'complete', 'id': id, 'now': _nowText})
         as Map<String, dynamic>,
   );
+
+  /// Undoes a choice: a done, bought or discarded note or item is open again.
+  Note reopen(String id) => Note.fromJson(
+    _send({'op': 'reopen', 'id': id, 'now': _nowText}) as Map<String, dynamic>,
+  );
+
+  /// Corrects the words of an open note; its date and assignee stay.
+  Note edit(String id, String text) => Note.fromJson(
+    _send({'op': 'edit', 'id': id, 'text': text, 'now': _nowText})
+        as Map<String, dynamic>,
+  );
+
+  /// The last notes done, newest first.
+  List<Note> done() => _list(_send({'op': 'done'}));
 
   /// Null when this phone has no family.
   Family? family() {
