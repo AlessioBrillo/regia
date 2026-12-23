@@ -681,6 +681,19 @@ void main() {
     expect(core.shop, hasLength(1));
   });
 
+  testWidgets('the undo does not wait behind older messages', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    for (final text in ['Chiamare Anna', 'Chiamare Luca', 'Chiamare Sara']) {
+      await say(tester, '$text domani alle 10');
+      await tester.tap(find.text('Conferma'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Annulla'), findsOneWidget);
+  });
+
   testWidgets('an undo message goes away by itself', (tester) async {
     final core = FakeCore(DateTime(2025, 12, 10, 20));
     core.shop.add(core._item('latte'));
