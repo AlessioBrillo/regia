@@ -12,7 +12,7 @@ if [ -e "$DIR/release.jks" ] || [ -e "$DIR/key.properties" ]; then
 fi
 mkdir -p "$DIR"
 HOSTDIR="$(cd "$DIR" && (pwd -W 2>/dev/null || pwd))"
-docker run --rm -v "$HOSTDIR:/signing" ghcr.io/cirruslabs/flutter:3.41.4 sh -c '
+docker run --rm -v "$HOSTDIR:/signing" ghcr.io/cirruslabs/flutter:3.44.0 sh -c '
   set -eu
   PASS="$(head -c 24 /dev/urandom | base64 | tr -d "/+=" | head -c 24)"
   keytool -genkeypair -v -keystore /signing/release.jks -storetype PKCS12 -alias regia -keyalg RSA -keysize 4096 \

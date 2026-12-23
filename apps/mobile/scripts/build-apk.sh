@@ -20,4 +20,4 @@ fi
 # shellcheck disable=SC2086
 docker run --rm -v "$HOST/apps/mobile:/app" -v regia-gradle:/root/.gradle -v regia-pub:/root/.pub-cache \
   -v regia-dart-tool:/app/.dart_tool $SIGN_ARGS -w /app \
-  ghcr.io/cirruslabs/flutter:3.41.4 flutter build apk --release --target-platform android-arm64,android-x64
+  ghcr.io/cirruslabs/flutter:3.44.0 flutter build apk --release --target-platform android-arm64,android-x64
