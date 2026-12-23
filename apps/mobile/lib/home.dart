@@ -51,7 +51,10 @@ class _HomePageState extends State<HomePage>
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: _syncFamily);
+    _lifecycle = AppLifecycleListener(
+      // A notification button may have closed a note meanwhile.
+      onResume: () => _refresh().then((_) => _syncFamily()),
+    );
     _refresh().then((_) => _syncFamily());
   }
 
@@ -196,7 +199,7 @@ class _HomePageState extends State<HomePage>
     await _refresh();
     if (!mounted) return;
     if (captured.items != null && await _offerList(captured)) return;
-    if (mounted) await _review(captured);
+    if (mounted) await _review(captured, parts.firstOrNull);
   }
 
   /// One sentence, several things: each part is stored as a note, then all are shown together.
@@ -211,16 +214,27 @@ class _HomePageState extends State<HomePage>
     if (mounted && got.isNotEmpty) await _reviewMany(parts, got);
   }
 
-  String _describe(Part p, Captured c) {
-    final pr = c.proposal;
+  String _describe(Captured c, DateTime? due, bool chosen, String person) {
     if (c.items != null) return 'Spesa: ${c.items!.join(', ')}';
-    if (pr.kind != 'at') return 'Resta come nota, senza promemoria';
-    final who = p.name == null ? '' : ' per ${p.name}';
-    return 'Promemoria ${when(pr.at!)}$who';
+    final who = _forWhom(person);
+    if (due == null) {
+      return c.proposal.repeats
+          ? 'Si ripete, ma per ora ricordo una volta sola: tocca per scegliere quando$who'
+          : 'Tocca per scegliere quando$who, o resta una nota';
+    }
+    return 'Promemoria ${when(due)}${chosen ? ' (ora scelta da Regìa)' : ''}$who';
+  }
+
+  /// " per Marco", or nothing for this phone's person.
+  String _forWhom(String person) {
+    for (final m in _family?.others ?? const <Member>[]) {
+      if (m.person == person) return ' per ${m.name}';
+    }
+    return '';
   }
 
   /// Every part with what the rules read in it. Nothing is reminded or listed until "Conferma".
-  /// A part left unticked is discarded; one the rules could not date stays as a note.
+  /// Tapping a part changes its time and person. A part left unticked is discarded; one without a date stays a note.
   Future<void> _reviewMany(List<Part> parts, List<Captured> got) async {
     // `got` may be shorter than `parts` if a part was refused; match by note text.
     final byText = {for (final c in got) c.note.text: c};
@@ -229,6 +243,9 @@ class _HomePageState extends State<HomePage>
         if (byText[p.text.trim()] != null) (p, byText[p.text.trim()]!),
     ];
     final on = List<bool>.filled(shown.length, true);
+    final due = [for (final (_, c) in shown) c.proposal.moment(_regia.now)];
+    final chosen = [for (final (_, c) in shown) c.proposal.timeChosen];
+    final person = [for (final (p, _) in shown) p.person ?? ''];
     final choice = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -249,11 +266,40 @@ class _HomePageState extends State<HomePage>
                     shrinkWrap: true,
                     children: [
                       for (var i = 0; i < shown.length; i++)
-                        CheckboxListTile(
-                          value: on[i],
-                          onChanged: (v) => set(() => on[i] = v ?? false),
+                        ListTile(
+                          leading: Checkbox(
+                            value: on[i],
+                            semanticLabel: 'Tieni: ${shown[i].$1.text}',
+                            onChanged: (v) => set(() => on[i] = v ?? false),
+                          ),
                           title: Text(shown[i].$1.text),
-                          subtitle: Text(_describe(shown[i].$1, shown[i].$2)),
+                          subtitle: Text(
+                            _describe(
+                              shown[i].$2,
+                              due[i],
+                              chosen[i],
+                              person[i],
+                            ),
+                          ),
+                          trailing: shown[i].$2.items == null
+                              ? const Icon(
+                                  Icons.edit_outlined,
+                                  semanticLabel: 'Cambia quando e per chi',
+                                )
+                              : null,
+                          onTap: shown[i].$2.items != null
+                              ? null
+                              : () async {
+                                  final at = await _pickDateTime(due[i]);
+                                  if (at == null || !mounted) return;
+                                  final who = await _who();
+                                  if (!context.mounted) return;
+                                  set(() {
+                                    due[i] = at;
+                                    chosen[i] = false;
+                                    person[i] = who ?? person[i];
+                                  });
+                                },
                         ),
                     ],
                   ),
@@ -280,13 +326,13 @@ class _HomePageState extends State<HomePage>
     );
     if (choice != true) return;
     for (var i = 0; i < shown.length; i++) {
-      final (p, c) = shown[i];
+      final c = shown[i].$2;
       if (!on[i]) {
         await _guard(() => _regia.cancel(c.note.id));
       } else if (c.items != null) {
         await _guard(() => _regia.fileToList(c.note.id, c.items!));
-      } else if (c.proposal.kind == 'at') {
-        await _confirm(c.note.id, c.proposal.at!, person: p.person ?? '');
+      } else if (due[i] != null) {
+        await _confirm(c.note.id, due[i]!, person: person[i]);
       }
     }
     await _changed();
@@ -389,11 +435,23 @@ class _HomePageState extends State<HomePage>
   }
 
   /// Shows what the rules read and lets the person decide. Nothing is reminded without a confirmation here.
-  Future<void> _review(Captured c) async {
+  /// [part] carries the member the note names, if any: they are proposed, and "Cambia" chooses someone else.
+  Future<void> _review(Captured c, [Part? part]) async {
     final p = c.proposal;
+    final at = p.moment(_regia.now);
+    final read = 'Ho letto: «${p.evidence}»';
     final (String title, String detail) = switch (p.kind) {
-      'at' => ('Ti ricordo ${when(p.at!)}?', 'Ho letto: «${p.evidence}»'),
-      'day' => ('${day(p.day!)}: a che ora?', 'Ho letto: «${p.evidence}»'),
+      _ when at != null => (
+        part?.name == null
+            ? 'Ti ricordo ${when(at)}?'
+            : 'Ricordo a ${part!.name} ${when(at)}?',
+        p.timeChosen ? '$read. L\'ora è scelta da Regìa.' : read,
+      ),
+      'day' => ('${day(p.day!)}: a che ora?', read),
+      'ask' when p.repeats => (
+        'Si ripete',
+        'Per ora Regìa ricorda una volta sola: scegli quando.',
+      ),
       'ask' => ('Data poco chiara', 'Scegli tu giorno e ora.'),
       _ => (
         'Nessuna data trovata',
@@ -426,17 +484,15 @@ class _HomePageState extends State<HomePage>
                     onPressed: () => Navigator.pop(context, 'keep'),
                     child: const Text('Solo nota'),
                   ),
-                  if (p.kind == 'at')
+                  if (at != null)
                     OutlinedButton(
                       onPressed: () => Navigator.pop(context, 'pick'),
                       child: const Text('Cambia'),
                     ),
                   FilledButton(
-                    onPressed: () => Navigator.pop(
-                      context,
-                      p.kind == 'at' ? 'confirm' : 'pick',
-                    ),
-                    child: Text(p.kind == 'at' ? 'Conferma' : 'Scegli quando'),
+                    onPressed: () =>
+                        Navigator.pop(context, at != null ? 'confirm' : 'pick'),
+                    child: Text(at != null ? 'Conferma' : 'Scegli quando'),
                   ),
                 ],
               ),
@@ -447,11 +503,12 @@ class _HomePageState extends State<HomePage>
     );
     switch (choice) {
       case 'confirm':
-        await _confirm(c.note.id, p.at!);
+        await _confirm(c.note.id, at!, person: part?.person);
       case 'pick':
-        final start = p.at ?? p.day?.add(const Duration(hours: 9));
-        final due = await _pickDateTime(start);
-        if (due != null) await _confirm(c.note.id, due);
+        final due = await _pickDateTime(at ?? p.day);
+        // With a proposal on screen, "Cambia" also means someone else may do it.
+        final person = at == null ? part?.person : null;
+        if (due != null) await _confirm(c.note.id, due, person: person);
       case 'discard':
         await _guard(() => _regia.cancel(c.note.id));
         await _changed();

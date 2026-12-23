@@ -163,6 +163,65 @@ fn a_family_shares_the_list_and_assigned_reminders_and_nothing_else() {
     }
 }
 
+/// A note of `app` given to the member called `name`, sent to the relay.
+fn give(app: &App, text: &str, name: &str) -> String {
+    let id = app.capture(text, now()).unwrap().note.id;
+    let due = now() + Duration::hours(20);
+    app.assign(&id, &person(app, name), due, now()).unwrap();
+    app.sync(now()).unwrap();
+    id
+}
+
+#[test]
+fn who_assigned_a_reminder_is_told_once_when_it_is_closed_and_nobody_else_is() {
+    let (url, _) = relay("closed");
+    let papa = App::open(&dir("cl-papa")).unwrap();
+    let mamma = App::open(&dir("cl-mamma")).unwrap();
+    let marco = App::open(&dir("cl-marco")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    join(&papa, &marco, "Marco");
+    mamma.sync(now()).unwrap();
+
+    let done = give(&papa, "Ritirare il pacco", "Marco");
+    let deleted = give(&papa, "Comprare i francobolli", "Marco");
+    let own = give(&papa, "Chiamare la scuola", "Marco");
+    marco.sync(now()).unwrap();
+    mamma.sync(now()).unwrap();
+    // Putting it off does not make the reminder his own request.
+    let later = now() + Duration::hours(21);
+    marco.confirm(&done, later, now()).unwrap();
+    marco.sync(now()).unwrap();
+    assert!(papa.sync(now()).unwrap().closed.is_empty());
+
+    marco.complete(&done, now()).unwrap();
+    marco.cancel(&deleted, now()).unwrap();
+    // What papa closes himself is no news to him, nor to marco's own phone.
+    papa.complete(&own, now()).unwrap();
+    assert!(marco.sync(now()).unwrap().closed.is_empty());
+    let told: Vec<_> = papa
+        .sync(now())
+        .unwrap()
+        .closed
+        .into_iter()
+        .map(|c| (c.text, c.by, c.done))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("Ritirare il pacco".to_owned(), "Marco".to_owned(), true),
+            (
+                "Comprare i francobolli".to_owned(),
+                "Marco".to_owned(),
+                false
+            ),
+        ]
+    );
+    assert!(papa.sync(now()).unwrap().closed.is_empty(), "told once");
+    assert!(mamma.sync(now()).unwrap().closed.is_empty());
+    assert!(marco.sync(now()).unwrap().closed.is_empty());
+}
+
 #[test]
 fn a_removed_member_gets_nothing_new_and_keeps_the_unsent_changes() {
     let (url, _) = relay("remove");

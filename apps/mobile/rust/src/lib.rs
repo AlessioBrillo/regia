@@ -390,8 +390,14 @@ fn report(r: &SyncReport) -> Value {
         .iter()
         .map(|a| json!({ "text": a.text, "by": a.by }))
         .collect();
+    let closed: Vec<Value> = r
+        .closed
+        .iter()
+        .map(|c| json!({ "text": c.text, "by": c.by, "done": c.done }))
+        .collect();
     json!({
         "added": added,
+        "closed": closed,
         "assigned": notes(&r.assigned),
         "conflicts": r.conflicts,
         "waiting": r.waiting,

@@ -117,6 +117,10 @@ fn in_list(list: &[&str], w: &str) -> bool {
     list.iter().any(|l| l.split(' ').any(|x| x == w))
 }
 
+pub(crate) fn is_weekday(w: &str) -> bool {
+    in_list(&WEEKDAYS, w)
+}
+
 fn index_of(list: &[&str], w: &str) -> Option<usize> {
     list.iter().position(|l| l.split(' ').any(|x| x == w))
 }

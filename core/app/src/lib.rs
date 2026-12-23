@@ -28,7 +28,7 @@ use std::{
 
 pub use backup::{BackupError, BackupStatus};
 use family::kind_of;
-pub use family::{Added, FamilyMember, FamilyStatus, Joiner, SyncReport};
+pub use family::{Added, Closed, FamilyMember, FamilyStatus, Joiner, SyncReport};
 pub use regia_assist::{
     due::{Due, PIPELINE},
     list::Items,

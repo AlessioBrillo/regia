@@ -1,8 +1,10 @@
-// What runs with the app closed: a periodic family sync (WorkManager) and a notice when the person enters a saved
-// shop (system geofence). Both open the same store as the app; the core serialises their syncs with a file lock.
+// What runs with the app closed: a periodic family sync (WorkManager), a notice when the person enters a saved
+// shop (system geofence) and the buttons of a reminder. All open the same store as the app; the core serialises their
+// syncs with a file lock.
 // Places are coordinates in the geofence registry of this phone only: never synced, logged or sent anywhere.
 import 'dart:async';
 
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:native_geofence/native_geofence.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:workmanager/workmanager.dart';
@@ -56,6 +58,51 @@ String? nearbyText(String place, List<Note> items) {
   return 'Sei vicino a «$place»: in lista $what.';
 }
 
+/// Does what a reminder's button says, then tells the family. Returns what to show the person, or null: a note
+/// already closed is no news, anything else that was not saved is. The local change and its alarm come first,
+/// because the network may take longer than the system allows.
+Future<String?> reminderAction(
+  Regia regia,
+  String? action,
+  String id,
+  Future<void> Function(List<Note>, [Nudge?]) schedule,
+) async {
+  try {
+    switch (action) {
+      case doneAction:
+        regia.complete(id);
+      case laterAction:
+        regia.confirm(id, regia.now.add(const Duration(hours: 1)));
+      default:
+        return null;
+    }
+  } on RegiaError catch (e) {
+    if (e.kind != 'not_found') return 'Non ho salvato la scelta: apri Regìa.';
+  }
+  await schedule(regia.reminders(), nudgeFor(regia.nextSuggestion()));
+  return regia.family() == null ? null : backgroundSync(regia, schedule);
+}
+
+/// The entry point of the reminder buttons.
+@pragma('vm:entry-point')
+Future<void> onReminderAction(NotificationResponse response) async {
+  final id = response.payload;
+  if (id == null) return;
+  try {
+    await _withStore((regia, reminders) async {
+      final say = await reminderAction(
+        regia,
+        response.actionId,
+        id,
+        reminders.sync,
+      );
+      if (say != null) await reminders.show(Reminders.newsId, say);
+    });
+  } on Object {
+    // Store not openable: the note is still open, and the app reports it when opened.
+  }
+}
+
 /// Opens the store the way `main` does and runs [body] with it and a notifier that cannot ask for permissions.
 Future<void> _withStore(Future<void> Function(Regia, Reminders) body) async {
   final regia = Regia.native();
@@ -98,7 +145,11 @@ Future<void> onPlaceEntered(GeofenceCallbackParams params) async {
       }
 
       await say();
-      if (await backgroundSync(regia, reminders.sync) != null) await say();
+      final news = await backgroundSync(regia, reminders.sync);
+      if (news == null) return;
+      await say();
+      // The sync brings news once: a reminder given or closed must not be lost here.
+      await reminders.show(Reminders.newsId, news);
     });
   } on Object {
     // Nothing useful to do without the store.

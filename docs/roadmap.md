@@ -201,6 +201,14 @@ recoverable:
   gains no dependency: the sealing lives in `regia-share` next to the family's `age` use.
 - **Not in this increment:** a copy on the relay, scheduled automatic backups, iOS.
 
+## MVP-6 (2026-12-23): the loop is closed
+
+A part with a day and no time is proposed at 09:00, marked as the app's choice and editable before the person
+confirms. A member named in a sentence is proposed as its assignee. Who assigned a reminder is told when it is done or
+deleted. Reminder notifications offer "Fatto" and "Tra un'ora". A recurring phrase asks instead of becoming a single
+reminder; recurrences come next. No change to what leaves the phone. The code stays Apache-2.0: the product sells the
+service.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced

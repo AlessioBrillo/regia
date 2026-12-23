@@ -22,6 +22,10 @@ Nudge? nudgeFor(DateTime? day) {
   );
 }
 
+/// The buttons of a reminder. They work with the app closed; the note id travels as the notification's payload.
+const doneAction = 'done';
+const laterAction = 'later';
+
 class Reminders {
   final _plugin = FlutterLocalNotificationsPlugin();
 
@@ -65,6 +69,10 @@ class Reminders {
       category: AndroidNotificationCategory.reminder,
       // The text is hidden on a locked screen (T-04).
       visibility: NotificationVisibility.private,
+      actions: [
+        AndroidNotificationAction(doneAction, 'Fatto'),
+        AndroidNotificationAction(laterAction, "Tra un'ora"),
+      ],
     ),
     iOS: DarwinNotificationDetails(),
   );
@@ -79,12 +87,17 @@ class Reminders {
 
   /// Sets up the plugin and, unless [ask] is false (a background task cannot show a dialog), asks for the
   /// notification permission (a system dialog, shown once by Android).
-  Future<void> init({bool ask = true}) async {
+  /// [onAction] handles the buttons, in an isolate of its own: a top-level function.
+  Future<void> init({
+    bool ask = true,
+    DidReceiveBackgroundNotificationResponseCallback? onAction,
+  }) async {
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(),
       ),
+      onDidReceiveBackgroundNotificationResponse: onAction,
     );
     if (ask) await _android?.requestNotificationsPermission();
   }
@@ -131,6 +144,7 @@ class Reminders {
               : AndroidScheduleMode.inexactAllowWhileIdle,
           title: 'Regìa',
           body: n.text,
+          payload: n.id,
         );
       } on Object {
         failed++;

@@ -83,6 +83,17 @@ pub struct Added {
     pub by: String,
 }
 
+/// A reminder this phone's person gave to someone, closed by another member.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Closed {
+    /// Reminder text.
+    pub text: String,
+    /// Who closed it.
+    pub by: String,
+    /// Done, or deleted without being done.
+    pub done: bool,
+}
+
 /// What a sync brought.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SyncReport {
@@ -90,6 +101,8 @@ pub struct SyncReport {
     pub added: Vec<Added>,
     /// Reminders newly assigned to this phone's person.
     pub assigned: Vec<Note>,
+    /// Reminders this phone's person gave to someone and that another member closed.
+    pub closed: Vec<Closed>,
     /// Texts of objects two people changed at once: the later change won.
     pub conflicts: Vec<String>,
     /// Still waiting for approval.
@@ -651,21 +664,14 @@ impl App {
                 filed.value = area;
             }
         }
-        let me = state.me().map(|m| m.person);
-        let for_me = me.is_some_and(|me| task.assignees.iter().any(|a| a.value == me));
-        if !mine && task.status == TaskStatus::Open {
-            if change.list_item && before.is_none() && !snapshot {
-                report.added.push(Added {
-                    text: task.title.value.clone(),
-                    by: state.name_of(author),
-                });
-            }
-            let was_mine = before
-                .as_ref()
-                .is_some_and(|t| t.assignees.iter().any(|a| Some(a.value) == me));
-            if for_me && !was_mine {
-                report.assigned.push(note(&task));
-            }
+        if !mine {
+            let news = News {
+                before: before.as_ref(),
+                list_item: change.list_item,
+                snapshot,
+                superseded,
+            };
+            tell(state, audit, report, &task, author, &news);
         }
         for source in change.sources {
             let Object::Source(s) = source.object() else {
@@ -931,6 +937,61 @@ impl App {
             )));
         }
         Ok(())
+    }
+}
+
+/// How a change from another member meets what this phone had.
+struct News<'a> {
+    before: Option<&'a Task>,
+    list_item: bool,
+    snapshot: bool,
+    superseded: bool,
+}
+
+/// What another member's change is worth telling this phone's person.
+fn tell(
+    state: &State,
+    audit: &[AuditEvent],
+    report: &mut SyncReport,
+    task: &Task,
+    author: DeviceId,
+    news: &News<'_>,
+) {
+    let Some(me) = state.me() else { return };
+    let is_mine = |t: &Task| t.assignees.iter().any(|a| a.value == me.person);
+    if task.status == TaskStatus::Open {
+        if news.list_item && news.before.is_none() && !news.snapshot {
+            report.added.push(Added {
+                text: task.title.value.clone(),
+                by: state.name_of(author),
+            });
+        }
+        if is_mine(task) && !news.before.is_some_and(is_mine) {
+            report.assigned.push(note(task));
+        }
+        return;
+    }
+    // The first confirmation is the request; a later one only moves its time.
+    let asked_by_me = audit
+        .iter()
+        .find(|a| {
+            *a.action() == task.header.id
+                && a.policy_version().as_str() == Op::Confirm.policy_version()
+        })
+        .is_some_and(|a| *a.actor() == me.principal);
+    let was_open = news.before.is_some_and(|t| t.status == TaskStatus::Open);
+    if was_open
+        && asked_by_me
+        && !is_mine(task)
+        && !news.list_item
+        && !news.snapshot
+        && !news.superseded
+    {
+        report.closed.push(Closed {
+            text: task.title.value.clone(),
+            by: state.name_of(author),
+            done: task.status == TaskStatus::Done,
+        });
     }
 }
 
