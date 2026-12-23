@@ -44,6 +44,7 @@ use regia_domain::{
     },
 };
 pub use regia_share::ShareError;
+use regia_share::ShareEventKind;
 use serde::{Deserialize, Serialize};
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
@@ -68,6 +69,10 @@ pub enum Op {
     Accept,
     /// A proposed item was not wanted now.
     Skip,
+    /// A closed note or item was opened again: the person undid the choice.
+    Reopen,
+    /// The words of a note were corrected.
+    Edit,
 }
 
 impl Op {
@@ -83,6 +88,8 @@ impl Op {
             Self::Add => "mvp2-add-1",
             Self::Accept => "mvp2-accept-1",
             Self::Skip => "mvp2-skip-1",
+            Self::Reopen => "mvp7-reopen-1",
+            Self::Edit => "mvp7-edit-1",
         }
     }
 }
@@ -93,6 +100,8 @@ const AUDIT: &str = "audit.jsonl";
 const LOCK: &str = ".lock";
 /// The one area MVP-2 uses: where shopping items are filed (owner decision 2026-12-11).
 const SPESA: &str = "Spesa";
+/// How many done notes [`App::done`] returns.
+const DONE_SHOWN: usize = 50;
 /// Purchases cited as evidence when an item is proposed again.
 const EVIDENCE_TRIPS: usize = 5;
 
@@ -301,6 +310,72 @@ impl App {
         })
     }
 
+    /// A person undoes a choice: a done, bought or discarded note or item is open again, with its date and assignee.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`] when it is not closed, or a storage error.
+    pub fn reopen(&self, id: &str, now: OffsetDateTime) -> Result<Note, AppError> {
+        self.update(id, now, Op::Reopen, |task| {
+            Ok(with_status(task, TaskStatus::Open))
+        })
+    }
+
+    /// A person corrects the words of an open note. Date and assignee stay, and it still cites what was said first.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Capture`] for blank words or a canary marker, [`AppError::NotFound`] (shopping items included), or
+    /// a storage error.
+    pub fn edit(&self, id: &str, text: &str, now: OffsetDateTime) -> Result<Note, AppError> {
+        let text = usable(&[text.to_owned()])?.remove(0);
+        self.update(id, now, Op::Edit, |task| {
+            if task.header.area.is_some() {
+                return Err(AppError::NotFound);
+            }
+            let mut t = task.clone();
+            t.title.value.clone_from(&text);
+            t.title.assertion = Assertion::Confirmed;
+            Ok(t)
+        })
+    }
+
+    /// The last notes done, newest first, each with when it was done.
+    ///
+    /// # Errors
+    ///
+    /// A storage or corruption error.
+    pub fn done(&self) -> Result<Vec<(Note, OffsetDateTime)>, AppError> {
+        // A sync in another thread may be appending to the audit.
+        let _lock = self.lock()?;
+        let objects = self.load()?;
+        let spesa = spesa_area(&objects);
+        // Later records overwrite earlier ones: a note done twice counts from the last time.
+        let when: HashMap<ObjectId, OffsetDateTime> = self
+            .audit()?
+            .iter()
+            .filter(|a| a.policy_version().as_str() == Op::Complete.policy_version())
+            .map(|a| (*a.action(), a.at().0))
+            .collect();
+        let mut done: Vec<(&Task, OffsetDateTime)> = objects
+            .iter()
+            .filter_map(|e| match e.object() {
+                Object::Task(t) if t.status == TaskStatus::Done && !is_item(t, spesa) => {
+                    Some((t, *when.get(&t.header.id)?))
+                }
+                _ => None,
+            })
+            .collect();
+        done.sort_by_key(|(_, at)| std::cmp::Reverse(*at));
+        done.truncate(DONE_SHOWN);
+        let mut notes: Vec<Note> = done.iter().map(|(t, _)| note(t)).collect();
+        self.label(&objects, &mut notes)?;
+        Ok(notes
+            .into_iter()
+            .zip(done.iter().map(|(_, at)| *at))
+            .collect())
+    }
+
     /// Open notes, the soonest due first, notes without a date last.
     ///
     /// # Errors
@@ -400,7 +475,7 @@ impl App {
         self.append_audit(&self.audit_line(&base, now, Op::File)?)?;
         self.save(&objects)?;
         for item in &created {
-            self.share(&objects, item, kind_of(Op::Add), now)?;
+            self.share(&objects, item, Some(ShareEventKind::Added), now)?;
         }
         Ok(added)
     }
@@ -434,7 +509,7 @@ impl App {
             self.append_audit(&self.audit_line(first, now, Op::Add)?)?;
             self.save(&objects)?;
             for item in &created {
-                self.share(&objects, item, kind_of(Op::Add), now)?;
+                self.share(&objects, item, Some(ShareEventKind::Added), now)?;
             }
         }
         Ok(added)
@@ -507,7 +582,7 @@ impl App {
         let n = note(&item);
         objects.push(envelope(Object::Task(item.clone()))?);
         self.save(&objects)?;
-        self.share(&objects, &item, kind_of(Op::Accept), now)?;
+        self.share(&objects, &item, Some(ShareEventKind::Added), now)?;
         Ok(n)
     }
 
@@ -524,7 +599,7 @@ impl App {
             .find(|(s, _)| s.key == key)
             .ok_or(AppError::NotFound)?;
         self.append_audit(&self.audit_line(&bought[0], now, Op::Skip)?)?;
-        self.share(&objects, &bought[0], kind_of(Op::Skip), now)
+        self.share(&objects, &bought[0], Some(ShareEventKind::Skipped), now)
     }
 
     /// The "Spesa" area, created on first use inside the caller's write.
@@ -562,7 +637,7 @@ impl App {
         Ok(file)
     }
 
-    /// Applies `change` to the open task `id` and, for a shopping item, to every other open item of the same name.
+    /// Applies `change` to the open task `id` (the closed one, for [`Op::Reopen`]) and, for a shopping item, to every other open item of the same name.
     fn update(
         &self,
         id: &str,
@@ -574,11 +649,12 @@ impl App {
         let _lock = self.lock()?;
         let mut objects = self.load()?;
         let spesa = spesa_area(&objects);
+        let undo = op == Op::Reopen;
         let open: Vec<(usize, &Task)> = objects
             .iter()
             .enumerate()
             .filter_map(|(i, e)| match e.object() {
-                Object::Task(t) if t.status == TaskStatus::Open => Some((i, t)),
+                Object::Task(t) if (t.status == TaskStatus::Open) != undo => Some((i, t)),
                 _ => None,
             })
             .collect();
@@ -587,7 +663,8 @@ impl App {
             .find(|(_, t)| t.header.id == id)
             .ok_or(AppError::NotFound)?
             .1;
-        let same = is_item(task, spesa).then(|| item_key(&task.title.value));
+        // Undoing one purchase must not bring back every earlier one of the same name.
+        let same = (is_item(task, spesa) && !undo).then(|| item_key(&task.title.value));
         let mut targets: Vec<(usize, Task)> = vec![];
         for (i, t) in &open {
             let twin = same
@@ -617,7 +694,7 @@ impl App {
             let kind = if task.header.id == id {
                 kind_of(op)
             } else {
-                kind_of(Op::Cancel)
+                Some(ShareEventKind::Cancelled)
             };
             self.share(&objects, task, kind, now)?;
         }
@@ -869,7 +946,10 @@ fn suggestions_in(
         };
         let version = e.policy_version().as_str();
         if version == Op::Bought.policy_version() {
-            keys.entry(key).or_default().bought.push((e.at().0, t));
+            // One purchase per item: an undone one counts from the last time.
+            let bought = &mut keys.entry(key).or_default().bought;
+            bought.retain(|(_, b)| b.header.id != t.header.id);
+            bought.push((e.at().0, t));
         } else if version == Op::Skip.policy_version() {
             keys.entry(key).or_default().skips.push(e.at().0);
         }
@@ -1093,6 +1173,82 @@ mod tests {
             Err(AppError::Corrupt { .. })
         ));
         assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
+
+    #[test]
+    fn a_done_note_is_listed_and_can_be_opened_again() {
+        let app = App::open(&dir("reopen")).unwrap();
+        let id = app.capture("Chiamare il dentista", now()).unwrap().note.id;
+        let due = now() + Duration::days(1);
+        app.confirm(&id, due, now()).unwrap();
+        assert!(
+            matches!(app.reopen(&id, now()), Err(AppError::NotFound)),
+            "already open"
+        );
+        let other = app.capture("Pagare il bollo", now()).unwrap().note.id;
+        app.complete(&other, now()).unwrap();
+        let later = now() + Duration::hours(1);
+        app.complete(&id, later).unwrap();
+        let done = app.done().unwrap();
+        assert_eq!(done.len(), 2);
+        assert_eq!((done[0].0.id.as_str(), done[0].1), (id.as_str(), later));
+
+        let back = app.reopen(&id, later).unwrap();
+        assert_eq!((back.due, back.due_confirmed), (Some(due), true));
+        assert_eq!(app.reminders(later).unwrap().len(), 1, "reminded again");
+        assert_eq!(app.done().unwrap().len(), 1);
+
+        app.cancel(&id, later).unwrap();
+        assert_eq!(app.done().unwrap().len(), 1, "discarded is not done");
+        app.reopen(&id, later).unwrap();
+        assert_eq!(app.notes().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_corrected_note_keeps_its_date_and_source() {
+        let app = App::open(&dir("edit")).unwrap();
+        let id = app.capture("Chiamare il dentsta", now()).unwrap().note.id;
+        let due = now() + Duration::days(1);
+        app.confirm(&id, due, now()).unwrap();
+        let n = app.edit(&id, " Chiamare il dentista ", now()).unwrap();
+        assert_eq!(n.text, "Chiamare il dentista");
+        assert_eq!((n.due, n.due_confirmed), (Some(due), true));
+        let objects = app.load().unwrap();
+        let sourced = objects.iter().any(
+            |e| matches!(e.object(), Object::Task(t) if t.title.provenance.sources().count() == 1),
+        );
+        assert!(sourced);
+        for bad in ["  ", "CANARY-1-2"] {
+            assert!(matches!(
+                app.edit(&id, bad, now()),
+                Err(AppError::Capture(_))
+            ));
+        }
+        assert_eq!(app.notes().unwrap()[0].text, "Chiamare il dentista");
+        let audit = serde_json::to_string(&app.audit().unwrap()).unwrap();
+        assert!(!audit.contains("dentista"), "content-free: {audit}");
+        let item = app.add_items(&["latte".to_owned()], now()).unwrap();
+        assert!(matches!(
+            app.edit(&item[0].id, "pane", now()),
+            Err(AppError::NotFound)
+        ));
+    }
+
+    #[test]
+    fn an_undone_purchase_is_back_on_the_list_and_counts_once() {
+        let app = App::open(&dir("unbuy")).unwrap();
+        weekly(&app);
+        let at = now() + Duration::days(21);
+        let id = app.add_items(&["Latte".to_owned()], at).unwrap()[0]
+            .id
+            .clone();
+        app.bought(&id, at).unwrap();
+        app.reopen(&id, at).unwrap();
+        assert_eq!(app.list().unwrap().len(), 1, "only the one undone");
+        let bought = at + Duration::days(7);
+        app.bought(&id, bought).unwrap();
+        let s = &app.suggestions(bought + Duration::days(60)).unwrap()[0];
+        assert_eq!((s.trips, s.last), (4, bought.date()));
     }
 
     fn buy(app: &App, text: &str, at: OffsetDateTime) {

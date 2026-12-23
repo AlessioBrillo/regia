@@ -18,8 +18,8 @@ use std::{
 };
 
 use regia_app::{
-    App, AppError, BackupError, Captured, Due, FamilyStatus, Note, ShareError, Suggestion,
-    SyncReport, split_items,
+    App, AppError, BackupError, Captured, Due, FamilyStatus, Note, ShareError, SplitPart,
+    Suggestion, SyncReport, split_items,
 };
 use regia_domain::capture::{CaptureError, DueError};
 use serde::Deserialize;
@@ -52,6 +52,16 @@ enum Request {
         id: String,
         now: String,
     },
+    Reopen {
+        id: String,
+        now: String,
+    },
+    Edit {
+        id: String,
+        text: String,
+        now: String,
+    },
+    Done,
     Notes,
     Reminders {
         now: String,
@@ -193,22 +203,18 @@ fn run(req: Request) -> Result<Value, Failure> {
         ),
         Request::Cancel { id, now } => note(&app.cancel(&id, at(&now)?).map_err(|e| fail(&e))?),
         Request::Complete { id, now } => note(&app.complete(&id, at(&now)?).map_err(|e| fail(&e))?),
+        Request::Reopen { id, now } => note(&app.reopen(&id, at(&now)?).map_err(|e| fail(&e))?),
+        Request::Edit { id, text, now } => {
+            note(&app.edit(&id, &text, at(&now)?).map_err(|e| fail(&e))?)
+        }
+        Request::Done => done(&app.done().map_err(|e| fail(&e))?),
         Request::Notes => notes(&app.notes().map_err(|e| fail(&e))?),
         Request::Reminders { now } => notes(&app.reminders(at(&now)?).map_err(|e| fail(&e))?),
         Request::List => notes(&app.list().map_err(|e| fail(&e))?),
         Request::SplitItems { text } => json!(split_items(&text)),
-        Request::SplitNote { text, now } => json!(
-            app.split_note(&text, at(&now)?)
-                .map_err(|e| fail(&e))?
-                .iter()
-                .map(|p| json!({
-                    "text": p.text,
-                    "assignee": p.assignee.as_ref().map(|(person, name, words)| json!({
-                        "person": person, "name": name, "evidence": words,
-                    })),
-                }))
-                .collect::<Vec<_>>()
-        ),
+        Request::SplitNote { text, now } => {
+            parts(&app.split_note(&text, at(&now)?).map_err(|e| fail(&e))?)
+        }
         Request::FileToList { id, items, now } => notes(
             &app.file_to_list(&id, &items, at(&now)?)
                 .map_err(|e| fail(&e))?,
@@ -365,6 +371,27 @@ fn note(n: &Note) -> Value {
 
 fn notes(ns: &[Note]) -> Value {
     Value::Array(ns.iter().map(note).collect())
+}
+
+fn done(ns: &[(Note, OffsetDateTime)]) -> Value {
+    let with_time = |(n, at): &(Note, OffsetDateTime)| {
+        let mut j = note(n);
+        j["done_at"] = rfc(*at);
+        j
+    };
+    Value::Array(ns.iter().map(with_time).collect())
+}
+
+fn parts(ps: &[SplitPart]) -> Value {
+    let part = |p: &SplitPart| {
+        json!({
+            "text": p.text,
+            "assignee": p.assignee.as_ref().map(|(person, name, words)| json!({
+                "person": person, "name": name, "evidence": words,
+            })),
+        })
+    };
+    Value::Array(ps.iter().map(part).collect())
 }
 
 fn family(f: &FamilyStatus) -> Value {
@@ -543,6 +570,20 @@ mod tests {
             call(&json!({"op": "complete", "id": id, "now": now}))["ok"]["status"],
             "done"
         );
+        let done = call(&json!({"op": "done"}));
+        assert_eq!(
+            (&done["ok"][0]["id"], &done["ok"][0]["done_at"]),
+            (&json!(id), &json!(now))
+        );
+        assert_eq!(
+            call(&json!({"op": "reopen", "id": id, "now": now}))["ok"]["status"],
+            "open"
+        );
+        assert_eq!(
+            call(&json!({"op": "edit", "id": id, "text": "Dentista", "now": now}))["ok"]["text"],
+            "Dentista"
+        );
+        call(&json!({"op": "complete", "id": id, "now": now}));
         assert_eq!(call(&json!({"op": "notes"}))["ok"], json!([]));
 
         shopping(now);

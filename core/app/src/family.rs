@@ -848,7 +848,7 @@ impl App {
         &self,
         objects: &[Envelope],
         task: &Task,
-        kind: ShareEventKind,
+        kind: Option<ShareEventKind>,
         at: OffsetDateTime,
     ) -> Result<(), AppError> {
         let Some(mut state) = self.state()? else {
@@ -860,12 +860,15 @@ impl App {
         if !shared || state.publish_existing {
             return Ok(());
         }
-        let event = ShareEvent {
-            kind,
-            at: Timestamp(at),
-            actor: self.me,
-        };
-        let change = change_of(&state, objects, task, list_item, vec![event])?;
+        let events = kind
+            .map(|kind| ShareEvent {
+                kind,
+                at: Timestamp(at),
+                actor: self.me,
+            })
+            .into_iter()
+            .collect();
+        let change = change_of(&state, objects, task, list_item, events)?;
         state.outbox.push(change);
         self.put_state(&state)
     }
@@ -1048,15 +1051,18 @@ fn change_of(
     })
 }
 
-pub(crate) const fn kind_of(op: Op) -> ShareEventKind {
-    match op {
+/// The event the others record. None for a reopened or corrected task: they get its new state, and a phone with an
+/// older app, which knows no such event, can still read the change.
+pub(crate) const fn kind_of(op: Op) -> Option<ShareEventKind> {
+    Some(match op {
         Op::Confirm => ShareEventKind::Confirmed,
         Op::Cancel => ShareEventKind::Cancelled,
         Op::Complete => ShareEventKind::Completed,
         Op::Bought => ShareEventKind::Bought,
         Op::File | Op::Add | Op::Accept => ShareEventKind::Added,
         Op::Skip => ShareEventKind::Skipped,
-    }
+        Op::Reopen | Op::Edit => return None,
+    })
 }
 
 const fn op_of(kind: ShareEventKind) -> Op {
@@ -1086,7 +1092,7 @@ fn events_of(audit: &[AuditEvent], id: ObjectId) -> Vec<ShareEvent> {
             ]
             .into_iter()
             .find(|op| op.policy_version() == a.policy_version().as_str())
-            .map(kind_of)?;
+            .and_then(kind_of)?;
             Some(ShareEvent {
                 kind,
                 at: a.at(),

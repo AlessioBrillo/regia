@@ -209,6 +209,13 @@ deleted. Reminder notifications offer "Fatto" and "Tra un'ora". A recurring phra
 reminder; recurrences come next. No change to what leaves the phone. The code stays Apache-2.0: the product sells the
 service.
 
+## MVP-7 (2026-12-23): a home that says what to do today
+
+The first tab groups notes as late, today, tomorrow, later, without a date and given to others. A tick, a purchase or a
+deletion can be undone; the words of a note can be corrected; the last 50 notes done are listed and can be opened again.
+The welcome page is shorter and an empty home offers a sentence to try. A reopened or corrected shared task travels as
+its new state without a new kind of event, so the family format does not change.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced

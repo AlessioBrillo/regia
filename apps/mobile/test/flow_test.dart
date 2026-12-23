@@ -20,6 +20,9 @@ class FakeCore {
   final suggestions = <Map<String, Object?>>[];
   final skipped = <String>[];
 
+  /// Closed notes and items, for `reopen` and `done`.
+  final gone = <Map<String, Object?>>[];
+
   /// The family, or null without one; what the next sync brings.
   Map<String, Object?>? family;
   var added = <Map<String, Object?>>[];
@@ -121,6 +124,25 @@ class FakeCore {
         final note = notes.firstWhere((n) => n['id'] == r['id']);
         notes.remove(note);
         ok = {...note, 'status': 'done'};
+        gone.insert(0, note);
+      case 'cancel':
+        final note = notes.firstWhere((n) => n['id'] == r['id']);
+        notes.remove(note);
+        gone.insert(0, note);
+        ok = {...note, 'status': 'cancelled'};
+      case 'reopen':
+        final back = gone.firstWhere((n) => n['id'] == r['id']);
+        gone.remove(back);
+        ('${back['id']}'.startsWith('i') ? shop : notes).add(back);
+        ok = back;
+      case 'edit':
+        final note = notes.firstWhere((n) => n['id'] == r['id']);
+        note['text'] = r['text'];
+        ok = note;
+      case 'done':
+        ok = [
+          for (final n in gone) {...n, 'done_at': rfc3339(now)},
+        ];
       case 'notes':
         ok = notes;
       case 'reminders':
@@ -168,6 +190,7 @@ class FakeCore {
       case 'bought':
         final item = shop.firstWhere((n) => n['id'] == r['id']);
         shop.remove(item);
+        gone.insert(0, item);
         ok = {...item, 'status': 'done'};
       case 'suggestions':
         ok = suggestions;
@@ -276,7 +299,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Note'), findsOneWidget);
+    expect(find.text('Oggi'), findsOneWidget);
   });
 
   testWidgets('the shopping tab offers the saved places', (tester) async {
@@ -362,7 +385,7 @@ void main() {
         sync: (due, [_]) async => scheduled.add(due),
       ),
     );
-    expect(find.text('Nessuna nota aperta.'), findsOneWidget);
+    expect(find.text('Niente da ricordare.'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.send));
     await tester.pumpAndSettle();
@@ -385,7 +408,7 @@ void main() {
 
     await tester.tap(find.byType(Checkbox));
     await tester.pumpAndSettle();
-    expect(find.text('Nessuna nota aperta.'), findsOneWidget);
+    expect(find.text('Niente da ricordare.'), findsOneWidget);
     expect(scheduled.last, isEmpty);
   });
 
@@ -519,7 +542,119 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
-    expect(find.text('Nessuna nota aperta.'), findsOneWidget);
+    expect(find.text('Niente da ricordare.'), findsOneWidget);
+  });
+
+  testWidgets('a wrong tick is undone, on the notes and on the list', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    core.shop.add(core._item('latte'));
+    await pumpApp(tester, core);
+    await say(tester, 'Chiamare il dentista domani alle 10');
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(core.notes, isEmpty);
+    await tester.tap(find.text('Annulla'));
+    await tester.pumpAndSettle();
+    expect(core.notes, hasLength(1));
+
+    await tester.tap(find.text('Spesa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(find.text('Comprato: latte'), findsOneWidget);
+    await tester.tap(find.text('Annulla'));
+    await tester.pumpAndSettle();
+    expect(core.shop, hasLength(1));
+  });
+
+  testWidgets('an undo message goes away by itself', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    core.shop.add(core._item('latte'));
+    await pumpApp(tester, core);
+    await tester.tap(find.text('Spesa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+    expect(find.text('Annulla'), findsNothing);
+  });
+
+  testWidgets('the words of a note can be corrected', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Chiamare il dentsta domani alle 10');
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chiamare il dentsta domani alle 10'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Correggi il testo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Chiamare il dentista');
+    await tester.tap(find.text('Salva'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chiamare il dentista'), findsOneWidget);
+    expect(core.notes.single['due_confirmed'], true);
+  });
+
+  testWidgets('what was done is listed and can be opened again', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Chiamare il dentista domani alle 10');
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cose fatte'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Riapri'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ancora niente.'), findsOneWidget);
+    expect(core.notes, hasLength(1));
+  });
+
+  testWidgets('an empty home offers a sentence to try', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await tester.tap(find.text('Prova con una frase'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, example), findsOneWidget);
+    expect(core.notes, isEmpty, reason: 'only sending it stores it');
+  });
+
+  test('the home groups notes by day, and apart what others have to do', () {
+    final now = DateTime(2025, 12, 10, 20);
+    Note n(String text, DateTime? due, {bool mine = true}) => Note(
+      id: text,
+      text: text,
+      due: due,
+      dueConfirmed: true,
+      notificationId: 1,
+      mine: mine,
+    );
+    final groups = agenda([
+      n('a', DateTime(2025, 12, 10, 9)),
+      n('b', DateTime(2025, 12, 10, 23, 59)),
+      n('c', DateTime(2025, 12, 11)),
+      n('d', DateTime(2025, 12, 12)),
+      n('e', DateTime(2025, 12, 10, 9), mine: false),
+      n('f', null),
+    ], now);
+    expect(groups.map((k, v) => MapEntry(k, v.single.text)), {
+      'In ritardo': 'a',
+      'Oggi': 'b',
+      'Domani': 'c',
+      'Più avanti': 'd',
+      'Senza data': 'f',
+      'Affidati ad altri': 'e',
+    });
+    expect(agenda([], now), isEmpty);
   });
 
   testWidgets('who gave a reminder is told what became of it', (tester) async {
@@ -657,10 +792,10 @@ void main() {
     expect(find.textContaining('backup cifrato'), findsOneWidget);
     expect(find.textContaining('salute, minori'), findsOneWidget);
 
-    await tester.tap(find.text('Ho capito'));
+    await tester.tap(find.text('Inizia'));
     await tester.pumpAndSettle();
     expect(seen, 1);
-    expect(find.text('Nessuna nota aperta.'), findsOneWidget);
+    expect(find.text('Niente da ricordare.'), findsOneWidget);
   });
 
   test(
