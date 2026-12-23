@@ -83,6 +83,17 @@ pub struct Added {
     pub by: String,
 }
 
+/// A reminder this phone's person gave to someone, closed by another member.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Closed {
+    /// Reminder text.
+    pub text: String,
+    /// Who closed it.
+    pub by: String,
+    /// Done, or deleted without being done.
+    pub done: bool,
+}
+
 /// What a sync brought.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SyncReport {
@@ -90,6 +101,8 @@ pub struct SyncReport {
     pub added: Vec<Added>,
     /// Reminders newly assigned to this phone's person.
     pub assigned: Vec<Note>,
+    /// Reminders this phone's person gave to someone and that another member closed.
+    pub closed: Vec<Closed>,
     /// Texts of objects two people changed at once: the later change won.
     pub conflicts: Vec<String>,
     /// Still waiting for approval.
@@ -666,6 +679,28 @@ impl App {
             if for_me && !was_mine {
                 report.assigned.push(note(&task));
             }
+        }
+        // The first confirmation is the request; a later one only moves its time.
+        let asked_by_me = || {
+            let first = audit.iter().find(|a| {
+                *a.action() == id && a.policy_version().as_str() == Op::Confirm.policy_version()
+            });
+            first.is_some_and(|a| state.me().is_some_and(|m| m.principal == *a.actor()))
+        };
+        if !mine
+            && !snapshot
+            && !superseded
+            && !change.list_item
+            && !for_me
+            && task.status != TaskStatus::Open
+            && before.is_some_and(|t| t.status == TaskStatus::Open)
+            && asked_by_me()
+        {
+            report.closed.push(Closed {
+                text: task.title.value.clone(),
+                by: state.name_of(author),
+                done: task.status == TaskStatus::Done,
+            });
         }
         for source in change.sources {
             let Object::Source(s) = source.object() else {

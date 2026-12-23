@@ -119,6 +119,7 @@ class SyncReport {
   SyncReport({
     required this.added,
     required this.assigned,
+    required this.closed,
     required this.conflicts,
     required this.waiting,
     required this.removed,
@@ -132,6 +133,14 @@ class SyncReport {
     assigned: (j['assigned'] as List)
         .map((e) => Note.fromJson(e as Map<String, dynamic>))
         .toList(),
+    closed: [
+      for (final c in (j['closed'] as List).cast<Map<String, dynamic>>())
+        (
+          text: c['text'] as String,
+          by: c['by'] as String,
+          done: c['done'] as bool,
+        ),
+    ],
     conflicts: (j['conflicts'] as List).cast<String>(),
     waiting: j['waiting'] as bool,
     removed: j['removed'] as bool,
@@ -139,11 +148,15 @@ class SyncReport {
 
   final List<({String text, String by})> added;
   final List<Note> assigned;
+
+  /// Reminders this person gave to someone, done or deleted by another member.
+  final List<({String text, String by, bool done})> closed;
   final List<String> conflicts;
   final bool waiting;
   final bool removed;
 
-  /// "Papà ha aggiunto 2 cose alla spesa", one line per person, then the reminders for you. Null when nothing is new.
+  /// "Papà ha aggiunto 2 cose alla spesa", one line per person, then the reminders for you and the ones you
+  /// gave that were closed. Null when nothing is new.
   String? get news {
     final by = <String, int>{};
     for (final a in added) {
@@ -153,6 +166,8 @@ class SyncReport {
       for (final e in by.entries)
         '${e.key} ha aggiunto ${e.value == 1 ? 'una cosa' : '${e.value} cose'} alla spesa.',
       for (final n in assigned) 'Nuovo promemoria per te: ${n.text}',
+      for (final c in closed)
+        '${c.by} ha ${c.done ? 'fatto' : 'tolto'}: ${c.text}',
     ];
     return lines.isEmpty ? null : lines.join('\n');
   }
@@ -181,6 +196,23 @@ class Proposal {
   final DateTime? day;
   final String? evidence;
   final String? reason;
+
+  /// The note repeats ("ogni lunedì"): a single date would silently drop the repetition.
+  bool get repeats => reason == 'recurring';
+
+  /// The rules read a day but no time: the time in [moment] is the app's choice, and is said to be.
+  bool get timeChosen => kind == 'day';
+
+  /// The reminder to propose: the time read, or 09:00 of the day read, or the next full hour when that has passed
+  /// today. Null when the person has to choose.
+  DateTime? moment(DateTime now) {
+    if (kind != 'day') return at;
+    final d = day!;
+    final nine = DateTime(d.year, d.month, d.day, 9);
+    if (nine.isAfter(now)) return nine;
+    final next = DateTime(now.year, now.month, now.day, now.hour + 1);
+    return DateTime(next.year, next.month, next.day) == d ? next : null;
+  }
 }
 
 /// One part of a sentence that says several things, and the member it names, if exactly one.
@@ -328,6 +360,9 @@ class Regia {
     }
     return res['ok'];
   }
+
+  /// The device's time (tests set it).
+  DateTime get now => _now();
 
   String get _nowText => rfc3339(_now());
 

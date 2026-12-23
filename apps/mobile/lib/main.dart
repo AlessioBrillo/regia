@@ -33,7 +33,7 @@ Future<void> main() async {
   }
   final reminders = Reminders();
   try {
-    await reminders.init();
+    await reminders.init(onAction: onReminderAction);
   } on Object {
     // Notifications unavailable: notes still work, and every sync reports what it could not schedule.
   }

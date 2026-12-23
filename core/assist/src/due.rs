@@ -7,7 +7,11 @@ use regia_domain::{Confidentiality, DateRole};
 use time::{Date, Month, OffsetDateTime, Time, format_description::well_known::Rfc3339};
 
 use crate::{
-    Obj, Outcome, TaskRequest, contract::TaskType, normalise::normalise, r0::R0, validate::validate,
+    Obj, Outcome, TaskRequest,
+    contract::TaskType,
+    normalise::normalise,
+    r0::{R0, is_weekday},
+    validate::validate,
 };
 
 /// What the rules read in a note.
@@ -33,8 +37,11 @@ pub enum Due {
     Nothing,
 }
 
+/// Why a note that repeats is not given a date: a single reminder would silently drop the repetition.
+pub const RECURRING: &str = "recurring";
+
 /// Versions of the steps, shown next to every proposal.
-pub const PIPELINE: &str = "norm-1 + r0-rules-1";
+pub const PIPELINE: &str = "norm-1 + recur-1 + r0-rules-1";
 
 /// Proposes a due date for `text`, relative to `now` (whose offset is the person's local offset).
 #[must_use]
@@ -47,6 +54,9 @@ pub fn propose_due(text: &str, now: OffsetDateTime) -> Due {
         offline_required: true,
         cloud_consent: false,
     };
+    if recurs(&req.input) {
+        return Due::Ask(RECURRING.to_owned());
+    }
     let proposal = R0.extract(&req);
     if validate(&req, &proposal).is_err() {
         return Due::Nothing;
@@ -65,6 +75,59 @@ pub fn propose_due(text: &str, now: OffsetDateTime) -> Due {
             .find_map(|o| dated(o, now))
             .unwrap_or(Due::Nothing),
     }
+}
+
+/// Whether the note repeats (`recur-1`): "ogni lunedì", "ogni 2 giorni", "tutte le settimane", "every month".
+pub(crate) fn recurs(text: &str) -> bool {
+    let words: Vec<String> = text
+        .split_whitespace()
+        .map(|w| {
+            w.trim_matches(|c: char| !c.is_alphanumeric())
+                .to_lowercase()
+        })
+        .collect();
+    let w = |i: usize| words.get(i).map_or("", String::as_str);
+    (0..words.len()).any(|i| match (w(i), w(i + 1)) {
+        ("ogni" | "every" | "each", n) if n.parse::<u32>().is_ok() || n == "other" => {
+            is_period(w(i + 2))
+        }
+        ("ogni" | "every" | "each", next) => is_period(next),
+        ("tutti", "i") | ("tutte", "le") => is_period(w(i + 2)),
+        _ => false,
+    })
+}
+
+fn is_period(w: &str) -> bool {
+    is_weekday(w)
+        || matches!(
+            w,
+            "giorno"
+                | "giorni"
+                | "mattina"
+                | "mattine"
+                | "pomeriggio"
+                | "sera"
+                | "sere"
+                | "notte"
+                | "settimana"
+                | "settimane"
+                | "mese"
+                | "mesi"
+                | "anno"
+                | "anni"
+                | "day"
+                | "days"
+                | "morning"
+                | "afternoon"
+                | "evening"
+                | "night"
+                | "week"
+                | "weeks"
+                | "month"
+                | "months"
+                | "year"
+                | "years"
+        )
 }
 
 fn dated(o: &Obj, now: OffsetDateTime) -> Option<Due> {
@@ -138,5 +201,31 @@ mod tests {
         ));
         assert!(matches!(propose_due("domani alle tre", now), Due::Ask(_)));
         assert_eq!(propose_due("Comprare latte pane e uova", now), Due::Nothing);
+    }
+
+    #[test]
+    fn a_recurring_phrase_asks_instead_of_becoming_one_date() {
+        let now = OffsetDateTime::from_unix_timestamp(1_765_350_000)
+            .unwrap()
+            .to_offset(UtcOffset::from_hms(1, 0, 0).unwrap());
+        for text in [
+            "Portare fuori la carta ogni lunedì",
+            "Ogni lunedì alle 9 portare fuori la carta",
+            "Pagare l'affitto ogni mese",
+            "Annaffiare le piante ogni 2 giorni",
+            "Annaffiare le piante tutti i giorni alle 8",
+            "Take the bins out every monday at 9",
+        ] {
+            assert_eq!(
+                propose_due(text, now),
+                Due::Ask(RECURRING.to_owned()),
+                "{text}"
+            );
+        }
+        // "ogni" without a period is just a word.
+        assert!(matches!(
+            propose_due("Lavare ogni cosa domani alle 9", now),
+            Due::At { .. }
+        ));
     }
 }

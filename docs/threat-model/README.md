@@ -104,6 +104,10 @@ list items, with `private` lock-screen visibility (T-04). Background location is
 is added. **Accepted residual risk:** Android location services (Google Play services) see the position, as for any
 app that uses geofences; a person who does not accept that does not add a place.
 
+**Reminder buttons (MVP-6).** "Fatto" and "Tra un'ora" work without opening the app, also on a locked screen if the phone
+shows them there. Who holds the phone can close or postpone that one reminder, not read it. Accepted: the change is
+audited like any other and, for a reminder someone else gave, that person is told.
+
 ## Agent controls (binding now, report §4.12)
 
 Imported content is untrusted data, never instructions · the model gets only authorised, minimised context · tools have

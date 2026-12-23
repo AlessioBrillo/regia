@@ -17,7 +17,11 @@ Note item(String text) => Note(
 
 /// A core that records the ops it is asked and answers a family and a sync.
 class Core {
-  Core({this.family = true, this.offline = false});
+  Core({this.family = true, this.offline = false, this.refuse});
+
+  /// The error kind `complete` and `confirm` answer, if any.
+  final String? refuse;
+  Map<String, dynamic>? last;
   final bool family;
   final bool offline;
   final ops = <String>[];
@@ -27,6 +31,22 @@ class Core {
     ops.add(op);
     Object? ok;
     switch (op) {
+      case 'complete':
+      case 'confirm':
+        if (refuse != null) {
+          return jsonEncode({
+            'error': {'kind': refuse, 'message': ''},
+          });
+        }
+        last = jsonDecode(request) as Map<String, dynamic>;
+        ok = {
+          'id': 'n1',
+          'text': 'x',
+          'status': 'open',
+          'due': null,
+          'due_confirmed': true,
+          'notification_id': 1,
+        };
       case 'family':
         ok = family
             ? {
@@ -52,6 +72,7 @@ class Core {
             {'text': 'latte', 'by': 'Papà'},
           ],
           'assigned': <Object>[],
+          'closed': <Object>[],
           'conflicts': <Object>[],
           'waiting': false,
           'removed': false,
@@ -100,6 +121,55 @@ void main() {
     );
     expect(news, isNull);
     expect(scheduled, 1);
+  });
+
+  group('the buttons of a reminder', () {
+    Future<String?> press(Core core, String? action) => reminderAction(
+      Regia(core.call, clock: () => DateTime(2025, 12, 10, 20)),
+      action,
+      'n1',
+      (due, [Nudge? n]) async => core.ops.add('schedule'),
+    );
+
+    test('"Fatto" closes the note, then its alarm, then the family', () async {
+      final core = Core();
+      expect(
+        await press(core, doneAction),
+        'Papà ha aggiunto una cosa alla spesa.',
+      );
+      expect(core.last!['id'], 'n1');
+      expect(
+        core.ops,
+        containsAllInOrder(['complete', 'schedule', 'sync', 'schedule']),
+      );
+    });
+
+    test(
+      '"Tra un\'ora" moves the reminder and stays off the network',
+      () async {
+        final core = Core(family: false);
+        expect(await press(core, laterAction), isNull);
+        expect(core.last!['op'], 'confirm');
+        expect(core.last!['due'], startsWith('2025-12-10T21:00:00'));
+        expect(core.ops, isNot(contains('sync')));
+      },
+    );
+
+    test('a note already closed is no news, a failed save is', () async {
+      final gone = Core(family: false, refuse: 'not_found');
+      expect(await press(gone, doneAction), isNull);
+      final broken = Core(family: false, refuse: 'storage');
+      expect(
+        await press(broken, doneAction),
+        'Non ho salvato la scelta: apri Regìa.',
+      );
+    });
+
+    test('anything else does nothing', () async {
+      final core = Core();
+      expect(await press(core, null), isNull);
+      expect(core.ops, isEmpty);
+    });
   });
 
   group('nearbyText', () {

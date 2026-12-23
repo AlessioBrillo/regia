@@ -11,7 +11,7 @@
 use time::OffsetDateTime;
 
 use crate::{
-    due::{Due, propose_due},
+    due::{Due, propose_due, recurs},
     list::propose_items,
 };
 
@@ -75,11 +75,11 @@ pub fn split_parts(text: &str, names: &[String], now: OffsetDateTime) -> Vec<Par
         .collect()
 }
 
-/// Whether the rules read a day in `s`. R0 wants a task around a date, so a bare "domani alle dieci" is tried
+/// Whether the rules read a day in `s`, or a repetition: both make a note, never one more item of a list. R0 wants a task around a date, so a bare "domani alle dieci" is tried
 /// behind a verb; a lone word ("pane") is then not a date, where raw R0 would ask what it is.
 fn dated(s: &str, now: OffsetDateTime) -> bool {
     let day = |d: Due| matches!(d, Due::At { .. } | Due::Day { .. });
-    day(propose_due(s, now)) || day(propose_due(&format!("chiamare {s}"), now))
+    recurs(s) || day(propose_due(s, now)) || day(propose_due(&format!("chiamare {s}"), now))
 }
 
 fn joins(prev: &Stretch, next: &Stretch) -> bool {
@@ -212,6 +212,15 @@ mod tests {
         let p = texts("compra latte, pane. Chiamare Anna domani alle 9", &["Anna"]);
         assert_eq!(p.len(), 2);
         assert_eq!(p[1].assignee, Some((0, "Anna".to_owned())));
+    }
+
+    #[test]
+    fn a_recurring_note_is_not_swallowed_by_a_list() {
+        let p = texts(
+            "compra latte e pane, portare fuori la carta ogni lunedì",
+            &[],
+        );
+        assert_eq!(p.len(), 2, "{p:?}");
     }
 
     #[test]

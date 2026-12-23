@@ -23,6 +23,7 @@ class FakeCore {
   /// The family, or null without one; what the next sync brings.
   Map<String, Object?>? family;
   var added = <Map<String, Object?>>[];
+  var closed = <Map<String, Object?>>[];
   final assigned = <String>[];
 
   Map<String, Object?> _item(String text) => {
@@ -60,6 +61,37 @@ class FakeCore {
             'proposal': {'kind': 'nothing'},
             'items': ['latte', 'pane'],
           };
+          break;
+        }
+        // A day without a time, or a repetition: nothing is dated until the person chooses.
+        final open = switch (text) {
+          _ when text.contains('ogni') => {
+            'kind': 'ask',
+            'reason': 'recurring',
+          },
+          _ when text.contains('venerdì') => {
+            'kind': 'day',
+            'day': '2025-12-12',
+            'evidence': 'venerdì',
+          },
+          _ when text.contains('oggi') => {
+            'kind': 'day',
+            'day': '2025-12-10',
+            'evidence': 'oggi',
+          },
+          _ => null,
+        };
+        if (open != null) {
+          final note = {
+            'id': 'n${notes.length}',
+            'text': text,
+            'status': 'open',
+            'due': null,
+            'due_confirmed': false,
+            'notification_id': notes.length + 1,
+          };
+          notes.add(note);
+          ok = {'note': note, 'proposal': open};
           break;
         }
         final at = DateTime(now.year, now.month, now.day + 1, 10);
@@ -159,18 +191,22 @@ class FakeCore {
         note['due'] = r['due'];
         note['due_confirmed'] = true;
         note['mine'] = false;
-        note['assigned_to'] = 'Mamma';
+        note['assigned_to'] = (family!['members'] as List)
+            .cast<Map<String, Object?>>()
+            .firstWhere((m) => m['person'] == r['person'])['name'];
         assigned.add(r['person'] as String);
         ok = note;
       case 'sync':
         ok = {
           'added': added,
           'assigned': <Object>[],
+          'closed': closed,
           'conflicts': <Object>[],
           'waiting': false,
           'removed': false,
         };
         added = [];
+        closed = [];
     }
     return jsonEncode({'ok': ok});
   }
@@ -373,6 +409,133 @@ void main() {
     await tester.pumpAndSettle();
     expect(core.shop.map((i) => i['text']), ['latte', 'pane']);
     expect(core.notes.where((n) => n['due_confirmed'] == true), hasLength(1));
+  });
+
+  Future<void> say(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField), text);
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a day without a time reaches the member it names in one tap', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Io', 'Marco']);
+    await pumpApp(tester, core);
+    await say(
+      tester,
+      "Chiamare l'idraulico domani alle 10, Comprare latte e pane, Marco ritira il pacco venerdì",
+    );
+    expect(find.text('Ho letto 3 cose'), findsOneWidget);
+    expect(
+      find.text('Promemoria ven 12 dic, 09:00 (ora scelta da Regìa) per Marco'),
+      findsOneWidget,
+    );
+    expect(core.assigned, isEmpty, reason: 'nothing is sent before Conferma');
+
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(core.assigned, ['p1']);
+    expect(core.shop, hasLength(2));
+    final given = core.notes.firstWhere((n) => n['mine'] == false);
+    expect(given['text'], 'Marco ritira il pacco venerdì');
+    expect(given['due'], startsWith('2025-12-12T09:00:00'));
+  });
+
+  testWidgets('time and person of a part can be changed before confirming', (
+    tester,
+  ) async {
+    // The pickers use the real clock, so the day has to be ahead of it.
+    final now = DateTime.now();
+    final core = FakeCore(now)..family = familyOf(['Io', 'Marco', 'Anna']);
+    await pumpApp(tester, core);
+    await say(
+      tester,
+      'Marco porta la carta ogni lunedì, Comprare latte e pane',
+    );
+    expect(find.textContaining('Si ripete'), findsOneWidget);
+
+    await tester.tap(find.text('Marco porta la carta ogni lunedì').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anna'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('per Anna'), findsOneWidget);
+    expect(find.textContaining('ora scelta da Regìa'), findsNothing);
+
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(core.assigned, ['p2']);
+  });
+
+  testWidgets('a single note proposes the member it names', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Io', 'Marco']);
+    await pumpApp(tester, core);
+    await say(tester, 'Marco ritira il pacco venerdì');
+    expect(find.text('Ricordo a Marco ven 12 dic, 09:00?'), findsOneWidget);
+    expect(
+      find.text("Ho letto: «venerdì». L'ora è scelta da Regìa."),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(find.text('Per chi è?'), findsNothing);
+    expect(core.assigned, ['p1']);
+  });
+
+  testWidgets('a repeating note says it is reminded once', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Portare fuori la carta ogni lunedì');
+    expect(find.text('Si ripete'), findsOneWidget);
+    expect(find.text('Scegli quando'), findsOneWidget);
+  });
+
+  test('a day without a time is proposed at 9, never in the past', () {
+    final p = Proposal('day', day: DateTime(2025, 12, 10));
+    DateTime? at(int hour, [int minute = 0]) =>
+        p.moment(DateTime(2025, 12, 10, hour, minute));
+    expect(at(7), DateTime(2025, 12, 10, 9));
+    expect(at(9), DateTime(2025, 12, 10, 10));
+    expect(at(14, 20), DateTime(2025, 12, 10, 15));
+    expect(at(23, 30), isNull, reason: 'no full hour is left today');
+    expect(Proposal('nothing').moment(DateTime(2025)), isNull);
+  });
+
+  testWidgets('coming back to the app shows what a notification button did', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Chiamare il dentista domani alle 10');
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    core.notes.clear();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Nessuna nota aperta.'), findsOneWidget);
+  });
+
+  testWidgets('who gave a reminder is told what became of it', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Io', 'Marco'])
+      ..closed = [
+        {'text': 'Ritirare il pacco', 'by': 'Marco', 'done': true},
+        {'text': 'Comprare i francobolli', 'by': 'Marco', 'done': false},
+      ];
+    await pumpApp(tester, core);
+    expect(
+      find.text(
+        'Marco ha fatto: Ritirare il pacco\nMarco ha tolto: Comprare i francobolli',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a dictated list is filed only after the person confirms it', (
