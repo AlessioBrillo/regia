@@ -200,7 +200,8 @@ class _HomePageState extends State<HomePage>
       // A note that repeats is open again for its next time.
       final next = _notes.where((o) => o.id == n.id).firstOrNull?.due;
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
+        // Older messages would keep the undo waiting behind them.
+        ..clearSnackBars()
         ..showSnackBar(
           SnackBar(
             content: Text(
@@ -663,7 +664,8 @@ class _HomePageState extends State<HomePage>
       }
     }
     await _refresh();
-    if (note != null) {
+    if (note != null && mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
       _say(
         note.mine
             ? 'Promemoria: ${when(note.due!)}'
