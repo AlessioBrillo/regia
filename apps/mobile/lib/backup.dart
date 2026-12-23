@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'main.dart' show describe, when;
+import 'format.dart' show describe, when;
 import 'regia.dart';
 
 /// Where the sealed file goes and comes from. Tests pass fakes; the phone uses the system's file dialogs.

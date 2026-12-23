@@ -4,7 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'main.dart' show when;
+import 'format.dart' show when;
 import 'regia.dart';
 
 const _shared =
