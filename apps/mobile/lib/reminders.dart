@@ -23,8 +23,8 @@ Nudge? nudgeFor(DateTime? day) {
 }
 
 /// When to ring for [n]: at its date and, if it repeats, at the three times after it, so that a turn nobody ticked
-/// does not silence the next ones. shortcut: a phone where Regìa neither opens nor syncs for four turns stops
-/// ringing; every start and background sync plans them again.
+/// does not silence the next ones. Every start and
+/// the hourly background job plan them again.
 List<DateTime> occasions(Note n, DateTime now) {
   final times = [if (n.due!.isAfter(now)) n.due!.toLocal()];
   var last = n.due!.isAfter(now) ? n.due!.toLocal() : now;
@@ -138,7 +138,7 @@ class Reminders {
       _last = _last.catchError((Object _) {}).then((_) => _sync(due, nudge));
 
   Future<void> _sync(List<Note> due, Nudge? nudge) async {
-    // Without the exact-alarm permission Android may delay a reminder by minutes, but still delivers it.
+    // Without the exact-alarm permission Android gives a reminder a window of up to an hour.
     final exact = await _android?.canScheduleExactNotifications() ?? true;
     // Pending only: a reminder already on screen stays until the person dismisses it.
     await _plugin.cancelAllPendingNotifications();
