@@ -150,6 +150,7 @@ pub(crate) fn build_task(
         due: None,
         assignees: vec![],
         status: TaskStatus::Open,
+        repeat: None,
     })
 }
 

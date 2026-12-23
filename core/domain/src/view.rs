@@ -126,6 +126,7 @@ mod tests {
             due: None,
             assignees: vec![],
             status: TaskStatus::Open,
+            repeat: None,
         }))
         .unwrap()
     }

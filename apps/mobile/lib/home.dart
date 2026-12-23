@@ -193,18 +193,22 @@ class _HomePageState extends State<HomePage>
   }
 
   /// Closes [n] with [close], shows it and offers to undo it, then tells the family.
-  Future<void> _close(Note n, String said, void Function(String) close) async {
-    final ok = await _guard(() {
-      close(n.id);
-      return true;
-    });
+  Future<void> _close(Note n, String said, Note Function(String) close) async {
+    final closed = await _guard(() => close(n.id));
     await _refresh();
-    if (ok == true && mounted) {
+    if (closed != null && mounted) {
+      // A note that repeats is open again for its next time.
+      final next = _notes.where((o) => o.id == n.id).firstOrNull?.due;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('$said: ${n.text}'),
+            content: Text(
+              [
+                '$said: ${n.text}',
+                if (next != null) 'Prossima volta: ${when(next)}',
+              ].join('\n'),
+            ),
             // A message with a button stays until tapped unless told otherwise.
             persist: false,
             duration: const Duration(seconds: 6),
@@ -219,7 +223,7 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<bool> _reopen(Note n) async {
-    final back = await _guard(() => _regia.reopen(n.id));
+    final back = await _guard(() => _regia.reopen(n));
     await _changed();
     return back != null;
   }
@@ -232,6 +236,34 @@ class _HomePageState extends State<HomePage>
         builder: (context) => DonePage(notes: done, reopen: _reopen),
       ),
     );
+  }
+
+  /// The steps offered by hand; "ogni 2 settimane" is read from the words of a note.
+  Future<void> _repeat(Note n) async {
+    final from = n.due!.toLocal();
+    final choices = [
+      null,
+      for (final unit in const ['day', 'week', 'month', 'year'])
+        Repeat(1, unit, from),
+    ];
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, r) in choices.indexed)
+              ListTile(
+                title: Text(r?.label ?? 'mai'),
+                onTap: () => Navigator.pop(context, i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+    await _guard(() => _regia.repeat(n.id, choices[choice]));
+    await _changed();
   }
 
   Future<void> _edit(Note n) async {
@@ -296,11 +328,13 @@ class _HomePageState extends State<HomePage>
     if (c.items != null) return 'Spesa: ${c.items!.join(', ')}';
     final who = _forWhom(person);
     if (due == null) {
-      return c.proposal.repeats
-          ? 'Si ripete, ma per ora ricordo una volta sola: tocca per scegliere quando$who'
+      return c.proposal.repeats || c.proposal.unit != null
+          ? 'Si ripete: tocca per scegliere la prima volta$who'
           : 'Tocca per scegliere quando$who, o resta una nota';
     }
-    return 'Promemoria ${when(due)}${chosen ? ' (ora scelta da Regìa)' : ''}$who';
+    final repeat = c.proposal.repeatFrom(due);
+    final how = repeat == null ? '' : '${repeat.label}, dal ';
+    return 'Promemoria $how${when(due)}${chosen ? ' (ora scelta da Regìa)' : ''}$who';
   }
 
   /// " per Marco", or nothing for this phone's person.
@@ -410,7 +444,12 @@ class _HomePageState extends State<HomePage>
       } else if (c.items != null) {
         await _guard(() => _regia.fileToList(c.note.id, c.items!));
       } else if (due[i] != null) {
-        await _confirm(c.note.id, due[i]!, person: person[i]);
+        await _confirm(
+          c.note.id,
+          due[i]!,
+          person: person[i],
+          repeat: c.proposal.repeatFrom(due[i]!),
+        );
       }
     }
     await _changed();
@@ -515,7 +554,13 @@ class _HomePageState extends State<HomePage>
     final p = c.proposal;
     final at = p.moment(_regia.now);
     final read = 'Ho letto: «${p.evidence}»';
+    final repeat = at == null ? null : p.repeatFrom(at);
     final (String title, String detail) = switch (p.kind) {
+      _ when repeat != null => (
+        '${part?.name == null ? 'Ti ricordo' : 'Ricordo a ${part!.name}'} ${repeat.label}, dal ${when(at!)}?',
+        p.timeChosen ? '$read. L\'ora è scelta da Regìa.' : read,
+      ),
+      _ when p.unit != null => ('Si ripete', '$read. Scegli la prima volta.'),
       _ when at != null => (
         part?.name == null
             ? 'Ti ricordo ${when(at)}?'
@@ -525,7 +570,7 @@ class _HomePageState extends State<HomePage>
       'day' => ('${day(p.day!)}: a che ora?', read),
       'ask' when p.repeats => (
         'Si ripete',
-        'Per ora Regìa ricorda una volta sola: scegli quando.',
+        'Scegli la prima volta, poi tocca la nota per dire ogni quanto.',
       ),
       'ask' => ('Data poco chiara', 'Scegli tu giorno e ora.'),
       _ => (
@@ -578,23 +623,38 @@ class _HomePageState extends State<HomePage>
     );
     switch (choice) {
       case 'confirm':
-        await _confirm(c.note.id, at!, person: part?.person);
+        await _confirm(c.note.id, at!, person: part?.person, repeat: repeat);
       case 'pick':
         final due = await _pickDateTime(at ?? p.day);
         // With a proposal on screen, "Cambia" also means someone else may do it.
         final person = at == null ? part?.person : null;
-        if (due != null) await _confirm(c.note.id, due, person: person);
+        if (due != null) {
+          await _confirm(
+            c.note.id,
+            due,
+            person: person,
+            repeat: p.repeatFrom(due),
+          );
+        }
       case 'discard':
         await _close(c.note, 'Eliminata', _regia.cancel);
     }
   }
 
-  Future<void> _confirm(String id, DateTime due, {String? person}) async {
+  Future<void> _confirm(
+    String id,
+    DateTime due, {
+    String? person,
+    Repeat? repeat,
+  }) async {
     final who = person ?? await _who();
     if (who == null) return;
     final note = await _guard(
       () => who.isEmpty ? _regia.confirm(id, due) : _regia.assign(id, who, due),
     );
+    if (note != null && repeat != null) {
+      await _guard(() => _regia.repeat(id, repeat));
+    }
     if (note != null && note.mine) {
       try {
         await widget.askExact?.call();
@@ -644,10 +704,21 @@ class _HomePageState extends State<HomePage>
             ListTile(
               leading: const Icon(Icons.alarm),
               title: Text(
-                n.dueConfirmed ? 'Cambia promemoria' : 'Imposta promemoria',
+                n.repeat != null
+                    ? 'Sposta solo questa volta'
+                    : n.dueConfirmed
+                    ? 'Cambia promemoria'
+                    : 'Imposta promemoria',
               ),
               onTap: () => Navigator.pop(context, 'pick'),
             ),
+            if (n.dueConfirmed)
+              ListTile(
+                leading: const Icon(Icons.repeat),
+                title: const Text('Ripeti'),
+                subtitle: Text(n.repeat?.label ?? 'mai'),
+                onTap: () => Navigator.pop(context, 'repeat'),
+              ),
             ListTile(
               leading: const Icon(Icons.edit_outlined),
               title: const Text('Correggi il testo'),
@@ -660,7 +731,9 @@ class _HomePageState extends State<HomePage>
             ),
             ListTile(
               leading: const Icon(Icons.delete_outline),
-              title: const Text('Elimina'),
+              title: Text(
+                n.repeat == null ? 'Elimina' : 'Elimina, anche le altre volte',
+              ),
               onTap: () => Navigator.pop(context, 'discard'),
             ),
           ],
@@ -671,6 +744,8 @@ class _HomePageState extends State<HomePage>
       case 'pick':
         final due = await _pickDateTime(n.due);
         if (due != null) await _confirm(n.id, due);
+      case 'repeat':
+        await _repeat(n);
       case 'edit':
         await _edit(n);
       case 'done':
@@ -802,6 +877,7 @@ class _HomePageState extends State<HomePage>
         : Text(
             [
               when(n.due!),
+              if (n.repeat != null) n.repeat!.label,
               if (!n.dueConfirmed) 'da confermare',
               if (n.assignedTo != null)
                 n.mine ? 'per te' : 'per ${n.assignedTo}',

@@ -372,6 +372,7 @@ mod tests {
             due: None,
             assignees: vec![],
             status: TaskStatus::Open,
+            repeat: None,
         }))
         .expect("valid envelope")
     }

@@ -216,6 +216,20 @@ deletion can be undone; the words of a note can be corrected; the last 50 notes 
 The welcome page is shorter and an empty home offers a sentence to try. A reopened or corrected shared task travels as
 its new state without a new kind of event, so the family format does not change.
 
+## MVP-8 (2026-12-23): reminders that repeat
+
+"Ogni lunedì alle 9", "ogni 2 settimane", "tutti i giorni" are proposed as a series and confirmed by the person; day,
+week, month and year can also be set by hand. What a plain step cannot say ("ogni giorno tranne la domenica", "lunedì e
+giovedì") is asked, never guessed. A turn nobody ticked stays open as late and the next ones still ring; once ticked, the
+task moves to the first turn to come, so nothing piles up. The series is counted from its first time: moving one turn or
+a short month does not shift the others. The next turn is computed on the phone, which knows its time zone.
+
+Before the frozen R0 rules, `pm-1` reads "domani sera alle 10", "alle 10 di sera" and "stasera alle 8" as evening hours;
+until now they were proposed for the morning or not at all.
+
+A repeating task carries a new optional field; every other object is unchanged. A phone with an older app skips the
+family update that contains one, so all the phones of a family are updated together. No older app is in use yet.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced

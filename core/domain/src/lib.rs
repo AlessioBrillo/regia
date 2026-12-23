@@ -35,8 +35,8 @@ pub use audit::{
     PolicyVersion,
 };
 pub use entity::{
-    Area, Circle, DateRole, DatedValue, Document, Event, Membership, Person, Role, Source,
-    SourceKind, Task, TaskStatus, Timestamp,
+    Area, Circle, DateRole, DatedValue, Document, Event, Membership, Person, Repeat, RepeatUnit,
+    Role, Source, SourceKind, Task, TaskStatus, Timestamp,
 };
 pub use envelope::{Envelope, Object, SCHEMA_VERSION, SchemaError};
 #[cfg(feature = "synthetic")]

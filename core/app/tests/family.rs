@@ -3,7 +3,7 @@
 
 use std::{fs, net::TcpListener, path::PathBuf, thread};
 
-use regia_app::{App, AppError, FamilyStatus};
+use regia_app::{App, AppError, FamilyStatus, Repeat, RepeatUnit, Timestamp};
 use regia_share::{Body, Change, DeviceKeys, Op, Relay};
 use time::{Duration, OffsetDateTime, UtcOffset};
 
@@ -241,11 +241,42 @@ fn a_correction_and_an_undo_reach_the_others() {
     marco.sync(now()).unwrap();
     assert_eq!(papa.sync(now()).unwrap().closed.len(), 1);
     assert_eq!(papa.done().unwrap().len(), 1);
-    marco.reopen(&id, now()).unwrap();
+    marco.reopen(&id, None, now()).unwrap();
     marco.sync(now()).unwrap();
     papa.sync(now()).unwrap();
     assert_eq!(papa.notes().unwrap().len(), 1, "open again for both");
     assert!(papa.done().unwrap().is_empty());
+}
+
+#[test]
+fn who_gave_a_repeating_reminder_is_told_every_time_it_is_done() {
+    let (url, _) = relay("weekly");
+    let papa = App::open(&dir("we-papa")).unwrap();
+    let marco = App::open(&dir("we-marco")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &marco, "Marco");
+    let id = give(&papa, "Portare fuori la carta", "Marco");
+    let due = now() + Duration::hours(20);
+    let weekly = Repeat {
+        every: std::num::NonZeroU16::MIN,
+        unit: RepeatUnit::Week,
+        from: Timestamp(due),
+    };
+    papa.repeat(&id, Some(weekly), now()).unwrap();
+    papa.sync(now()).unwrap();
+    marco.sync(now()).unwrap();
+    assert_eq!(marco.notes().unwrap()[0].repeat, Some(weekly));
+
+    for week in 0..2 {
+        let at = due + Duration::days(7 * week) + Duration::hours(1);
+        let next = due + Duration::days(7 * (week + 1));
+        marco.complete_until(&id, Some(next), at).unwrap();
+        marco.sync(at).unwrap();
+        let closed = papa.sync(at).unwrap().closed;
+        assert_eq!(closed.len(), 1, "week {week}");
+        assert!(closed[0].done);
+        assert_eq!(papa.notes().unwrap()[0].due, Some(next));
+    }
 }
 
 #[test]

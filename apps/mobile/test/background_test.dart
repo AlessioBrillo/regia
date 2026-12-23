@@ -17,7 +17,10 @@ Note item(String text) => Note(
 
 /// A core that records the ops it is asked and answers a family and a sync.
 class Core {
-  Core({this.family = true, this.offline = false, this.refuse});
+  Core({this.family = true, this.offline = false, this.refuse, this.weekly});
+
+  /// How the note repeats, as the core writes it.
+  final Map<String, Object>? weekly;
 
   /// The error kind `complete` and `confirm` answer, if any.
   final String? refuse;
@@ -31,6 +34,17 @@ class Core {
     ops.add(op);
     Object? ok;
     switch (op) {
+      case 'notes':
+        ok = [
+          {
+            'id': 'n1',
+            'text': 'x',
+            'due': '2025-12-10T09:00:00',
+            'due_confirmed': true,
+            'notification_id': 1,
+            'repeat': weekly,
+          },
+        ];
       case 'complete':
       case 'confirm':
         if (refuse != null) {
@@ -142,6 +156,19 @@ void main() {
         core.ops,
         containsAllInOrder(['complete', 'schedule', 'sync', 'schedule']),
       );
+    });
+
+    test('"Fatto" moves a note that repeats to its next time', () async {
+      final core = Core(
+        family: false,
+        weekly: {
+          'every': 1,
+          'unit': 'week',
+          'from': '2025-12-10T09:00:00+01:00',
+        },
+      );
+      await press(core, doneAction);
+      expect(core.last!['next'], startsWith('2025-12-17T09:00:00'));
     });
 
     test(

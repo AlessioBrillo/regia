@@ -394,6 +394,7 @@ fn task(g: &mut Gen, circle: &CircleInfo, header: ObjectHeader, title: String) -
         due,
         assignees: people(g, circle),
         status,
+        repeat: None,
         header,
     })
 }
@@ -1207,6 +1208,7 @@ mod tests {
             due: None,
             assignees: vec![],
             status: TaskStatus::Open,
+            repeat: None,
         };
         let envelope = Envelope::new(Object::Task(task)).unwrap();
 

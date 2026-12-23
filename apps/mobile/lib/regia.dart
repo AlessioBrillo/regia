@@ -16,6 +16,67 @@ class RegiaError implements Exception {
   String toString() => 'RegiaError($kind): $message';
 }
 
+/// How a note comes back once done. Counted from the first time, so moving one occurrence, or a short month, never
+/// shifts the later ones. Computed here and not in the core because only the phone knows its time zone.
+class Repeat {
+  Repeat(this.every, this.unit, this.from);
+
+  factory Repeat.fromJson(Map<String, dynamic> j) => Repeat(
+    j['every'] as int,
+    j['unit'] as String,
+    // The wall clock of the series, whatever the offset was that day.
+    DateTime.parse((j['from'] as String).substring(0, 19)),
+  );
+
+  final int every;
+
+  /// `day`, `week`, `month` or `year`.
+  final String unit;
+  final DateTime from;
+
+  DateTime _nth(int k) {
+    final n = k * every;
+    final f = from;
+    if (unit == 'day' || unit == 'week') {
+      final days = unit == 'day' ? n : 7 * n;
+      return DateTime(f.year, f.month, f.day + days, f.hour, f.minute);
+    }
+    final month = f.month + (unit == 'month' ? n : 12 * n);
+    final last = DateTime(f.year, month + 1, 0).day;
+    final day = f.day < last ? f.day : last;
+    return DateTime(f.year, month, day, f.hour, f.minute);
+  }
+
+  /// The first occurrence after [t].
+  DateTime after(DateTime t) {
+    var k = 0;
+    while (!_nth(k).isAfter(t)) {
+      k++;
+    }
+    return _nth(k);
+  }
+
+  /// "ogni lunedì", "ogni 2 giorni".
+  String get label {
+    const days = [
+      'lunedì',
+      'martedì',
+      'mercoledì',
+      'giovedì',
+      'venerdì',
+      'sabato',
+      'domenica',
+    ];
+    final (one, many) = switch (unit) {
+      'day' => ('giorno', 'giorni'),
+      'week' => (days[from.weekday - 1], 'settimane'),
+      'month' => ('mese', 'mesi'),
+      _ => ('anno', 'anni'),
+    };
+    return every == 1 ? 'ogni $one' : 'ogni $every $many';
+  }
+}
+
 class Note {
   Note({
     required this.id,
@@ -26,6 +87,7 @@ class Note {
     this.assignedTo,
     this.mine = true,
     this.doneAt,
+    this.repeat,
   });
 
   factory Note.fromJson(Map<String, dynamic> j) => Note(
@@ -39,6 +101,9 @@ class Note {
     doneAt: j['done_at'] == null
         ? null
         : DateTime.parse(j['done_at'] as String),
+    repeat: j['repeat'] == null
+        ? null
+        : Repeat.fromJson(j['repeat'] as Map<String, dynamic>),
   );
 
   final String id;
@@ -55,6 +120,11 @@ class Note {
 
   /// When it was done; only in [Regia.done].
   final DateTime? doneAt;
+  final Repeat? repeat;
+
+  /// When it is due again if done at [now]: late turns are skipped, not piled up. Null when it does not repeat.
+  DateTime? next(DateTime now) =>
+      repeat?.after(due != null && due!.isAfter(now) ? due!.toLocal() : now);
 }
 
 class Member {
@@ -182,9 +252,22 @@ class SyncReport {
 
 /// What the rules read in a note: `at` (day and time), `day` (no time), `ask` (ambiguous) or `nothing`.
 class Proposal {
-  Proposal(this.kind, {this.at, this.day, this.evidence, this.reason});
+  Proposal(
+    this.kind, {
+    this.at,
+    this.day,
+    this.evidence,
+    this.reason,
+    this.every,
+    this.unit,
+  });
 
-  factory Proposal.fromJson(Map<String, dynamic> j) => Proposal(
+  /// [repeat] is how the note repeats; the date is then its first time, read from words the note may not say
+  /// ("domani" for "ogni giorno"), so what is quoted is the repetition.
+  factory Proposal.fromJson(
+    Map<String, dynamic> j, [
+    Map<String, dynamic>? repeat,
+  ]) => Proposal(
     j['kind'] as String,
     // The rules write the wall-clock time the note meant ("alle dieci") at the offset of the moment of capture.
     // Reading only the wall-clock part keeps "10:00" right across a daylight-saving change in between.
@@ -192,8 +275,10 @@ class Proposal {
         ? null
         : DateTime.parse((j['at'] as String).substring(0, 19)),
     day: j['day'] == null ? null : DateTime.parse(j['day'] as String),
-    evidence: j['evidence'] as String?,
+    evidence: (repeat ?? j)['evidence'] as String?,
     reason: j['reason'] as String?,
+    every: repeat?['every'] as int?,
+    unit: repeat?['unit'] as String?,
   );
 
   final String kind;
@@ -204,8 +289,16 @@ class Proposal {
   final String? evidence;
   final String? reason;
 
-  /// The note repeats ("ogni lunedì"): a single date would silently drop the repetition.
+  /// The step the rules read ("ogni 2 settimane"), or null.
+  final int? every;
+  final String? unit;
+
+  /// The note repeats in a way the rules cannot say: a single date would silently drop the repetition.
   bool get repeats => reason == 'recurring';
+
+  /// The series that starts at [first]; null when the note does not repeat.
+  Repeat? repeatFrom(DateTime first) =>
+      unit == null ? null : Repeat(every!, unit!, first);
 
   /// The rules read a day but no time: the time in [moment] is the app's choice, and is said to be.
   bool get timeChosen => kind == 'day';
@@ -381,7 +474,10 @@ class Regia {
             as Map<String, dynamic>;
     return Captured(
       Note.fromJson(j['note'] as Map<String, dynamic>),
-      Proposal.fromJson(j['proposal'] as Map<String, dynamic>),
+      Proposal.fromJson(
+        j['proposal'] as Map<String, dynamic>,
+        j['repeat'] as Map<String, dynamic>?,
+      ),
       items: (j['items'] as List?)?.cast<String>(),
     );
   }
@@ -444,14 +540,43 @@ class Regia {
     _send({'op': 'cancel', 'id': id, 'now': _nowText}) as Map<String, dynamic>,
   );
 
-  Note complete(String id) => Note.fromJson(
-    _send({'op': 'complete', 'id': id, 'now': _nowText})
+  /// Marks a note as done; one that repeats stays open and moves to its next time.
+  Note complete(String id) {
+    final next = notes().where((n) => n.id == id).firstOrNull?.next(now);
+    return Note.fromJson(
+      _send({
+            'op': 'complete',
+            'id': id,
+            'next': next == null ? null : rfc3339(next),
+            'now': _nowText,
+          })
+          as Map<String, dynamic>,
+    );
+  }
+
+  /// Sets how a note with a confirmed date repeats, or stops it with null.
+  Note repeat(String id, Repeat? r) => Note.fromJson(
+    _send({
+          'op': 'repeat',
+          'id': id,
+          'repeat': r == null
+              ? null
+              : {'every': r.every, 'unit': r.unit, 'from': rfc3339(r.from)},
+          'now': _nowText,
+        })
         as Map<String, dynamic>,
   );
 
-  /// Undoes a choice: a done, bought or discarded note or item is open again.
-  Note reopen(String id) => Note.fromJson(
-    _send({'op': 'reopen', 'id': id, 'now': _nowText}) as Map<String, dynamic>,
+  /// Undoes a choice: a done, bought or discarded note or item is open again; [n], as it was before, says which
+  /// time a note that repeats goes back to.
+  Note reopen(Note n) => Note.fromJson(
+    _send({
+          'op': 'reopen',
+          'id': n.id,
+          'due': n.repeat == null ? null : rfc3339(n.due!),
+          'now': _nowText,
+        })
+        as Map<String, dynamic>,
   );
 
   /// Corrects the words of an open note; its date and assignee stay.
