@@ -29,7 +29,7 @@ steps:
 
   # MVP-1 Flutter client (ADR-012 trial). The tests use a fake core: the native library is covered by the rust step.
   - name: mobile
-    image: ghcr.io/cirruslabs/flutter:3.41.4
+    image: ghcr.io/cirruslabs/flutter:3.44.0
     commands:
       - cd apps/mobile
       - flutter pub get --enforce-lockfile
