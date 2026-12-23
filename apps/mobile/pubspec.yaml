@@ -1,7 +1,7 @@
 name: regia
 description: "Regìa: capture a note, confirm its reminder, get notified. Family sync runs in the background; places stay on the phone."
 publish_to: 'none'
-version: 0.5.0+5
+version: 0.6.0+6
 
 environment:
   sdk: ^3.11.1
