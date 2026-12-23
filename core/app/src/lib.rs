@@ -30,19 +30,20 @@ pub use backup::{BackupError, BackupStatus};
 use family::kind_of;
 pub use family::{Added, Closed, FamilyMember, FamilyStatus, Joiner, SyncReport};
 pub use regia_assist::{
-    due::{Due, PIPELINE},
+    due::{Due, PIPELINE, Repeats},
     list::Items,
 };
 use regia_assist::{habit, list::item_key};
 use regia_domain::{
     Area, AreaId, Assertion, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId,
-    Envelope, Object, ObjectId, PolicyVersion, PrincipalId, Provenance, Task, TaskStatus,
-    Timestamp,
+    Envelope, Fact, Object, ObjectId, PolicyVersion, PrincipalId, Provenance, Task, TaskStatus,
+    UnsourcedReason,
     capture::{
         CaptureError, DueError, capture_text_with_source, confirm_area, confirm_due, has_canary,
         propose_due, reminder_due,
     },
 };
+pub use regia_domain::{Repeat, RepeatUnit, Timestamp};
 pub use regia_share::ShareError;
 use regia_share::ShareEventKind;
 use serde::{Deserialize, Serialize};
@@ -73,6 +74,8 @@ pub enum Op {
     Reopen,
     /// The words of a note were corrected.
     Edit,
+    /// A person chose how a note repeats, or that it no longer does.
+    Repeat,
 }
 
 impl Op {
@@ -90,6 +93,7 @@ impl Op {
             Self::Skip => "mvp2-skip-1",
             Self::Reopen => "mvp7-reopen-1",
             Self::Edit => "mvp7-edit-1",
+            Self::Repeat => "mvp8-repeat-1",
         }
     }
 }
@@ -155,6 +159,8 @@ pub struct Note {
     pub assigned_to: Option<String>,
     /// Whether this phone's person has to do it: true for anything not assigned.
     pub mine: bool,
+    /// How it comes back once done.
+    pub repeat: Option<Repeat>,
 }
 
 /// What [`App::capture`] returns: the stored note and what the rules read in it, for the person to confirm.
@@ -162,8 +168,10 @@ pub struct Note {
 pub struct Captured {
     /// The note, stored with a proposed due date when the rules found a day and a time.
     pub note: Note,
-    /// The rules' reading, with the verbatim evidence.
+    /// The rules' reading, with the verbatim evidence. For a note that repeats, its first time.
     pub proposal: Due,
+    /// How the note repeats, when the rules can say it.
+    pub repeat: Option<Repeats>,
     /// Versions of the steps that produced the proposal.
     pub pipeline: &'static str,
     /// What the rules read as a shopping list, for the person to confirm and edit.
@@ -252,9 +260,16 @@ impl App {
     /// [`AppError::Capture`] for a blank note or a canary marker (nothing is written), or a storage error.
     pub fn capture(&self, text: &str, now: OffsetDateTime) -> Result<Captured, AppError> {
         let (source, task) = capture_text_with_source(text, self.circle, Timestamp(now), self.me)?;
-        let proposal = regia_assist::due::propose_due(text, now);
+        let mut repeat = regia_assist::due::propose_repeat(text, now);
+        let proposal = match &mut repeat {
+            Some(r) => std::mem::replace(&mut r.first, Due::Nothing),
+            None => regia_assist::due::propose_due(text, now),
+        };
         let task = match &proposal {
-            Due::At { at, .. } if *at > now => propose_due(&task, Timestamp(*at))?,
+            // The stored date of a note that repeats would say nothing of the repetition: it waits for the person.
+            Due::At { at, .. } if *at > now && repeat.is_none() => {
+                propose_due(&task, Timestamp(*at))?
+            }
             _ => task,
         };
         let _lock = self.lock()?;
@@ -265,6 +280,7 @@ impl App {
         Ok(Captured {
             note: note(&task),
             proposal,
+            repeat,
             pipeline: PIPELINE,
             items: regia_assist::list::propose_items(text),
         })
@@ -305,19 +321,71 @@ impl App {
     ///
     /// [`AppError::NotFound`] or a storage error.
     pub fn complete(&self, id: &str, now: OffsetDateTime) -> Result<Note, AppError> {
-        self.update(id, now, Op::Complete, |task| {
-            Ok(with_status(task, TaskStatus::Done))
+        self.complete_until(id, None, now)
+    }
+
+    /// Like [`App::complete`], but a note that repeats stays open and is due again at `next`, which the caller
+    /// computes from its [`Repeat`] because only the phone knows its time zone. `next` is ignored for the others.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`], [`AppError::Due`] when `next` is not after `now`, or a storage error.
+    pub fn complete_until(
+        &self,
+        id: &str,
+        next: Option<OffsetDateTime>,
+        now: OffsetDateTime,
+    ) -> Result<Note, AppError> {
+        self.update(id, now, Op::Complete, |task| match next {
+            Some(next) if task.repeat.is_some() => {
+                let again = confirm_due(task, Timestamp(next))?;
+                reminder_due(&again, None, Timestamp(now))?;
+                Ok(again)
+            }
+            _ => Ok(with_status(task, TaskStatus::Done)),
+        })
+    }
+
+    /// A person chooses how an open note with a confirmed date repeats, or None to stop it.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`], [`AppError::Due`] when no date is confirmed, or a storage error.
+    pub fn repeat(
+        &self,
+        id: &str,
+        repeat: Option<Repeat>,
+        now: OffsetDateTime,
+    ) -> Result<Note, AppError> {
+        self.update(id, now, Op::Repeat, |task| {
+            let due = task.due.as_ref().ok_or(DueError::Missing)?;
+            if due.assertion != Assertion::Confirmed {
+                return Err(DueError::NotConfirmed.into());
+            }
+            let mut t = task.clone();
+            t.repeat = repeat.map(chosen).transpose()?;
+            Ok(t)
         })
     }
 
     /// A person undoes a choice: a done, bought or discarded note or item is open again, with its date and assignee.
+    /// A note that repeats never closed when it was done: it goes back to `previous`, the date it had, past or not.
     ///
     /// # Errors
     ///
     /// [`AppError::NotFound`] when it is not closed, or a storage error.
-    pub fn reopen(&self, id: &str, now: OffsetDateTime) -> Result<Note, AppError> {
+    pub fn reopen(
+        &self,
+        id: &str,
+        previous: Option<OffsetDateTime>,
+        now: OffsetDateTime,
+    ) -> Result<Note, AppError> {
         self.update(id, now, Op::Reopen, |task| {
-            Ok(with_status(task, TaskStatus::Open))
+            if task.status != TaskStatus::Open {
+                return Ok(with_status(task, TaskStatus::Open));
+            }
+            let previous = previous.ok_or(AppError::NotFound)?;
+            Ok(confirm_due(task, Timestamp(previous))?)
         })
     }
 
@@ -398,7 +466,8 @@ impl App {
         Ok(notes)
     }
 
-    /// Open notes with a confirmed due date after `now`: what the platform must have scheduled. The app
+    /// Open notes with a confirmed due date after `now`, and those that repeat even when late, because their next
+    /// times are still to come: what the platform must have scheduled. The app
     /// reschedules from this list on every start, so reminders survive a reboot or a reinstall of the alarms.
     ///
     /// # Errors
@@ -408,7 +477,9 @@ impl App {
         Ok(self
             .notes()?
             .into_iter()
-            .filter(|n| n.mine && n.due_confirmed && n.due.is_some_and(|d| d > now))
+            .filter(|n| {
+                n.mine && n.due_confirmed && (n.repeat.is_some() || n.due.is_some_and(|d| d > now))
+            })
             .collect())
     }
 
@@ -637,7 +708,7 @@ impl App {
         Ok(file)
     }
 
-    /// Applies `change` to the open task `id` (the closed one, for [`Op::Reopen`]) and, for a shopping item, to every other open item of the same name.
+    /// Applies `change` to the open task `id` (for [`Op::Reopen`], the closed or repeating one) and, for a shopping item, to every other open item of the same name.
     fn update(
         &self,
         id: &str,
@@ -654,7 +725,11 @@ impl App {
             .iter()
             .enumerate()
             .filter_map(|(i, e)| match e.object() {
-                Object::Task(t) if (t.status == TaskStatus::Open) != undo => Some((i, t)),
+                Object::Task(t)
+                    if (t.status == TaskStatus::Open) != undo || undo && t.repeat.is_some() =>
+                {
+                    Some((i, t))
+                }
                 _ => None,
             })
             .collect();
@@ -812,6 +887,18 @@ fn with_status(task: &Task, status: TaskStatus) -> Task {
     t
 }
 
+/// A value the person picked in the app, not read from the note.
+fn chosen<T>(value: T) -> Result<Fact<T>, AppError> {
+    let reason = UnsourcedReason::new("chosen by the person in the app")
+        .map_err(|e| AppError::Storage(e.to_string()))?;
+    Ok(Fact {
+        value,
+        assertion: Assertion::Confirmed,
+        provenance: Provenance::Unsourced { reason },
+        confidence: None,
+    })
+}
+
 fn spesa_area(objects: &[Envelope]) -> Option<AreaId> {
     objects.iter().find_map(|e| match e.object() {
         Object::Area(a) if a.name == SPESA => Some(a.id),
@@ -905,6 +992,7 @@ fn new_item(base: &Task, text: &str, area: AreaId) -> Result<Task, AppError> {
     text.clone_into(&mut t.title.value);
     t.title.assertion = Assertion::Confirmed;
     t.due = None;
+    t.repeat = None;
     t.status = TaskStatus::Open;
     confirm_area(&t, area, "chosen by the person for the shopping list")
         .map_err(|e| AppError::Storage(e.to_string()))
@@ -997,6 +1085,7 @@ fn note(t: &Task) -> Note {
         notification_id: notification_id(t.header.id),
         assigned_to: None,
         mine: true,
+        repeat: t.repeat.as_ref().map(|f| f.value),
     }
 }
 
@@ -1182,7 +1271,7 @@ mod tests {
         let due = now() + Duration::days(1);
         app.confirm(&id, due, now()).unwrap();
         assert!(
-            matches!(app.reopen(&id, now()), Err(AppError::NotFound)),
+            matches!(app.reopen(&id, None, now()), Err(AppError::NotFound)),
             "already open"
         );
         let other = app.capture("Pagare il bollo", now()).unwrap().note.id;
@@ -1193,14 +1282,14 @@ mod tests {
         assert_eq!(done.len(), 2);
         assert_eq!((done[0].0.id.as_str(), done[0].1), (id.as_str(), later));
 
-        let back = app.reopen(&id, later).unwrap();
+        let back = app.reopen(&id, None, later).unwrap();
         assert_eq!((back.due, back.due_confirmed), (Some(due), true));
         assert_eq!(app.reminders(later).unwrap().len(), 1, "reminded again");
         assert_eq!(app.done().unwrap().len(), 1);
 
         app.cancel(&id, later).unwrap();
         assert_eq!(app.done().unwrap().len(), 1, "discarded is not done");
-        app.reopen(&id, later).unwrap();
+        app.reopen(&id, None, later).unwrap();
         assert_eq!(app.notes().unwrap().len(), 1);
     }
 
@@ -1243,12 +1332,65 @@ mod tests {
             .id
             .clone();
         app.bought(&id, at).unwrap();
-        app.reopen(&id, at).unwrap();
+        app.reopen(&id, None, at).unwrap();
         assert_eq!(app.list().unwrap().len(), 1, "only the one undone");
         let bought = at + Duration::days(7);
         app.bought(&id, bought).unwrap();
         let s = &app.suggestions(bought + Duration::days(60)).unwrap()[0];
         assert_eq!((s.trips, s.last), (4, bought.date()));
+    }
+
+    #[test]
+    fn a_note_that_repeats_comes_back_when_done_until_it_is_stopped() {
+        let app = App::open(&dir("repeat")).unwrap();
+        let c = app
+            .capture("Portare fuori la carta ogni lunedì alle 9", now())
+            .unwrap();
+        let id = c.note.id;
+        assert_eq!(
+            c.note.due, None,
+            "nothing is stored before the person says so"
+        );
+        let read = c.repeat.unwrap();
+        let Due::At { at: first, .. } = c.proposal else {
+            panic!("{:?}", c.proposal)
+        };
+        let weekly = Repeat {
+            every: read.every,
+            unit: read.unit,
+            from: Timestamp(first),
+        };
+        assert!(matches!(
+            app.repeat(&id, Some(weekly), now()),
+            Err(AppError::Due(DueError::Missing))
+        ));
+        app.confirm(&id, first, now()).unwrap();
+        assert_eq!(
+            app.repeat(&id, Some(weekly), now()).unwrap().repeat,
+            Some(weekly)
+        );
+
+        // Late, it is still listed for its next times.
+        let late = first + Duration::hours(2);
+        assert_eq!(app.reminders(late).unwrap().len(), 1);
+        let next = first + Duration::days(7);
+        assert!(matches!(
+            app.complete_until(&id, Some(first), late),
+            Err(AppError::Due(DueError::NotFuture))
+        ));
+        let again = app.complete_until(&id, Some(next), late).unwrap();
+        assert_eq!((again.status, again.due), (TaskStatus::Open, Some(next)));
+        let back = app.reopen(&id, Some(first), late).unwrap();
+        assert_eq!(back.due, Some(first), "the tick is undone");
+        assert!(matches!(
+            app.reopen(&id, None, late),
+            Err(AppError::NotFound)
+        ));
+
+        app.repeat(&id, None, late).unwrap();
+        app.complete_until(&id, Some(next), late).unwrap();
+        assert!(app.notes().unwrap().is_empty(), "stopped: done is done");
+        assert_eq!(app.done().unwrap().len(), 1);
     }
 
     fn buy(app: &App, text: &str, at: OffsetDateTime) {

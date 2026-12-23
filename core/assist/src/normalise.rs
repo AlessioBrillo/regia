@@ -12,7 +12,7 @@
 /// Version carried next to R0's own version wherever a normalised proposal is shown or stored.
 pub const VERSION: &str = "norm-1";
 
-const IT_UNITS: [&str; 20] = [
+pub(crate) const IT_UNITS: [&str; 20] = [
     "zero",
     "uno",
     "due",
@@ -34,7 +34,7 @@ const IT_UNITS: [&str; 20] = [
     "diciotto",
     "diciannove",
 ];
-const EN_UNITS: [&str; 20] = [
+pub(crate) const EN_UNITS: [&str; 20] = [
     "zero",
     "one",
     "two",

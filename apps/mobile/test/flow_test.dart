@@ -66,6 +66,27 @@ class FakeCore {
           };
           break;
         }
+        if (text.contains('ogni lunedì alle 9')) {
+          final note = <String, Object?>{
+            'id': 'n${notes.length}',
+            'text': text,
+            'status': 'open',
+            'due': null,
+            'due_confirmed': false,
+            'notification_id': notes.length + 1,
+          };
+          notes.add(note);
+          ok = {
+            'note': note,
+            'proposal': {
+              'kind': 'at',
+              'at': '2025-12-15T09:00:00+01:00',
+              'evidence': 'lunedì alle 9',
+            },
+            'repeat': {'every': 1, 'unit': 'week', 'evidence': 'ogni lunedì'},
+          };
+          break;
+        }
         // A day without a time, or a repetition: nothing is dated until the person chooses.
         final open = switch (text) {
           _ when text.contains('ogni') => {
@@ -120,8 +141,17 @@ class FakeCore {
         note['due'] = r['due'];
         note['due_confirmed'] = true;
         ok = note;
+      case 'repeat':
+        final note = notes.firstWhere((n) => n['id'] == r['id']);
+        note['repeat'] = r['repeat'];
+        ok = note;
       case 'complete':
         final note = notes.firstWhere((n) => n['id'] == r['id']);
+        if (r['next'] != null) {
+          note['due'] = r['next'];
+          ok = note;
+          break;
+        }
         notes.remove(note);
         ok = {...note, 'status': 'done'};
         gone.insert(0, note);
@@ -130,6 +160,10 @@ class FakeCore {
         notes.remove(note);
         gone.insert(0, note);
         ok = {...note, 'status': 'cancelled'};
+      case 'reopen' when r['due'] != null:
+        final note = notes.firstWhere((n) => n['id'] == r['id']);
+        note['due'] = r['due'];
+        ok = note;
       case 'reopen':
         final back = gone.firstWhere((n) => n['id'] == r['id']);
         gone.remove(back);
@@ -511,12 +545,88 @@ void main() {
     expect(core.assigned, ['p1']);
   });
 
-  testWidgets('a repeating note says it is reminded once', (tester) async {
+  testWidgets('a repetition the rules cannot say is asked', (tester) async {
     final core = FakeCore(DateTime(2025, 12, 10, 20));
     await pumpApp(tester, core);
-    await say(tester, 'Portare fuori la carta ogni lunedì');
+    await say(tester, 'Portare fuori il cane ogni giorno tranne la domenica');
     expect(find.text('Si ripete'), findsOneWidget);
     expect(find.text('Scegli quando'), findsOneWidget);
+  });
+
+  testWidgets('a weekly note moves to the next week when done, and back', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Portare fuori la carta ogni lunedì alle 9');
+    expect(
+      find.text('Ti ricordo ogni lunedì, dal lun 15 dic, 09:00?'),
+      findsOneWidget,
+    );
+    expect(find.text('Ho letto: «ogni lunedì»'), findsOneWidget);
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(find.text('lun 15 dic, 09:00 · ogni lunedì'), findsOneWidget);
+
+    // Done ahead of time: the next one is a week after it, not the same Monday.
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(find.text('lun 22 dic, 09:00 · ogni lunedì'), findsOneWidget);
+    expect(
+      find.textContaining('Prossima volta: lun 22 dic, 09:00'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Annulla'));
+    await tester.pumpAndSettle();
+    expect(find.text('lun 15 dic, 09:00 · ogni lunedì'), findsOneWidget);
+
+    await tester.tap(find.text('lun 15 dic, 09:00 · ogni lunedì'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ripeti'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('mai'));
+    await tester.pumpAndSettle();
+    expect(find.text('lun 15 dic, 09:00'), findsOneWidget);
+  });
+
+  test('a series keeps its day and time, whatever happens in between', () {
+    final monthly = Repeat(1, 'month', DateTime(2026, 1, 31, 9));
+    expect(monthly.after(DateTime(2026, 2)), DateTime(2026, 2, 28, 9));
+    expect(monthly.after(DateTime(2026, 3)), DateTime(2026, 3, 31, 9));
+    final leap = Repeat(1, 'year', DateTime(2028, 2, 29, 9));
+    expect(leap.after(DateTime(2028, 3)), DateTime(2029, 2, 28, 9));
+    final fortnight = Repeat(2, 'week', DateTime(2026, 3, 23, 9));
+    // Across the start of summer time it is still 9 on the clock.
+    expect(fortnight.after(DateTime(2026, 3, 24)), DateTime(2026, 4, 6, 9));
+    expect(fortnight.label, 'ogni 2 settimane');
+    final daily = Repeat(1, 'day', DateTime(2026, 1, 1, 8));
+    expect(daily.after(DateTime(2026, 1, 1, 8)), DateTime(2026, 1, 2, 8));
+  });
+
+  test('a late turn does not silence the next ones', () {
+    final now = DateTime(2025, 12, 16, 12);
+    Note n(DateTime due, Repeat? r) => Note(
+      id: 'a',
+      text: 'a',
+      due: due,
+      dueConfirmed: true,
+      notificationId: 1,
+      repeat: r,
+    );
+    final first = DateTime(2025, 12, 15, 9);
+    final weekly = Repeat(1, 'week', first);
+    expect(occasions(n(first, weekly), now), [
+      DateTime(2025, 12, 22, 9),
+      DateTime(2025, 12, 29, 9),
+      DateTime(2026, 1, 5, 9),
+    ]);
+    // Put off by an hour: that time, then the series as it was.
+    expect(occasions(n(DateTime(2025, 12, 16, 13), weekly), now).take(2), [
+      DateTime(2025, 12, 16, 13),
+      DateTime(2025, 12, 22, 9),
+    ]);
+    expect(occasions(n(first, null), now), isEmpty);
+    expect(n(first, weekly).next(now), DateTime(2025, 12, 22, 9));
   });
 
   test('a day without a time is proposed at 9, never in the past', () {

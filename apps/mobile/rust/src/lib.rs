@@ -18,7 +18,7 @@ use std::{
 };
 
 use regia_app::{
-    App, AppError, BackupError, Captured, Due, FamilyStatus, Note, ShareError, SplitPart,
+    App, AppError, BackupError, Captured, Due, FamilyStatus, Note, Repeat, ShareError, SplitPart,
     Suggestion, SyncReport, split_items,
 };
 use regia_domain::capture::{CaptureError, DueError};
@@ -50,10 +50,20 @@ enum Request {
     },
     Complete {
         id: String,
+        /// When a note that repeats is due again.
+        next: Option<String>,
         now: String,
     },
     Reopen {
         id: String,
+        /// The date a note that repeats had before it was done.
+        due: Option<String>,
+        now: String,
+    },
+    Repeat {
+        id: String,
+        /// Null stops the repetition.
+        repeat: Option<Repeat>,
         now: String,
     },
     Edit {
@@ -202,8 +212,17 @@ fn run(req: Request) -> Result<Value, Failure> {
                 .map_err(|e| fail(&e))?,
         ),
         Request::Cancel { id, now } => note(&app.cancel(&id, at(&now)?).map_err(|e| fail(&e))?),
-        Request::Complete { id, now } => note(&app.complete(&id, at(&now)?).map_err(|e| fail(&e))?),
-        Request::Reopen { id, now } => note(&app.reopen(&id, at(&now)?).map_err(|e| fail(&e))?),
+        Request::Complete { id, next, now } => note(
+            &app.complete_until(&id, maybe(next.as_deref())?, at(&now)?)
+                .map_err(|e| fail(&e))?,
+        ),
+        Request::Reopen { id, due, now } => note(
+            &app.reopen(&id, maybe(due.as_deref())?, at(&now)?)
+                .map_err(|e| fail(&e))?,
+        ),
+        Request::Repeat { id, repeat, now } => {
+            note(&app.repeat(&id, repeat, at(&now)?).map_err(|e| fail(&e))?)
+        }
         Request::Edit { id, text, now } => {
             note(&app.edit(&id, &text, at(&now)?).map_err(|e| fail(&e))?)
         }
@@ -223,13 +242,9 @@ fn run(req: Request) -> Result<Value, Failure> {
             notes(&app.add_items(&items, at(&now)?).map_err(|e| fail(&e))?)
         }
         Request::Bought { id, now } => note(&app.bought(&id, at(&now)?).map_err(|e| fail(&e))?),
-        Request::Suggestions { now } => Value::Array(
-            app.suggestions(at(&now)?)
-                .map_err(|e| fail(&e))?
-                .iter()
-                .map(suggestion)
-                .collect(),
-        ),
+        Request::Suggestions { now } => {
+            suggestions(&app.suggestions(at(&now)?).map_err(|e| fail(&e))?)
+        }
         Request::NextSuggestion { now } => {
             json!({ "on": app.next_suggestion(at(&now)?).map_err(|e| fail(&e))?.map(|d| d.to_string()) })
         }
@@ -352,6 +367,10 @@ fn at(s: &str) -> Result<OffsetDateTime, Failure> {
     OffsetDateTime::parse(s, &Rfc3339).map_err(|e| ("bad_request", format!("not RFC 3339: {e}")))
 }
 
+fn maybe(s: Option<&str>) -> Result<Option<OffsetDateTime>, Failure> {
+    s.map(at).transpose()
+}
+
 fn rfc(t: OffsetDateTime) -> Value {
     t.format(&Rfc3339).map_or(Value::Null, Value::String)
 }
@@ -366,6 +385,7 @@ fn note(n: &Note) -> Value {
         "notification_id": n.notification_id,
         "assigned_to": n.assigned_to,
         "mine": n.mine,
+        "repeat": n.repeat,
     })
 }
 
@@ -442,7 +462,21 @@ fn captured(c: &Captured) -> Value {
         Due::Nothing => json!({ "kind": "nothing" }),
     };
     let items = c.items.as_ref().map(|i| &i.items);
-    json!({ "note": note(&c.note), "proposal": proposal, "pipeline": c.pipeline, "items": items })
+    let repeat = c
+        .repeat
+        .as_ref()
+        .map(|r| json!({ "every": r.every, "unit": r.unit, "evidence": r.evidence }));
+    json!({
+        "note": note(&c.note),
+        "proposal": proposal,
+        "repeat": repeat,
+        "pipeline": c.pipeline,
+        "items": items,
+    })
+}
+
+fn suggestions(all: &[Suggestion]) -> Value {
+    Value::Array(all.iter().map(suggestion).collect())
 }
 
 fn suggestion(s: &Suggestion) -> Value {
@@ -584,6 +618,7 @@ mod tests {
             "Dentista"
         );
         call(&json!({"op": "complete", "id": id, "now": now}));
+        repeating(now);
         assert_eq!(call(&json!({"op": "notes"}))["ok"], json!([]));
 
         shopping(now);
@@ -616,6 +651,27 @@ mod tests {
                 .contains("bad_request")
         );
         unsafe { regia_free(raw) };
+    }
+
+    /// A weekly note through the JSON call: read, confirmed, done once, undone and discarded.
+    fn repeating(now: &str) {
+        let c = call(&json!({"op": "capture", "text": "La carta ogni lunedì alle 9", "now": now}));
+        let read = &c["ok"]["repeat"];
+        assert_eq!((&read["every"], &read["unit"]), (&json!(1), &json!("week")));
+        let (id, first) = (&c["ok"]["note"]["id"], &c["ok"]["proposal"]["at"]);
+        call(&json!({"op": "confirm", "id": id, "due": first, "now": now}));
+        let weekly = json!({"every": 1, "unit": "week", "from": first});
+        let set = json!({"op": "repeat", "id": id, "repeat": weekly, "now": now});
+        assert_eq!(call(&set)["ok"]["repeat"], weekly);
+        let next = "2030-01-07T09:00:00+01:00";
+        let done = json!({"op": "complete", "id": id, "next": next, "now": now});
+        assert_eq!(call(&done)["ok"]["due"], next);
+        let undo = json!({"op": "reopen", "id": id, "due": first, "now": now});
+        assert_eq!(&call(&undo)["ok"]["due"], first);
+        let never = json!({"every": 0, "unit": "week", "from": first});
+        let bad = json!({"op": "repeat", "id": id, "repeat": never, "now": now});
+        assert_eq!(call(&bad)["error"]["kind"], "bad_request");
+        call(&json!({"op": "cancel", "id": id, "now": now}));
     }
 
     /// Backup through the JSON call: a code, its confirmation, a file, and a restore on a fresh store. Reopens `dir`

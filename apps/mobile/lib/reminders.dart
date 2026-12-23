@@ -22,6 +22,18 @@ Nudge? nudgeFor(DateTime? day) {
   );
 }
 
+/// When to ring for [n]: at its date and, if it repeats, at the three times after it, so that a turn nobody ticked
+/// does not silence the next ones. shortcut: a phone where Regìa neither opens nor syncs for four turns stops
+/// ringing; every start and background sync plans them again.
+List<DateTime> occasions(Note n, DateTime now) {
+  final times = [if (n.due!.isAfter(now)) n.due!.toLocal()];
+  var last = n.due!.isAfter(now) ? n.due!.toLocal() : now;
+  for (var i = 0; n.repeat != null && i < 3; i++) {
+    times.add(last = n.repeat!.after(last));
+  }
+  return times;
+}
+
 /// The buttons of a reminder. They work with the app closed; the note id travels as the notification's payload.
 const doneAction = 'done';
 const laterAction = 'later';
@@ -132,22 +144,24 @@ class Reminders {
     await _plugin.cancelAllPendingNotifications();
     var failed = 0;
     for (final n in due) {
-      // Due in the meantime: the plugin refuses a past date, and it must not stop the others.
-      if (!n.due!.isAfter(DateTime.now())) continue;
-      try {
-        await _plugin.zonedSchedule(
-          id: n.notificationId,
-          scheduledDate: tz.TZDateTime.from(n.due!, tz.UTC),
-          notificationDetails: _details,
-          androidScheduleMode: exact
-              ? AndroidScheduleMode.exactAllowWhileIdle
-              : AndroidScheduleMode.inexactAllowWhileIdle,
-          title: 'Regìa',
-          body: n.text,
-          payload: n.id,
-        );
-      } on Object {
-        failed++;
+      // A date passed in the meantime is left out: the plugin refuses it, and it must not stop the others.
+      for (final (i, at) in occasions(n, DateTime.now()).indexed) {
+        try {
+          await _plugin.zonedSchedule(
+            // Later times need ids of their own; notes' ids are random, so a neighbour is free in practice.
+            id: (n.notificationId + i) & 0x7fffffff,
+            scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+            notificationDetails: _details,
+            androidScheduleMode: exact
+                ? AndroidScheduleMode.exactAllowWhileIdle
+                : AndroidScheduleMode.inexactAllowWhileIdle,
+            title: 'Regìa',
+            body: n.text,
+            payload: n.id,
+          );
+        } on Object {
+          failed++;
+        }
       }
     }
     if (nudge != null && nudge.at.isAfter(DateTime.now())) {

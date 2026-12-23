@@ -4,6 +4,8 @@
 //! merge metadata here because ADR-002/003 are open. Every struct rejects unknown fields and has
 //! no `Default`, so nothing can be implied.
 
+use std::num::NonZeroU16;
+
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
@@ -141,6 +143,33 @@ pub enum TaskStatus {
     Cancelled,
 }
 
+/// The step of a [`Repeat`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RepeatUnit {
+    /// Every N days.
+    Day,
+    /// Every N weeks, on the weekday of the first time.
+    Week,
+    /// Every N months, on the day of the first time or the last day of a shorter month.
+    Month,
+    /// Every N years.
+    Year,
+}
+
+/// How a task comes back once done. The series is counted from `from`, so moving one occurrence, or a short month,
+/// never shifts the later ones. The client, which knows the time zone, computes the next occurrence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Repeat {
+    /// How many units between two occurrences.
+    pub every: NonZeroU16,
+    /// The unit.
+    pub unit: RepeatUnit,
+    /// The first occurrence; its wall clock is the time of day of the series.
+    pub from: Timestamp,
+}
+
 /// Something to do (M2).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -155,6 +184,9 @@ pub struct Task {
     pub assignees: Vec<Fact<PersonId>>,
     /// Lifecycle state.
     pub status: TaskStatus,
+    /// How it comes back, for a recurring task. Absent from the payload otherwise, which stays as it was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeat: Option<Fact<Repeat>>,
 }
 
 /// A calendar commitment (M1).

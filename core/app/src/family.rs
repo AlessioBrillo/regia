@@ -10,7 +10,6 @@ use std::{
     fs, io,
 };
 
-use regia_domain::{Assertion, Fact, Provenance, UnsourcedReason};
 use regia_domain::{
     AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId, DeviceId, Envelope, Object,
     ObjectId, PersonId, PolicyVersion, Source, Task, TaskStatus, Timestamp,
@@ -24,7 +23,9 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::{App, AppError, Note, Op, envelope, is_item, note, spesa_area, storage, write_atomic};
+use crate::{
+    App, AppError, Note, Op, chosen, envelope, is_item, note, spesa_area, storage, write_atomic,
+};
 
 pub(crate) const FAMILY: &str = "family.json";
 const SYNC_LOCK: &str = ".sync-lock";
@@ -487,14 +488,7 @@ impl App {
         self.update(id, now, Op::Confirm, |task| {
             let mut confirmed = confirm_due(task, Timestamp(due))?;
             reminder_due(&confirmed, None, Timestamp(now))?;
-            let reason = UnsourcedReason::new("chosen by the person in the app")
-                .map_err(|e| AppError::Storage(e.to_string()))?;
-            confirmed.assignees = vec![Fact {
-                value: person,
-                assertion: Assertion::Confirmed,
-                provenance: Provenance::Unsourced { reason },
-                confidence: None,
-            }];
+            confirmed.assignees = vec![chosen(person)?];
             Ok(confirmed)
         })
     }
@@ -665,11 +659,17 @@ impl App {
             }
         }
         if !mine {
+            // Done once: a task that repeats stays open for its next time.
+            let done_once = task.repeat.is_some()
+                && change
+                    .events
+                    .iter()
+                    .any(|e| e.kind == ShareEventKind::Completed);
             let news = News {
                 before: before.as_ref(),
                 list_item: change.list_item,
                 snapshot,
-                superseded,
+                closed: !snapshot && !superseded && (task.status != TaskStatus::Open || done_once),
             };
             tell(state, audit, report, &task, author, &news);
         }
@@ -948,7 +948,7 @@ struct News<'a> {
     before: Option<&'a Task>,
     list_item: bool,
     snapshot: bool,
-    superseded: bool,
+    closed: bool,
 }
 
 /// What another member's change is worth telling this phone's person.
@@ -972,6 +972,8 @@ fn tell(
         if is_mine(task) && !news.before.is_some_and(is_mine) {
             report.assigned.push(note(task));
         }
+    }
+    if !news.closed {
         return;
     }
     // The first confirmation is the request; a later one only moves its time.
@@ -983,17 +985,11 @@ fn tell(
         })
         .is_some_and(|a| *a.actor() == me.principal);
     let was_open = news.before.is_some_and(|t| t.status == TaskStatus::Open);
-    if was_open
-        && asked_by_me
-        && !is_mine(task)
-        && !news.list_item
-        && !news.snapshot
-        && !news.superseded
-    {
+    if was_open && asked_by_me && !is_mine(task) && !news.list_item {
         report.closed.push(Closed {
             text: task.title.value.clone(),
             by: state.name_of(author),
-            done: task.status == TaskStatus::Done,
+            done: task.status != TaskStatus::Cancelled,
         });
     }
 }
@@ -1051,7 +1047,7 @@ fn change_of(
     })
 }
 
-/// The event the others record. None for a reopened or corrected task: they get its new state, and a phone with an
+/// The event the others record. None for a reopened, corrected or repeating task: they get its new state, and a phone with an
 /// older app, which knows no such event, can still read the change.
 pub(crate) const fn kind_of(op: Op) -> Option<ShareEventKind> {
     Some(match op {
@@ -1061,7 +1057,7 @@ pub(crate) const fn kind_of(op: Op) -> Option<ShareEventKind> {
         Op::Bought => ShareEventKind::Bought,
         Op::File | Op::Add | Op::Accept => ShareEventKind::Added,
         Op::Skip => ShareEventKind::Skipped,
-        Op::Reopen | Op::Edit => return None,
+        Op::Reopen | Op::Edit | Op::Repeat => return None,
     })
 }
 
