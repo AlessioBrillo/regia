@@ -12,7 +12,19 @@ String describe(RegiaError e) => switch (e.kind) {
   'storage' => 'Errore di salvataggio sul telefono.',
   'offline' =>
     'Il server di famiglia non risponde. Riprovo più tardi: non si perde nulla.',
-  'family_invalid' => 'Controlla i dati inseriti (${e.message}).',
+  'family_invalid' => switch (e.message) {
+    final m when m.contains('relay address') =>
+      "L'indirizzo del server deve iniziare con https://",
+    final m when m.contains('invite code') =>
+      "Il codice di invito non è completo: copialo di nuovo.",
+    final m when m.contains('already yours') =>
+      'Questo nome è già il tuo: scegline un altro.',
+    final m when m.contains('name') =>
+      'Scrivi un nome, al massimo di 30 caratteri.',
+    _ => 'Controlla i dati inseriti.',
+  },
+  'wrong_key' => 'La chiave di creazione non è quella del server.',
+  'used_invite' => 'Questo invito è scaduto o già usato: chiedine un altro.',
   'removed' => 'Questo telefono non fa più parte della famiglia.',
   'waiting' => 'Manca ancora l\'approvazione.',
   _ => 'Errore (${e.kind}).',

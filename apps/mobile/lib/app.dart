@@ -16,6 +16,8 @@ class RegiaApp extends StatefulWidget {
     required this.regia,
     required this.sync,
     this.askExact,
+    this.exactAllowed,
+    this.allowExact,
     this.places,
     this.backupFiles,
     this.share,
@@ -27,6 +29,10 @@ class RegiaApp extends StatefulWidget {
 
   final Regia regia;
   final Future<void> Function()? askExact;
+
+  /// Whether reminders ring at their minute, and the system page that allows it.
+  final Future<bool> Function()? exactAllowed;
+  final Future<void> Function()? allowExact;
   final Future<void> Function(List<Note>, [Nudge?]) sync;
 
   /// Saved shops and the background family sync; null where the phone features are not there (tests).
@@ -76,6 +82,8 @@ class _RegiaAppState extends State<RegiaApp> {
             regia: widget.regia,
             sync: widget.sync,
             askExact: widget.askExact,
+            exactAllowed: widget.exactAllowed,
+            allowExact: widget.allowExact,
             places: widget.places,
             backupFiles: widget.backupFiles,
             share: widget.share,

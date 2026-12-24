@@ -22,6 +22,8 @@ class HomePage extends StatefulWidget {
     required this.regia,
     required this.sync,
     this.askExact,
+    this.exactAllowed,
+    this.allowExact,
     this.places,
     this.backupFiles,
     this.share,
@@ -30,6 +32,8 @@ class HomePage extends StatefulWidget {
 
   final Regia regia;
   final Future<void> Function()? askExact;
+  final Future<bool> Function()? exactAllowed;
+  final Future<void> Function()? allowExact;
   final Future<void> Function(List<Note>, [Nudge?]) sync;
   final PlaceStore? places;
   final BackupFiles? backupFiles;
@@ -51,6 +55,9 @@ class _HomePageState extends State<HomePage>
   Family? _family;
   bool _backupDue = false;
   bool _syncing = false;
+
+  /// This phone has reminders and Android may deliver them late.
+  bool _late = false;
   bool? _planned;
   late final AppLifecycleListener _lifecycle;
 
@@ -141,6 +148,7 @@ class _HomePageState extends State<HomePage>
       return true;
     });
     if (ok != true) return;
+    await _checkExact();
     await _planBackground();
     final due = await _guard(() => _regia.reminders());
     if (due == null) return;
@@ -150,6 +158,19 @@ class _HomePageState extends State<HomePage>
     } on Object {
       _say("Alcuni promemoria non sono stati programmati: riapri l'app.");
     }
+  }
+
+  /// Also for who only receives reminders from others and was never asked for the permission.
+  Future<void> _checkExact() async {
+    var late = false;
+    if (_notes.any((n) => n.dueConfirmed && n.mine)) {
+      try {
+        late = !(await widget.exactAllowed?.call() ?? true);
+      } on Object {
+        // Unknown: no warning is better than a wrong one.
+      }
+    }
+    if (mounted && late != _late) setState(() => _late = late);
   }
 
   /// The periodic sync runs only while this phone is in a family; asked again only when that changes.
@@ -940,6 +961,16 @@ class _HomePageState extends State<HomePage>
     final now = _regia.now;
     return ListView(
       children: [
+        if (_late)
+          ListTile(
+            leading: const Icon(Icons.alarm_off),
+            title: const Text('I promemoria possono arrivare in ritardo'),
+            subtitle: const Text(
+              'Tocca e consenti «Sveglie e promemoria» a Regìa.',
+            ),
+            // On return the home page is refreshed and the warning goes.
+            onTap: widget.allowExact,
+          ),
         if (_notes.isEmpty) ..._empty(),
         for (final MapEntry(key: title, value: notes) in agenda(
           _notes,

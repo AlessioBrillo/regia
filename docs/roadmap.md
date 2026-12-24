@@ -257,6 +257,16 @@ chose. Cloud AI, if a model passes the measure, reads one text at a time after t
 the EU, and only after the privacy review. A family can be deleted from the relay by who manages it, and is deleted
 after 12 months without access.
 
+### Family on Android (2026-12-24, emulator, Android 14)
+
+Release APK 0.10.1 and 0.10.2 against the real relay container, with a second member made of the same core. Worked: create,
+invite, compare the code, approve, share the list both ways, assign a reminder, delete the family. Found and fixed in
+0.10.2: without the exact-alarm permission Android may deliver a reminder minutes late, and any new plan in between (the
+app opening, the hourly job, a family sync) cancelled it for good. Who only receives reminders was never asked for that
+permission: the home page now says it. Also fixed: the notification request came before the welcome page, a refused
+family form lost what was typed, a wrong key was called a removal, the code to compare was split over several lines.
+Not covered: two real phones, a public server, places, battery savers, iOS.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced

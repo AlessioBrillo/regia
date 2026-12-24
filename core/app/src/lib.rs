@@ -47,7 +47,7 @@ pub use regia_domain::{Repeat, RepeatUnit, Timestamp};
 pub use regia_share::ShareError;
 use regia_share::ShareEventKind;
 use serde::{Deserialize, Serialize};
-use time::{Date, OffsetDateTime};
+use time::{Date, Duration, OffsetDateTime};
 use uuid::Uuid;
 
 /// What a person did to a note. The audit records it as the policy version, so every record says which
@@ -466,9 +466,10 @@ impl App {
         Ok(notes)
     }
 
-    /// Open notes with a confirmed due date after `now`, and those that repeat even when late, because their next
-    /// times are still to come: what the platform must have scheduled. The app
-    /// reschedules from this list on every start, so reminders survive a reboot or a reinstall of the alarms.
+    /// Open notes with a confirmed due date after `now` or in the day before it, and those that repeat even when
+    /// late, because their next times are still to come: what the platform must have scheduled. The app reschedules
+    /// from this list on every start, so reminders survive a reboot or a reinstall of the alarms. The last day is
+    /// there because the platform may deliver late: a reminder still on its way must not be taken for a stale one.
     ///
     /// # Errors
     ///
@@ -478,7 +479,9 @@ impl App {
             .notes()?
             .into_iter()
             .filter(|n| {
-                n.mine && n.due_confirmed && (n.repeat.is_some() || n.due.is_some_and(|d| d > now))
+                n.mine
+                    && n.due_confirmed
+                    && (n.repeat.is_some() || n.due.is_some_and(|d| d > now - Duration::days(1)))
             })
             .collect())
     }
@@ -1098,7 +1101,7 @@ fn notification_id(id: ObjectId) -> i32 {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use time::{Duration, UtcOffset};
+    use time::UtcOffset;
 
     use super::*;
 
