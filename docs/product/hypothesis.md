@@ -23,7 +23,8 @@ of data. Untested.
 | Measure | Where it comes from |
 |---|---|
 | The owner still captures daily after 7 and 30 days | owner's own use (HT-10) |
-| Testers still use it after 7 and 30 days | HT-11, at most five people, no note content collected |
+| A first tester still uses it after 14 days, then 3-5 families | HT-11, with thresholds set before the trial; no note content collected |
+| Parents tell of the problem unprompted | [five questions](interviste-genitori.md) to 8-10 parents |
 | Proposals confirmed against rejected | testers' own report, no telemetry |
 | Cloud AI cost per successful task and per user | AI-01 runs on synthetic data |
 
