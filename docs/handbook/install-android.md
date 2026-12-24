@@ -32,7 +32,8 @@ ha invitato: disinstallando perdi note e liste.
 ## Come si usa, in breve
 
 - **Note:** scrivi o detta (microfono della tastiera). Se c'è una data, Regìa la propone e tu la confermi: solo una
-  data confermata diventa un promemoria.
+  data confermata diventa un promemoria. Se manca qualcosa («il 15», «alle 18») propone il prossimo e te lo dice; se
+  il messaggio si può leggere in due modi («alle 5»), te lo chiede.
 - **Spesa:** scrivi "comprare latte, pane e uova". Regìa propone di farne una lista; spunta gli articoli quando li
   compri.
 - **Potrebbe servirti:** dopo almeno tre acquisti dello stesso articolo, Regìa ti propone di rimetterlo in lista

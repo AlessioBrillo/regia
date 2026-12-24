@@ -36,6 +36,11 @@ Command: `cargo test -p regia-spike-ai01 --test messages -- --nocapture`
 | Date | Rules | `tune` | `held` | Confident wrong times |
 |---|---|---|---|---|
 | 2026-12-24 | `norm-1 + pm-1 + recur-2 + r0-rules-1`, `parts-1`, `list-2` | 13/40 | 13/40 | 5 and 6 |
+| 2026-12-24 | `norm-1 + msg-1 + recur-2`, `parts-2`, `list-2` | 40/40 | 33/40 | 0 and 0 |
+
+The exit is met, and the rules stop growing here. `held` was scored once, when they were finished, and its misses were
+not looked at. One word is not blind: "fra due giorni" is in `held`, and "fra" was added because "fra due giorni alle
+10" would otherwise have become today. R0 is unchanged: 117/124 on `intent-v1`.
 
 ## Limits
 

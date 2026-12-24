@@ -38,7 +38,7 @@ Non serve `cargo` installato: tutto gira in container. La prima esecuzione compi
 3. Trascrivi e cattura: `sh spikes/vox01/scripts/in-docker.sh note target/it-001.wav it` (runtime di default
    `vosk:small`). Ripeti la stessa nota con `whisper:base` come terzo argomento e annota quale testo è più fedele.
 4. Confronta la riga `transcript:` con la frase letta e conta le parole sbagliate, mancanti o aggiunte.
-5. Esegui `extract`: per ogni nota propone una scadenza con l'evidenza (`norm-1 + r0-rules-1`). Rispondi `y` solo se
+5. Esegui `extract`: per ogni nota propone una scadenza con l'evidenza (`norm-1 + msg-1`). Rispondi `y` solo se
    data e ora sono quelle che hai detto; se la nota ha il giorno ma non l'ora, scrivi l'ora (invio = 09:00). Lo script
    passa l'offset orario del tuo computer: controlla che l'ora proposta sia quella locale.
 6. Esegui review, query, azione e verifica (comandi sotto). Controlla che:

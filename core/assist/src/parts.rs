@@ -1,25 +1,63 @@
-//! One sentence, several things (`parts-1`, MVP-5a): "domani alle 9 chiamare l'idraulico, compra latte e pane, Marco
+//! One sentence, several things (`parts-2`, MVP-5a): "domani alle 9 chiamare l'idraulico, compra latte e pane, Marco
 //! ritira il pacco venerdì" is read as three parts, each a verbatim stretch of the input (AR-06), each reviewed on its
 //! own by the existing note flow. Nothing here stores or confirms anything.
 //!
 //! A stretch ends at `. ; ! ?`, a line break or a comma followed by a space. A shopping list runs on: what follows
 //! it, with no cue and no date, is more items ("compra latte, pane, uova"). A date alone, in at most four words,
-//! belongs to the neighbouring note ("chiamare il dentista, domani alle dieci").
+//! belongs to the neighbouring note ("chiamare il dentista, domani alle dieci"), and so does a time that follows a
+//! day ("giovedì uscita didattica, ritrovo ore 8:15"). A verb ends a list ("compra il latte e chiama la nonna"). A
+//! greeting on its own is not a part.
 //! `ponytail:` closed rules for short Italian and English notes: "compra latte, Marco ritira il pacco" reads
 //! "Marco ritira il pacco" as an item (the person edits the list before it is filed). A model replaces this with AI-01.
 
 use time::OffsetDateTime;
 
-use crate::{
-    due::{Due, propose_due, recurs},
-    list::propose_items,
-};
+use crate::{due::recurs, list::propose_items, message::says, normalise::normalise};
 
 /// Version of these rules, shown next to the proposal.
-pub const RULES: &str = "parts-1";
+pub const RULES: &str = "parts-2";
 
 /// A date alone is this short at most.
 const SHORT_DATE: usize = 4;
+/// What a message opens or closes with, alone in its stretch.
+const GREETINGS: [&str; 18] = [
+    "ciao",
+    "salve",
+    "buongiorno",
+    "buonasera",
+    "ehi",
+    "ragazzi",
+    "ragazze",
+    "a",
+    "tutti",
+    "tutte",
+    "grazie",
+    "mille",
+    "scusa",
+    "scusate",
+    "hi",
+    "hello",
+    "hey",
+    "thanks",
+];
+/// Orders that start another thing to do after a list; the infinitives are read by their ending.
+const ORDERS: [&str; 13] = [
+    "chiama",
+    "telefona",
+    "porta",
+    "paga",
+    "prenota",
+    "prendi",
+    "ritira",
+    "ricorda",
+    "ricordati",
+    "manda",
+    "scrivi",
+    "passa",
+    "prepara",
+];
+/// Things to buy that end like an infinitive.
+const NOT_VERBS: [&str; 4] = ["bicchiere", "polvere", "cantiere", "paniere"];
 
 /// One stretch of the input and the member it names, if exactly one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,7 +72,12 @@ struct Stretch {
     start: usize,
     end: usize,
     list: bool,
+    /// A day, a time or a repetition is read in it.
     dated: bool,
+    /// Whether it says a day, and whether it says a time.
+    says: (bool, bool),
+    /// It starts with something to do.
+    verb: bool,
     words: usize,
 }
 
@@ -43,21 +86,33 @@ struct Stretch {
 #[must_use]
 pub fn split_parts(text: &str, names: &[String], now: OffsetDateTime) -> Vec<Part> {
     let mut parts: Vec<Stretch> = Vec::new();
-    for (start, end) in stretches(text) {
+    for (start, end) in stretches(text)
+        .into_iter()
+        .flat_map(|(start, end)| tasks(text, start, end))
+    {
         let s = &text[start..end];
         let list = propose_items(s).is_some();
-        let dated = dated(s, now);
+        let (day, time) = says(&normalise(s), now);
+        let dated = day || time || recurs(s);
+        let said = words(s);
+        if !list && !dated && said.iter().all(|(_, _, w)| GREETINGS.contains(&w.as_str())) {
+            continue;
+        }
         let next = Stretch {
             start,
             end,
             list,
             dated,
+            says: (day, time),
+            verb: said.first().is_some_and(|(_, _, w)| is_verb(w)),
             words: s.split_whitespace().count(),
         };
         match parts.last_mut() {
             Some(prev) if joins(prev, &next) => {
                 prev.end = next.end;
                 prev.dated |= next.dated;
+                prev.says.0 |= next.says.0;
+                prev.says.1 |= next.says.1;
                 prev.words += next.words;
             }
             _ => parts.push(next),
@@ -75,11 +130,30 @@ pub fn split_parts(text: &str, names: &[String], now: OffsetDateTime) -> Vec<Par
         .collect()
 }
 
-/// Whether the rules read a day in `s`, or a repetition: both make a note, never one more item of a list. R0 wants a task around a date, so a bare "domani alle dieci" is tried
-/// behind a verb; a lone word ("pane") is then not a date, where raw R0 would ask what it is.
-fn dated(s: &str, now: OffsetDateTime) -> bool {
-    let day = |d: Due| matches!(d, Due::At { .. } | Due::Day { .. });
-    recurs(s) || day(propose_due(s, now)) || day(propose_due(&format!("chiamare {s}"), now))
+/// A list followed by something to do is two stretches: "compra il latte | chiama la nonna".
+fn tasks(text: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
+    let s = &text[start..end];
+    let said = words(s);
+    let cut = said.windows(3).find(|w| {
+        matches!(w[1].2.as_str(), "e" | "ed" | "and")
+            && is_verb(&w[2].2)
+            && propose_items(&s[..w[0].1]).is_some()
+    });
+    match cut {
+        Some(w) => vec![(start, start + w[0].1), (start + w[2].0, end)],
+        None => vec![(start, end)],
+    }
+}
+
+/// An infinitive, with or without a pronoun ("chiamare", "portarlo"), or a known order. Lower-case word.
+fn is_verb(w: &str) -> bool {
+    let infinitive = |w: &str, ends: [&str; 3]| ends.iter().any(|e| w.ends_with(e));
+    ORDERS.contains(&w)
+        || w.len() > 4 && infinitive(w, ["are", "ere", "ire"]) && !NOT_VERBS.contains(&w)
+        || ["lo", "la", "li", "le", "ci", "mi", "gli"]
+            .iter()
+            .filter_map(|p| w.strip_suffix(p))
+            .any(|w| w.len() > 4 && infinitive(w, ["ar", "er", "ir"]))
 }
 
 fn joins(prev: &Stretch, next: &Stretch) -> bool {
@@ -87,7 +161,11 @@ fn joins(prev: &Stretch, next: &Stretch) -> bool {
         return false;
     }
     if prev.list {
-        return !next.dated;
+        return !next.dated && !next.verb;
+    }
+    // "giovedì uscita didattica, ritrovo ore 8:15": the time of that day.
+    if (prev.says, next.says) == ((true, false), (false, true)) {
+        return true;
     }
     // Two notes: a short date alone goes with the other one, which has none.
     match (prev.dated, next.dated) {
@@ -251,6 +329,40 @@ mod tests {
         assert_eq!(p[0].assignee, None, "two members named: nobody is assumed");
         let p = texts("ricorda ad anna maria di pagare", &["Anna Maria"]);
         assert_eq!(p[0].assignee, Some((0, "anna maria".to_owned())));
+    }
+
+    #[test]
+    fn a_verb_ends_a_list_and_a_thing_to_buy_does_not() {
+        let got = |s: &str| {
+            texts(s, &[])
+                .into_iter()
+                .map(|p| p.text)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            got("Compra il latte e chiama la nonna domani alle 18"),
+            ["Compra il latte", "chiama la nonna domani alle 18"]
+        );
+        assert_eq!(
+            got("compra latte, telefonare all'idraulico"),
+            ["compra latte", "telefonare all'idraulico"]
+        );
+        for one in ["compra mele e pere", "compra piatti e polvere per il forno"] {
+            assert_eq!(got(one), [one]);
+        }
+        assert_eq!(
+            got("prendere Luca e portarlo a nuoto").len(),
+            1,
+            "not a list"
+        );
+    }
+
+    #[test]
+    fn a_greeting_is_no_part_and_a_time_follows_its_day() {
+        assert_eq!(texts("Ciao a tutti! Domani niente scuola", &[]).len(), 1);
+        assert!(texts("Ciao!", &[]).is_empty());
+        let one = "giovedì 19 novembre uscita didattica, ritrovo ore 8:15 davanti a scuola";
+        assert_eq!(texts(one, &[])[0].text, one);
     }
 
     #[test]

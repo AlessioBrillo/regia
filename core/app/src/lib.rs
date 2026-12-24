@@ -30,7 +30,7 @@ pub use backup::{BackupError, BackupStatus};
 use family::kind_of;
 pub use family::{Added, Closed, FamilyMember, FamilyStatus, Joiner, SyncReport};
 pub use regia_assist::{
-    due::{Due, PIPELINE, Repeats},
+    due::{Chosen, Due, PIPELINE, Repeats},
     list::Items,
 };
 use regia_assist::{habit, list::item_key};
@@ -920,7 +920,7 @@ pub struct SplitPart {
 }
 
 impl App {
-    /// Reads a sentence as one or more parts (`parts-1`), nothing stored. Each part goes through [`App::capture`]
+    /// Reads a sentence as one or more parts (`parts-2`), nothing stored. Each part goes through [`App::capture`]
     /// like a note typed on its own, so every one is confirmed by the person.
     ///
     /// # Errors
@@ -1122,7 +1122,7 @@ mod tests {
         let c = app
             .capture("Ricordami di chiamare il dentista domani alle dieci", now())
             .unwrap();
-        let Due::At { at, evidence } = &c.proposal else {
+        let Due::At { at, evidence, .. } = &c.proposal else {
             panic!("{:?}", c.proposal)
         };
         assert!(evidence.contains("domani"));
