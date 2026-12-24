@@ -169,15 +169,9 @@ async fn limit(State(s): State<Shared>, req: Request, next: Next) -> Result<Resp
     Ok(next.run(req).await)
 }
 
-/// Deletes the circles nobody uses any more, then keeps a copy of the rest for a week.
+/// Keeps a copy for a week, then deletes the circles nobody uses any more. The copy comes first: a clock set wrong
+/// makes every circle look abandoned.
 fn daily(db: &Connection, path: &Path, today: i64) -> Result<(), Box<dyn std::error::Error>> {
-    let unused: Vec<String> = db
-        .prepare("SELECT id FROM circle WHERE seen < ?1")?
-        .query_map([today - UNUSED_DAYS], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    for id in unused {
-        erase(db, &id)?;
-    }
     let named = |end: &str| {
         let mut name = path.as_os_str().to_owned();
         name.push(format!(".copy-{}{end}", today.rem_euclid(COPIES)));
@@ -190,6 +184,13 @@ fn daily(db: &Connection, path: &Path, today: i64) -> Result<(), Box<dyn std::er
     }
     db.execute("VACUUM INTO ?1", [partial.to_string_lossy()])?;
     std::fs::rename(partial, named(""))?;
+    let unused: Vec<String> = db
+        .prepare("SELECT id FROM circle WHERE seen < ?1")?
+        .query_map([today - UNUSED_DAYS], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in unused {
+        erase(db, &id)?;
+    }
     Ok(())
 }
 
@@ -221,10 +222,17 @@ pub fn restore(copy: &Path, db: &Path) -> Result<(), Box<dyn std::error::Error>>
     if db.exists() {
         return Err("the database exists: move it away first".into());
     }
+    // Made aside and renamed: an interrupted restore must not leave a database that looks good and never jumped.
+    let mut aside = db.as_os_str().to_owned();
+    aside.push(".restoring");
+    let aside = PathBuf::from(aside);
+    if aside.exists() {
+        std::fs::remove_file(&aside)?;
+    }
     // Through SQLite, so that a copy taken with its journal is read whole; never creates a missing one.
     Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_WRITE)?
-        .execute("VACUUM INTO ?1", [db.to_string_lossy()])?;
-    Connection::open(db)?.execute_batch(&format!(
+        .execute("VACUUM INTO ?1", [aside.to_string_lossy()])?;
+    Connection::open(&aside)?.execute_batch(&format!(
         "BEGIN;
          INSERT INTO sqlite_sequence (name, seq)
              SELECT 'op', 0 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'op');
@@ -232,6 +240,7 @@ pub fn restore(copy: &Path, db: &Path) -> Result<(), Box<dyn std::error::Error>>
          UPDATE circle SET epoch = epoch + {JUMP};
          COMMIT;"
     ))?;
+    std::fs::rename(aside, db)?;
     Ok(())
 }
 
@@ -652,11 +661,19 @@ mod tests {
                 .collect::<Result<_, _>>()
                 .unwrap()
         };
-        // Twice: the copy of the same weekday is replaced.
-        daily(&db, &path, now).unwrap();
-        daily(&db, &path, now).unwrap();
         let copy = dir.join(format!("relay.db.copy-{}", now.rem_euclid(COPIES)));
-        for db in [&db, &Connection::open(copy).unwrap()] {
+        daily(&db, &path, now).unwrap();
+        assert_eq!(
+            ids(
+                &Connection::open(&copy).unwrap(),
+                "SELECT id FROM circle ORDER BY id"
+            ),
+            ["kept", "left", "old"],
+            "what is deleted today is still in today's copy"
+        );
+        // The copy of the same weekday is replaced.
+        daily(&db, &path, now).unwrap();
+        for db in [&db, &Connection::open(&copy).unwrap()] {
             assert_eq!(
                 ids(db, "SELECT id FROM circle ORDER BY id"),
                 ["kept", "old"]
@@ -664,5 +681,16 @@ mod tests {
             assert_eq!(ids(db, "SELECT circle FROM op"), ["kept"]);
         }
         assert!(restore(&path, &path).is_err(), "never over a database");
+
+        // What an interrupted restore left behind does not stop the next one.
+        let back = dir.join("back.db");
+        std::fs::write(dir.join("back.db.restoring"), "half").unwrap();
+        restore(&copy, &back).unwrap();
+        let epochs = ids(
+            &Connection::open(&back).unwrap(),
+            "SELECT CAST(epoch AS TEXT) FROM circle",
+        );
+        assert_eq!(epochs, [(JUMP + 1).to_string(), (JUMP + 1).to_string()]);
+        assert!(!dir.join("back.db.restoring").exists());
     }
 }

@@ -44,6 +44,7 @@ docker cp regia-relay:/data ~/regia-relay-backup-$(date +%F)
 # Ripristino della copia più recente (qui la 3). Mai rimettere il file a mano: i telefoni ignorerebbero le modifiche
 # nuove. Dopo, in un paio di sincronizzazioni, il telefono di chi gestisce rimuove di nuovo chi aveva rimosso e
 # ripubblica tutto.
+# Una famiglia eliminata dopo quella copia torna sul server (cifrata, senza telefoni): sparisce dopo 12 mesi.
 docker stop regia-relay
 docker run --rm -v regia-relay:/data --entrypoint sh regia-relay:latest -c \
   'set -e; cd /data; mkdir old; for f in relay.db relay.db-wal relay.db-shm; do [ ! -e $f ] || mv $f old/; done
