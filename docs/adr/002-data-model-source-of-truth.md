@@ -1,6 +1,6 @@
 # ADR-002 — Data model and source of truth
 
-- Status: proposed
+- Status: proposed (in trial since 2026-12-10, not ratified)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-01, AR-03, AR-11, R-01, R-14
@@ -23,6 +23,10 @@ Benchmark DAT-01: 2 and 5 clients, offline edits, concurrent edits, delete/resto
 ## Decision
 
 **Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
+
+**In trial, MVP-1 to MVP-9:** the truth is on each phone: a file of objects rewritten atomically and an append-only audit,
+with shared changes as operations (ADR-003). DAT-01 rejected none of its alternatives, and this file store is not one
+of the measured ones: it is enough for one person's notes and a family's list.
 
 Constraint: Automerge + SQLite is a candidate, not a decision.
 
@@ -60,4 +64,6 @@ To be filled when the decision is taken.
 
 ## Conditions to reopen
 
-To be filled when the decision is taken.
+Not decided yet. The file store is replaced when a
+phone is measurably slow on a change (the target is a local write p95 under 50 ms) or when search needs an index
+(ADR-011).

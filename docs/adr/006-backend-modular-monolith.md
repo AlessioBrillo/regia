@@ -1,6 +1,6 @@
 # ADR-006 — Modular monolith, storage and backend API
 
-- Status: proposed
+- Status: deferred (2026-12-24)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-13, R-11
@@ -22,6 +22,8 @@ Architecture review plus failure-injection results from the vertical slice. Spli
 ## Decision
 
 **Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
+
+**Deferred:** no backend beyond the blind relay is needed by the product as it is.
 
 Constraint: per object, declare server-readable, end-to-end encrypted or transient-worker (see `ServerVisibility`).
 
@@ -46,4 +48,5 @@ To be filled when the decision is taken.
 
 ## Conditions to reopen
 
-To be filled when the decision is taken.
+Not decided yet. It wakes when a server must do
+more than carry ciphertext: accounts, billing, or an AI proxy that keeps state.

@@ -1,6 +1,6 @@
 # ADR-008 — AI gateway and task router interface
 
-- Status: proposed
+- Status: proposed (waiting for the AI-01 runs)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-09, AR-10, R-07
@@ -43,4 +43,5 @@ To be filled when the decision is taken.
 
 ## Conditions to reopen
 
-To be filled when the decision is taken.
+Not decided yet. It is settled when two real runtimes pass the contract suite. Everyday family logistics stay out
+of any cloud route until a targeted review (roadmap, 2026-12-24).

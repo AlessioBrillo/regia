@@ -1,6 +1,6 @@
 # ADR-010 — Telemetry and audit
 
-- Status: proposed
+- Status: proposed (in trial since 2026-12-10, not ratified)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-12, R-11
@@ -21,6 +21,9 @@ Log and trace leak tests (no text, names, documents, prompts, tokens); pseudonym
 ## Decision
 
 **Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
+
+**In trial, MVP-1 to MVP-9:** the audit stays on the phone and holds no content; there is no telemetry, and the relay logs
+nothing about a request. What a tester reports is numbers and choices.
 
 Constraint: audit access is itself authorized and auditable.
 
@@ -48,4 +51,6 @@ To be filled when the decision is taken.
 
 ## Conditions to reopen
 
-To be filled when the decision is taken.
+Not decided yet. It is settled in the vertical slice, with
+retention and access rules. A hosted relay for external families reopens it: running a service needs some measure of
+its health.
