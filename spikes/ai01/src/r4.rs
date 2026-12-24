@@ -47,12 +47,57 @@ impl Mistral {
             return Err("MISTRAL_URL must be https".into());
         }
         Ok(Self {
-            url: url.trim_end_matches('/').to_owned(),
+            // Some providers put the endpoint under another path: a whole address is taken as it is.
+            url: if url.ends_with("/chat/completions") {
+                url
+            } else {
+                format!("{}/v1/chat/completions", url.trim_end_matches('/'))
+            },
             model: model.to_owned(),
             version: format!("{model}:{}", llm::PROMPT_VERSION),
             key,
             agent: llm::agent(),
         })
+    }
+
+    /// The model, without a prompt.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.model
+    }
+
+    /// Sends chat messages and returns the text of the reply.
+    ///
+    /// # Errors
+    /// The model cannot be reached or the reply has no text.
+    pub fn chat(&self, messages: &Value) -> Result<String, String> {
+        let body = json!({
+            "model": self.model,
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+            "messages": messages,
+        });
+        // Rate limits and server errors are retried a few times so they do not pollute the model's pass rate; the
+        // last error is returned as is (R-07: never a false success).
+        let mut attempt = 0;
+        let mut resp = loop {
+            let sent = self
+                .agent
+                .post(&self.url)
+                .header("Authorization", format!("Bearer {}", self.key))
+                .send_json(&body);
+            match sent {
+                Err(ureq::Error::StatusCode(c)) if (c == 429 || c >= 500) && attempt < 3 => {
+                    attempt += 1;
+                    std::thread::sleep(std::time::Duration::from_secs(2 * attempt));
+                }
+                other => break other.map_err(|e| e.to_string())?,
+            }
+        };
+        let reply: Value = resp.body_mut().read_json().map_err(|e| e.to_string())?;
+        let (text, tin, tout) = content(&reply)?;
+        llm::add_tokens(tin, tout);
+        Ok(text)
     }
 }
 
@@ -67,32 +112,6 @@ impl Adapter for Mistral {
         false
     }
     fn extract(&self, req: &TaskRequest) -> Result<Proposal, String> {
-        let body = json!({
-            "model": self.model,
-            "temperature": 0,
-            "response_format": {"type": "json_object"},
-            "messages": llm::messages(req),
-        });
-        // Rate limits and server errors are retried a few times so they do not pollute the model's pass rate; the
-        // last error is returned as is (R-07: never a false success).
-        let mut attempt = 0;
-        let mut resp = loop {
-            let sent = self
-                .agent
-                .post(format!("{}/v1/chat/completions", self.url))
-                .header("Authorization", format!("Bearer {}", self.key))
-                .send_json(&body);
-            match sent {
-                Err(ureq::Error::StatusCode(c)) if (c == 429 || c >= 500) && attempt < 3 => {
-                    attempt += 1;
-                    std::thread::sleep(std::time::Duration::from_secs(2 * attempt));
-                }
-                other => break other.map_err(|e| e.to_string())?,
-            }
-        };
-        let reply: Value = resp.body_mut().read_json().map_err(|e| e.to_string())?;
-        let (text, tin, tout) = content(&reply)?;
-        llm::add_tokens(tin, tout);
-        llm::parse(&text)
+        llm::parse(&self.chat(&llm::messages(req))?)
     }
 }

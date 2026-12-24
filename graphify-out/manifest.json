@@ -702,28 +702,28 @@
     "semantic_hash": "af8a7f9b9f27e449d609c54153de4b01"
   },
   "spikes/ai01/src/lib.rs": {
-    "mtime": 1798148222.0,
-    "seen": 1798148342.5181553,
-    "ast_hash": "e631eb13c64521d57e550e6272264b90",
-    "semantic_hash": "e631eb13c64521d57e550e6272264b90"
+    "mtime": 1798148934.6518748,
+    "seen": 1798148958.8268437,
+    "ast_hash": "8b3f1b8db3f2900fb81c5dec9a64b659",
+    "semantic_hash": ""
   },
   "spikes/ai01/src/llm.rs": {
-    "mtime": 1798148222.0,
-    "seen": 1798148342.5181553,
-    "ast_hash": "757ec8f9a48a5896915d02e256907db4",
-    "semantic_hash": "757ec8f9a48a5896915d02e256907db4"
+    "mtime": 1798148934.6544774,
+    "seen": 1798148958.8268437,
+    "ast_hash": "b73910df272a18084e411720552ad7d6",
+    "semantic_hash": ""
   },
   "spikes/ai01/src/r3.rs": {
-    "mtime": 1798148222.0,
-    "seen": 1798148342.5181553,
-    "ast_hash": "7042abc7cc79eb412d11f1dae0aa8410",
-    "semantic_hash": "7042abc7cc79eb412d11f1dae0aa8410"
+    "mtime": 1798148934.6592996,
+    "seen": 1798148958.8268437,
+    "ast_hash": "f49d65150a65103400949f56119c52ce",
+    "semantic_hash": ""
   },
   "spikes/ai01/src/r4.rs": {
-    "mtime": 1798148222.0,
-    "seen": 1798148342.5181553,
-    "ast_hash": "d37d41eca0593bd5eed47449ba86d036",
-    "semantic_hash": "d37d41eca0593bd5eed47449ba86d036"
+    "mtime": 1798148934.6619315,
+    "seen": 1798148958.8268437,
+    "ast_hash": "4b73b37bdbc22f02d28f1321515a262d",
+    "semantic_hash": ""
   },
   "spikes/ai01/src/router.rs": {
     "mtime": 1798148222.0,
@@ -1110,15 +1110,15 @@
     "semantic_hash": ""
   },
   "docs/adr/008-ai-gateway-task-router.md": {
-    "mtime": 1798131655.7116451,
-    "seen": 1798134164.0312815,
-    "ast_hash": "520a8ea21b31560fc23049e9906ada5b",
+    "mtime": 1798148946.3634377,
+    "seen": 1798148958.8268437,
+    "ast_hash": "2e8e35caab15e9ecb37fecacfb53e925",
     "semantic_hash": ""
   },
   "docs/adr/009-ai-providers-runtimes.md": {
-    "mtime": 1798131655.7145307,
-    "seen": 1798134164.0312815,
-    "ast_hash": "2bcc7de8e29458daddc4f6e50601544a",
+    "mtime": 1798148946.3603802,
+    "seen": 1798148958.8268437,
+    "ast_hash": "f8b55dc6270afb98694fea1a3116f739",
     "semantic_hash": ""
   },
   "docs/adr/010-telemetry-and-audit.md": {
@@ -1422,9 +1422,9 @@
     "semantic_hash": ""
   },
   "docs/roadmap.md": {
-    "mtime": 1798136907.500145,
-    "seen": 1798144458.2818985,
-    "ast_hash": "9b937967c76ea6a7707e4a88b8a48062",
+    "mtime": 1798148946.3665097,
+    "seen": 1798148958.8273733,
+    "ast_hash": "9ebffcf744e8297869d55b442941428e",
     "semantic_hash": ""
   },
   "docs/threat-model/README.md": {
@@ -1578,8 +1578,8 @@
     "semantic_hash": ""
   },
   "backend/relay/src/lib.rs": {
-    "mtime": 1798148238.0,
-    "seen": 1798148342.5181553,
+    "mtime": 1798148934.4055023,
+    "seen": 1798148958.8253024,
     "ast_hash": "74f7d9bdfdcaf6bd1f7285df422b8b89",
     "semantic_hash": ""
   },
@@ -1638,8 +1638,8 @@
     "semantic_hash": ""
   },
   "docs/handbook/tasks/HT-12-relay-deploy.md": {
-    "mtime": 1798148216.9693277,
-    "seen": 1798148342.5191715,
+    "mtime": 1798148934.4112897,
+    "seen": 1798148958.8273733,
     "ast_hash": "31fd06e17aa0b160b0ad721df5e8e487",
     "semantic_hash": ""
   },
@@ -1776,15 +1776,15 @@
     "semantic_hash": ""
   },
   "spikes/ai01/tests/messages.rs": {
-    "mtime": 1798148222.0,
-    "seen": 1798148342.5181553,
-    "ast_hash": "828520e53d509ce043b29ae59cca46cc",
+    "mtime": 1798148934.6649292,
+    "seen": 1798148958.8268437,
+    "ast_hash": "f51276c9475ac1f333082695912ea75a",
     "semantic_hash": ""
   },
   "docs/experiments/ai-01/rules-messages-v1.md": {
-    "mtime": 1798136907.4852672,
-    "seen": 1798144458.281327,
-    "ast_hash": "dc33c640c6860a0002d54620e4820b7f",
+    "mtime": 1798148935.8145986,
+    "seen": 1798148958.8268437,
+    "ast_hash": "8a99b96a10cd5e43d1d6fd35a6a67d5a",
     "semantic_hash": ""
   },
   "docs/product/interviste-genitori.md": {
@@ -1797,6 +1797,24 @@
     "mtime": 1798148222.0,
     "seen": 1798148342.5181553,
     "ast_hash": "01c40f3ccd4325744e00169cd7cd44c4",
+    "semantic_hash": ""
+  },
+  "spikes/ai01/examples/messages.rs": {
+    "mtime": 1798148934.6498737,
+    "seen": 1798148958.8268437,
+    "ast_hash": "8de11dd9c2ba8289b49ed4c5d2e54def",
+    "semantic_hash": ""
+  },
+  "spikes/ai01/src/messages.rs": {
+    "mtime": 1798148934.6566026,
+    "seen": 1798148958.8268437,
+    "ast_hash": "9e54ec86fa4da200032bcab9958979d1",
+    "semantic_hash": ""
+  },
+  "docs/experiments/ai-01/prompt-messages-v1.md": {
+    "mtime": 1798148934.6472802,
+    "seen": 1798148958.8268437,
+    "ast_hash": "c7361d500c069b03120201c203e04b4a",
     "semantic_hash": ""
   }
 }

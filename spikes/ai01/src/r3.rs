@@ -16,6 +16,7 @@ const NUM_PREDICT: u32 = 1024;
 pub struct Ollama {
     url: String,
     model: String,
+    name: String,
     version: String,
     agent: ureq::Agent,
 }
@@ -66,12 +67,44 @@ impl Ollama {
         Ok(Self {
             url: url.to_owned(),
             model: name.to_owned(),
+            name: format!("{name}@{digest}:ctx{NUM_CTX}:out{NUM_PREDICT}"),
             version: format!(
                 "{name}@{digest}:{}:ctx{NUM_CTX}:out{NUM_PREDICT}",
                 llm::PROMPT_VERSION
             ),
             agent,
         })
+    }
+
+    /// Model and digest, without a prompt.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Sends chat messages and returns the text of the reply.
+    ///
+    /// # Errors
+    /// The model cannot be reached or the reply has no text.
+    pub fn chat(&self, messages: &Value) -> Result<String, String> {
+        let body = json!({
+            "model": self.model,
+            "stream": false,
+            "format": "json",
+            "options": {"temperature": 0, "num_ctx": NUM_CTX, "num_predict": NUM_PREDICT},
+            "messages": messages,
+        });
+        let reply: Value = self
+            .agent
+            .post(format!("{}/api/chat", self.url))
+            .send_json(&body)
+            .map_err(|e| e.to_string())?
+            .body_mut()
+            .read_json()
+            .map_err(|e| e.to_string())?;
+        let (text, tin, tout) = content(&reply)?;
+        llm::add_tokens(tin, tout);
+        Ok(text)
     }
 
     /// Bytes this model occupies right now (`/api/ps`), for the RAM metric.
@@ -96,23 +129,6 @@ impl Adapter for Ollama {
         true
     }
     fn extract(&self, req: &TaskRequest) -> Result<Proposal, String> {
-        let body = json!({
-            "model": self.model,
-            "stream": false,
-            "format": "json",
-            "options": {"temperature": 0, "num_ctx": NUM_CTX, "num_predict": NUM_PREDICT},
-            "messages": llm::messages(req),
-        });
-        let reply: Value = self
-            .agent
-            .post(format!("{}/api/chat", self.url))
-            .send_json(&body)
-            .map_err(|e| e.to_string())?
-            .body_mut()
-            .read_json()
-            .map_err(|e| e.to_string())?;
-        let (text, tin, tout) = content(&reply)?;
-        llm::add_tokens(tin, tout);
-        llm::parse(&text)
+        llm::parse(&self.chat(&llm::messages(req))?)
     }
 }

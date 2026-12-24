@@ -6,6 +6,7 @@
 pub mod contract;
 pub use regia_assist::{due, normalise, r0, validate};
 pub mod llm;
+pub mod messages;
 pub mod r3;
 pub mod r4;
 pub mod router;

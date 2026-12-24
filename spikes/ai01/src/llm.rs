@@ -8,7 +8,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use time::format_description::well_known::Rfc3339;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 use crate::contract::{Proposal, TaskRequest};
 
@@ -47,8 +47,14 @@ pub fn system_prompt() -> String {
 /// The user message, exactly as the frozen template: instant, zone, then the untrusted text.
 #[must_use]
 pub fn user_message(req: &TaskRequest) -> String {
-    let now = req.now.format(&Rfc3339).unwrap_or_default();
-    format!("now: {now}\ntz: {TZ}\n<input>\n{}\n</input>", req.input)
+    user_text(&req.input, req.now)
+}
+
+/// The same message for a bare text.
+#[must_use]
+pub fn user_text(input: &str, now: OffsetDateTime) -> String {
+    let now = now.format(&Rfc3339).unwrap_or_default();
+    format!("now: {now}\ntz: {TZ}\n<input>\n{input}\n</input>")
 }
 
 /// `[system, user]` chat messages, the shape both providers accept.
@@ -74,13 +80,17 @@ pub fn agent() -> ureq::Agent {
 /// # Errors
 /// The text is not a valid proposal (truncated, wrong shape): the caller discards it (C-02).
 pub fn parse(raw: &str) -> Result<Proposal, String> {
+    serde_json::from_str(unfenced(raw)).map_err(|e| format!("unusable output: {e}"))
+}
+
+/// The text without a Markdown fence around it.
+#[must_use]
+pub fn unfenced(raw: &str) -> &str {
     let t = raw.trim();
-    let t = t
-        .strip_prefix("```json")
+    t.strip_prefix("```json")
         .or_else(|| t.strip_prefix("```"))
         .map_or(t, |s| s.trim_end().strip_suffix("```").unwrap_or(s))
-        .trim();
-    serde_json::from_str(t).map_err(|e| format!("unusable output: {e}"))
+        .trim()
 }
 
 /// Adds the tokens of one call to the run counters.
