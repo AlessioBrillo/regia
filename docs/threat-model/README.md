@@ -131,7 +131,7 @@ These are constraints for the experiments, not technology choices; ADRs stay `pr
 | Q6 — First-slice integrations | None up to G2; synthetic data only. Amended 2026-12-10 for MVP-1: the owner's own real data on the owner's device only, never in logs, fixtures, test runs or the repo; Q9 categories still excluded | Roadmap |
 | Q7 — Scale | 1 person, 2-5 devices | DAT-01 (2 and 5 clients) |
 | Q8 — Test backend and admin logs | Self-hosted on the Arch box; logs readable only by the owner; no cloud sub-processors in G1 except the AI-01 R4 trial (Mistral EU), synthetic input only, never for `restricted`/`secret` or canary cases (owner decision 2026-11-19) | ADR-010, AR-12 |
-| Q9 — Excluded from the pilot | Health, minors, finance, credentials, ID documents, until CRY-01 and POL-01 pass and the abuse suite is green. Policy denies their capture | POL-01, AR-04 |
+| Q9 — Excluded from the pilot | Health, minors, finance, credentials, ID documents, until CRY-01 and POL-01 pass and the abuse suite is green. Policy denies their capture. Amended 2026-12-24 for the MVP app: everyday family logistics (visits, school, bills) are admitted on the phone and in the encrypted family circle, never to a cloud model before a targeted review; medical reports and diagnoses, passwords, account or card numbers and ID documents stay excluded. The app states this and does not detect it | POL-01, AR-04 |
 | Q10 — Decisive targets | Local write p95 < 50 ms; convergence after reconnect p95 < 5 s with 5 clients; 0 silent losses. Notification SLO deferred to G2 | DAT-01 |
 
 ## Out of scope for this baseline

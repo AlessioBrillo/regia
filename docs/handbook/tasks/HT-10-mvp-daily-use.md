@@ -23,8 +23,9 @@ decide se ADR-012 passa a `accepted (trial)` o si riapre.
 
 - Un telefono Android 8 (API 26) o più recente, a 64 bit
 - L'APK: `sh apps/mobile/scripts/build-apk.sh` dalla radice del repo (Docker avviato, la prima volta circa 20 minuti)
-- Dati: solo i tuoi, solo sul telefono (decisione del 2026-12-10). Niente salute, minori, finanza, credenziali,
-  documenti d'identità. Non copiare note vere nel repo, nelle issue o nei log.
+- Dati: solo i tuoi, solo sul telefono (decisione del 2026-12-10). Impegni di casa ammessi, anche visite, scuola
+  e bollette (decisione del 2026-12-24); niente referti o diagnosi, password, numeri di conto o di carta, documenti
+  d'identità. Non copiare note vere nel repo, nelle issue o nei log.
 
 ## Procedura
 

@@ -14,7 +14,8 @@ Finché queste caselle non sono spuntate: **solo dati sintetici**.
 ## Cosa verificare prima del pilota
 
 - [ ] Ogni partecipante sa quali oggetti sono visibili a quali circle, e che area e circle sono dimensioni diverse
-- [ ] Le esclusioni del perimetro sono chiare: salute, minori, finanza, credenziali, documenti d'identità
+- [ ] Le esclusioni del perimetro sono chiare: referti e diagnosi, password, numeri di conto o di carta, documenti
+      d'identità; gli impegni di casa (visite, scuola, bollette) sono ammessi solo dopo la revisione di R-12
 - [ ] La revoca è spiegata: il dispositivo messo in quarantena e la revisione da parte di un admin, senza perdita silenziosa
 - [ ] Il recupero è provato, non solo descritto
 - [ ] I limiti sono dichiarati: nessuna garanzia di protezione prima del gate, copie già scaricate non richiamabili

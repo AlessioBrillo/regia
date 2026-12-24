@@ -23,8 +23,9 @@ scrivono.
 - Telefoni Android 8 (API 26) o più recenti, a 64 bit
 - L'APK di release firmato con la chiave dell'owner (senza la stessa chiave gli aggiornamenti non si installano sopra)
 - [Guida di installazione](../install-android.md) da dare a ogni tester
-- Dati: solo quelli del tester, solo sul suo telefono (decisione del 2026-12-11). Niente salute, minori, finanza,
-  credenziali, documenti d'identità. Nessun dato esce dal telefono: non chiedere screenshot di note o liste.
+- Dati: solo quelli del tester, solo sul suo telefono (decisione del 2026-12-11). Impegni di casa ammessi, anche
+  visite, scuola e bollette (decisione del 2026-12-24); niente referti o diagnosi, password, numeri di conto o di
+  carta, documenti d'identità. Nessun dato esce dal telefono: non chiedere screenshot di note o liste.
 
 ## Procedura
 

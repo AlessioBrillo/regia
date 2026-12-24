@@ -22,7 +22,8 @@ quanto funziona, mai cosa scrivono.
 
 - HT-12 completata
 - APK di release firmato con la chiave dell'owner e [guida di installazione](../install-android.md)
-- Dati solo dei partecipanti; restano valide le esclusioni (salute, minori, finanza, credenziali, documenti)
+- Dati solo dei partecipanti; impegni di casa ammessi, anche visite, scuola e bollette (decisione del
+  2026-12-24); niente referti o diagnosi, password, numeri di conto o di carta, documenti d'identità
 - Detto prima di entrare: cosa diventa visibile agli altri (spesa e promemoria assegnati), che cosa resta sul
   telefono, che chi viene rimosso tiene ciò che ha già ricevuto
 
@@ -49,8 +50,8 @@ quanto funziona, mai cosa scrivono.
 
 ## Limiti noti
 
-- La sincronizzazione avviene **solo con l'app aperta** (avvio, ritorno in primo piano, dopo una modifica,
-  trascinando verso il basso): un promemoria assegnato suona solo se l'app è stata aperta dopo l'assegnazione.
+- La sincronizzazione è immediata con l'app aperta; ad app chiusa avviene circa ogni 15 minuti, o più tardi se il
+  telefono risparmia batteria. Un promemoria assegnato suona solo dopo che il telefono lo ha ricevuto.
 - Un telefono perso rientra con un nuovo invito e riceve spesa e promemoria condivisi; le note tornano solo dal backup cifrato della persona (MVP-5b), con il suo codice.
 
 ## Criteri di accettazione

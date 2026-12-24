@@ -32,7 +32,8 @@ class Onboarding extends StatelessWidget {
             ),
             (
               Icons.do_not_disturb_on_outlined,
-              'Non scrivere dati su salute, minori, soldi e conti, password o codici, documenti d\'identità.',
+              'Puoi scrivere gli impegni di casa, anche visite, scuola e bollette. Non scrivere referti o diagnosi, '
+                  'password, numeri di conto o di carta, documenti d\'identità.',
             ),
             (
               Icons.notifications_none,
