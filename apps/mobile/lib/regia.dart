@@ -300,6 +300,9 @@ class Proposal {
   Repeat? repeatFrom(DateTime first) =>
       unit == null ? null : Repeat(every!, unit!, first);
 
+  /// The note says something about when, even if the rules cannot turn it into a date.
+  bool get dated => kind != 'nothing';
+
   /// The rules read a day but no time: the time in [moment] is the app's choice, and is said to be.
   bool get timeChosen => kind == 'day';
 

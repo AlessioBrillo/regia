@@ -1484,6 +1484,16 @@ mod tests {
     }
 
     #[test]
+    fn something_to_buy_by_a_day_keeps_the_day_next_to_the_item() {
+        let app = App::open(&dir("dated-item")).unwrap();
+        let c = app
+            .capture("Compra il regalo per Anna entro venerdì", now())
+            .unwrap();
+        assert_eq!(c.items.unwrap().items, ["regalo per Anna"]);
+        assert!(matches!(c.proposal, Due::Day { .. }), "{:?}", c.proposal);
+    }
+
+    #[test]
     fn a_dictated_list_is_filed_after_confirmation_and_keeps_the_notes_source() {
         let app = App::open(&dir("file")).unwrap();
         let c = app

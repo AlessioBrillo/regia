@@ -1,9 +1,11 @@
-//! Items to buy read in a note (`list-1`, MVP-2): a proposal for a person to confirm and edit, never a fact.
+//! Items to buy read in a note (`list-2`, MVP-2): a proposal for a person to confirm and edit, never a fact.
 //!
 //! A buy word ("comprare", "buy") or a shopping word ("spesa", "groceries") is the cue; what follows it is split on
 //! commas and on "e" / "and". Date words are left to [`crate::due`] and dropped from the items.
 //! `ponytail:` closed word lists for short Italian and English notes; "2 litri di latte" and "latte" are different
 //! items. A model replaces this with AI-01 R3.
+
+use crate::r0::is_weekday;
 
 /// What the rules read as a shopping list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,7 +17,7 @@ pub struct Items {
 }
 
 /// Version of these rules, shown next to the proposal.
-pub const RULES: &str = "list-1";
+pub const RULES: &str = "list-2";
 
 const CUES: [&str; 11] = [
     "compra",
@@ -31,7 +33,8 @@ const CUES: [&str; 11] = [
     "acquista",
 ];
 const SEPARATORS: [&str; 4] = ["e", "ed", "and", "&"];
-const DATE_WORDS: [&str; 12] = [
+/// With the weekdays of R0, what ends an item.
+const DATE_WORDS: [&str; 14] = [
     "oggi",
     "domani",
     "dopodomani",
@@ -44,7 +47,11 @@ const DATE_WORDS: [&str; 12] = [
     "tonight",
     "before",
     "by",
+    "ogni",
+    "every",
 ];
+/// What joins an item to its date ("il pane per venerdì"): dropped with the date.
+const JOINING: [&str; 6] = ["per", "di", "del", "for", "on", "of"];
 const LEADING: [&str; 21] = [
     "il", "lo", "la", "i", "gli", "le", "un", "uno", "una", "del", "dello", "della", "dei",
     "degli", "delle", "anche", "the", "a", "an", "some", "also",
@@ -126,20 +133,28 @@ fn bare(w: &str) -> String {
 
 /// Adds one item without leading articles; when `dated`, date words and what follows them are dropped too.
 fn push(items: &mut Vec<String>, words: &[&str], dated: bool) {
-    let date = |w: &str| dated && DATE_WORDS.contains(&bare(w).as_str());
+    let date = |w: &str| {
+        let w = bare(w);
+        dated && (DATE_WORDS.contains(&w.as_str()) || is_weekday(&w))
+    };
+    let joining = |w: &str| JOINING.contains(&bare(w).as_str());
     let mut ws: Vec<&str> = words
         .iter()
         .map(|w| w.trim_matches(|c: char| matches!(c, ',' | ';' | '.' | ':' | '!' | '?')))
         .filter(|w| !w.is_empty())
         .collect();
-    while ws
-        .first()
-        .is_some_and(|w| date(w) || LEADING.contains(&bare(w).as_str()))
-    {
+    while ws.first().is_some_and(|w| {
+        date(w)
+            || LEADING.contains(&bare(w).as_str())
+            || joining(w) && ws.get(1).is_some_and(|next| date(next))
+    }) {
         ws.remove(0);
     }
     if let Some(cut) = ws.iter().position(|w| date(w)) {
         ws.truncate(cut);
+        while ws.len() > 1 && ws.last().is_some_and(|w| joining(w)) {
+            ws.pop();
+        }
     }
     let item = ws.join(" ");
     if item.is_empty() || items.iter().any(|i| item_key(i) == item_key(&item)) {
@@ -175,6 +190,19 @@ mod tests {
             ["latte", "pane"]
         );
         assert_eq!(items("buy milk tomorrow"), ["milk"]);
+        assert_eq!(items("compra il pane venerdì"), ["pane"]);
+        assert_eq!(items("compra il pane per venerdì"), ["pane"]);
+        assert_eq!(items("compra il pane ogni lunedì"), ["pane"]);
+        assert_eq!(items("buy milk on Friday"), ["milk"]);
+        assert_eq!(
+            items("Compra il regalo per Anna entro venerdì"),
+            ["regalo per Anna"]
+        );
+        assert_eq!(items("compra per venerdì pane, uova"), ["pane", "uova"]);
+        assert_eq!(
+            items("compra latte e pane per Anna"),
+            ["latte", "pane per Anna"]
+        );
     }
 
     #[test]
