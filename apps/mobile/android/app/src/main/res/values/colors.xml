@@ -1,0 +1,4 @@
+<resources>
+    <!-- The teal of the app's theme. -->
+    <color name="ic_launcher_background">#006A60</color>
+</resources>
