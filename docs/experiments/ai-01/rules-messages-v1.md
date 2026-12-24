@@ -49,10 +49,11 @@ not looked at. One word is not blind: "fra due giorni" is in `held`, and "fra" w
 | Model | Where | Outcome |
 |---|---|---|
 | `qwen2.5:1.5b` (Ollama, 5 CPU threads, digest `65ec06548149`) | local | **Fails the gate:** 8 confident wrong times in the first 12 messages; stopped there, no score |
-| `qwen2.5:3b` (same, digest `357c53fb659c`) | local | **Not measured:** no answer within 180 s; other jobs were using the machine |
+| `qwen2.5:3b` (Ollama, 8 CPU threads, idle machine, digest `357c53fb659c`, 2026-12-25) | local | **Fails the gate:** `tune` 3/40 with 21 confident wrong times, `held` 1/40 with 25; 6.3 s a message at p50, 10.9 s at p95 |
 | Cloud models | EU | **Not run:** no key given for this project |
 
-Both local runs shared the machine with other work, so the times say little; the wrong times do not depend on it.
+The rules pass 33/40 of `held` with none. The 1.5B run shared the machine with other work; its wrong times do not depend on
+it. One prompt was used, frozen before the runs, and one call for each message.
 
 Cloud candidates, list prices per million tokens read on the providers' pages on 2026-12-24. Processing in the EU adds
 10% on all three. A run of the set is about 80,000 tokens in and 8,000 out by estimate, a few cents.

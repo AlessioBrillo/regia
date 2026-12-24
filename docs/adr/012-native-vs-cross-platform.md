@@ -44,8 +44,9 @@ Constraint: never claim multi-platform support before a tested build.
 ## Evidence
 
 First signs only: on an Android 14 emulator the release app captured, reminded with the app closed and after a reboot,
-backed up, restored and exchanged text with other apps (2026-12-24, synthetic data). No real phone, no iPhone, none of
-the CL-01 metrics.
+backed up, restored and exchanged text with other apps (2026-12-24, synthetic data). On 2026-12-24 also the family against the real relay,
+with one lost-reminder defect found and fixed ([roadmap](../roadmap.md)). Signed APK 0.10.2: 52 MB for two ABIs. No real
+phone, no iPhone, and the other CL-01 metrics are not measured.
 
 Experiment plan: [CL-01](../experiments/CL-01-client-comparison.md) (planned, not executed); reduced run for
 MVP-1 defined there, not executed.
