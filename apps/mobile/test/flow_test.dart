@@ -257,6 +257,8 @@ class FakeCore {
         ok = family;
       case 'create_family':
         family = familyOf(['${r['name']}']);
+      case 'delete_family':
+        family = null;
       case 'assign':
         final note = notes.firstWhere((n) => n['id'] == r['id']);
         note['due'] = r['due'];
@@ -389,6 +391,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Papà (tu)'), findsOneWidget);
     expect(find.text('Invita'), findsOneWidget);
+  });
+
+  testWidgets('who manages the family deletes it only after a clear warning', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Papà', 'Mamma']);
+    await pumpApp(tester, core);
+    await tester.tap(find.text('Famiglia'));
+    await tester.pumpAndSettle();
+    final delete = find.text('Elimina la famiglia');
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Non si può annullare'), findsOneWidget);
+    await tester.tap(find.text('Annulla'));
+    await tester.pumpAndSettle();
+    expect(core.family, isNotNull);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Elimina'));
+    await tester.pumpAndSettle();
+    expect(core.family, isNull);
+    expect(find.text('Crea la famiglia'), findsOneWidget);
+
+    core.family = {
+      ...familyOf(['Mamma', 'Papà']),
+      'admin': false,
+    };
+    await pumpApp(tester, core);
+    expect(delete, findsNothing);
   });
 
   testWidgets('a reminder can be given to another member', (tester) async {

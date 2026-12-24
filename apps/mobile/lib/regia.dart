@@ -641,6 +641,9 @@ class Regia {
   Future<void> removeMember(String device) =>
       _wait({'op': 'remove_member', 'device': device, 'now': _nowText});
 
+  /// Deletes the family from its server; only who manages it can.
+  Future<void> deleteFamily() => _wait({'op': 'delete_family'});
+
   void leaveFamily() => _send({'op': 'leave_family'});
 
   /// Confirms the reminder and gives it to a member: only they are reminded.

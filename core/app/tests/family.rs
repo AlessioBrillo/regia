@@ -1,7 +1,12 @@
 //! MVP-3 end to end: a real relay on a local port and three phones (admin, partner, child). Synthetic data only.
 #![allow(clippy::unwrap_used)]
 
-use std::{fs, net::TcpListener, path::PathBuf, thread};
+use std::{
+    fs,
+    net::TcpListener,
+    path::{Path, PathBuf},
+    thread,
+};
 
 use regia_app::{App, AppError, FamilyStatus, Repeat, RepeatUnit, Timestamp};
 use regia_share::{Body, Change, DeviceKeys, Op, Relay};
@@ -19,10 +24,15 @@ fn dir(name: &str) -> PathBuf {
 /// Starts a relay; returns its URL and database path.
 fn relay(name: &str) -> (String, PathBuf) {
     let db = dir(name).join("relay.db");
+    (serve(&db), db)
+}
+
+/// Starts a relay over the database at `db`; returns its URL.
+fn serve(db: &Path) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
-    let app = regia_relay::app(&db, KEY).unwrap();
+    let app = regia_relay::app(db, KEY).unwrap();
     thread::spawn(move || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -33,7 +43,7 @@ fn relay(name: &str) -> (String, PathBuf) {
                 axum::serve(listener, app).await.unwrap();
             });
     });
-    (url, db)
+    url
 }
 
 fn now() -> OffsetDateTime {
@@ -524,4 +534,95 @@ fn a_member_who_leaves_and_joins_again_does_not_bring_back_what_was_bought() {
     mamma.sync(now()).unwrap();
     assert!(texts(&papa).is_empty(), "{:?}", texts(&papa));
     assert!(texts(&mamma).is_empty(), "{:?}", texts(&mamma));
+}
+
+#[test]
+fn a_flood_stops_only_who_makes_it() {
+    let (url, _) = relay("flood");
+    let papa = App::open(&dir("fl-papa")).unwrap();
+    let mamma_dir = dir("fl-mamma");
+    let mamma = App::open(&mamma_dir).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    let state = stored(&mamma_dir);
+    let refused = |relay: &Relay| {
+        (0..400).any(|_| {
+            matches!(relay.pull(0), Err(regia_share::ShareError::Network(s)) if s.contains("429"))
+        })
+    };
+    assert!(refused(&raw_relay(&state).with_token("a-stranger")));
+    papa.sync(now()).unwrap();
+    assert!(refused(&raw_relay(&state)), "a device has a limit too");
+    papa.sync(now()).unwrap();
+}
+
+#[test]
+fn the_admin_deletes_the_family_and_the_phones_keep_what_they_have() {
+    let (url, db) = relay("delete");
+    let papa = App::open(&dir("de-papa")).unwrap();
+    let mamma = App::open(&dir("de-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    add(&papa, "riso");
+    papa.sync(now()).unwrap();
+    mamma.sync(now()).unwrap();
+
+    assert!(mamma.delete_family().is_err(), "only who manages it");
+    assert!(!mamma.sync(now()).unwrap().removed);
+    papa.delete_family().unwrap();
+    assert!(papa.family().unwrap().is_none());
+    assert!(mamma.sync(now()).unwrap().removed);
+    assert_eq!(texts(&papa), ["riso"]);
+    assert_eq!(texts(&mamma), ["riso"]);
+    // The same relay takes a new family.
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    assert!(db.exists());
+}
+
+#[test]
+fn a_restored_relay_loses_no_change_and_readmits_nobody() {
+    let (url, db) = relay("restore");
+    let papa_dir = dir("re-papa");
+    let mamma_dir = dir("re-mamma");
+    let figlio_dir = dir("re-figlio");
+    let papa = App::open(&papa_dir).unwrap();
+    let mamma = App::open(&mamma_dir).unwrap();
+    let figlio = App::open(&figlio_dir).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    join(&papa, &figlio, "Figlio");
+    // The first request of the day made a copy, before any of this: take one as it is now.
+    let copy = db.with_extension("copy");
+    fs::copy(&db, &copy).unwrap();
+    fs::copy(db.with_extension("db-wal"), copy.with_extension("copy-wal")).unwrap();
+
+    // After the copy: a change mamma has not seen, and a removal.
+    let device = status(&papa)
+        .members
+        .into_iter()
+        .find(|m| m.name == "Figlio")
+        .unwrap()
+        .device;
+    papa.remove_member(&device, now()).unwrap();
+    add(&papa, "riso");
+    papa.sync(now()).unwrap();
+
+    let restored = db.with_file_name("restored.db");
+    regia_relay::restore(&copy, &restored).unwrap();
+    let new_url = serve(&restored);
+    for d in [&papa_dir, &mamma_dir, &figlio_dir] {
+        let file = d.join("family.json");
+        let text = fs::read_to_string(&file).unwrap().replace(&url, &new_url);
+        fs::write(file, text).unwrap();
+    }
+    add(&mamma, "pane");
+    // The admin's phone first removes Figlio again, then publishes the state; then mamma can send.
+    for _ in 0..3 {
+        papa.sync(now()).unwrap();
+        mamma.sync(now()).unwrap();
+    }
+    papa.sync(now()).unwrap();
+    assert_eq!(texts(&mamma), ["pane", "riso"]);
+    assert_eq!(texts(&papa), ["pane", "riso"]);
+    assert!(figlio.sync(now()).unwrap().removed);
 }

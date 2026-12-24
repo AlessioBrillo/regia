@@ -182,6 +182,20 @@ impl Relay {
         read::<Epoch>(res).map(|e| e.epoch)
     }
 
+    /// Admin: deletes the circle and everything the relay has about it.
+    ///
+    /// # Errors
+    ///
+    /// [`ShareError::Removed`] when it is already gone, or another [`ShareError`].
+    pub fn delete(&self) -> Result<(), ShareError> {
+        let res = self
+            .agent
+            .delete(format!("{}/v1/circles/{}", self.base, self.circle))
+            .header("authorization", self.bearer())
+            .call();
+        read::<Value>(res).map(|_| ())
+    }
+
     /// Operations after `after`.
     ///
     /// # Errors

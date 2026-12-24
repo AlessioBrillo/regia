@@ -8,7 +8,7 @@
 //! "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
 //! "accept_suggestion" | "skip_suggestion" | "backup_status" | "backup_setup" | "backup_confirm" | "backup_to" |
 //! "backup_saved" | "restore" | "family" | "create_family" | "invite" | "join_family" |
-//! "pending_members" | "approve_member" | "remove_member" | "leave_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
+//! "pending_members" | "approve_member" | "remove_member" | "leave_family" | "delete_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
 //! Nothing is logged: a note's text crosses this boundary only inside the response to the call that asked for it.
 
 use std::{
@@ -147,6 +147,7 @@ enum Request {
         now: String,
     },
     LeaveFamily,
+    DeleteFamily,
     Assign {
         id: String,
         person: String,
@@ -307,6 +308,10 @@ fn run_family(app: &App, req: Request) -> Result<Value, Failure> {
         Request::RemoveMember { device, now } => {
             app.remove_member(&device, at(&now)?)
                 .map_err(|e| fail(&e))?;
+            Value::Null
+        }
+        Request::DeleteFamily => {
+            app.delete_family().map_err(|e| fail(&e))?;
             Value::Null
         }
         Request::LeaveFamily => {

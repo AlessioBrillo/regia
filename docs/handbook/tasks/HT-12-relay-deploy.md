@@ -30,15 +30,26 @@ I telefoni raggiungono `https://<nome>/` anche fuori casa e l'app riesce a crear
 2. Copia la chiave nel gestore di password, non nel repo.
 3. Aggiungi il blocco di `backend/relay/Caddyfile.example` con il tuo nome e ricarica Caddy.
 4. Da fuori casa controlla che `https://<nome>/v1/circles` risponda `405` a una richiesta GET.
-5. Programma il backup del volume `regia-relay` (contiene solo testo cifrato e l'elenco dei dispositivi).
+5. Il relay tiene da solo una copia al giorno, per sette giorni, accanto al database (`relay.db.copy-0` … `-6`: solo
+   testo cifrato e l'elenco dei dispositivi). Programma una copia di quei file **fuori** dal server.
 
 ## Comandi
 
 ```sh
 sh backend/relay/deploy.sh
 
-# Backup: ferma il relay per qualche secondo, così il database è coerente.
-docker stop regia-relay && docker cp regia-relay:/data ~/regia-relay-backup-$(date +%F); docker start regia-relay
+# Copia fuori dal volume: i file sono sempre interi, il relay resta acceso.
+docker cp regia-relay:/data ~/regia-relay-backup-$(date +%F)
+
+# Ripristino della copia più recente (qui la 3). Mai rimettere il file a mano: i telefoni ignorerebbero le modifiche
+# nuove. Dopo, in un paio di sincronizzazioni, il telefono di chi gestisce rimuove di nuovo chi aveva rimosso e
+# ripubblica tutto.
+docker stop regia-relay
+docker run --rm -v regia-relay:/data --entrypoint sh regia-relay:latest -c \
+  'set -e; cd /data; mkdir old; for f in relay.db relay.db-wal relay.db-shm; do [ ! -e $f ] || mv $f old/; done
+   regia-relay restore /data/relay.db.copy-3'
+docker start regia-relay
+# Quando tutto funziona, cancella /data/old: contiene ancora i dati di prima.
 ```
 
 ## Evidenze da conservare
@@ -51,6 +62,7 @@ docker stop regia-relay && docker cp regia-relay:/data ~/regia-relay-backup-$(da
 - [ ] HTTPS valido raggiungibile da rete mobile
 - [ ] La porta 8787 non è raggiungibile da fuori
 - [ ] Nessun log di accesso con indirizzi o percorsi oltre il necessario
+- [ ] Una copia ripristinata su un secondo relay di prova, e una modifica arrivata da un telefono all'altro
 - [ ] La chiave di creazione non è nel repo né in una chat
 
 ## Dove finisce il risultato
