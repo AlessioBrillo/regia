@@ -1,6 +1,6 @@
 # ADR-011 — Search and index strategy
 
-- Status: proposed
+- Status: deferred (2026-12-24)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-04, AR-11, R-09
@@ -23,6 +23,8 @@ Benchmark SQL/FTS first. Retrieval tests must include queries the user is not en
 
 **Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
 
+**Deferred:** the app lists notes by day and has no search.
+
 Constraint: filter by circle and confidentiality before results, snippets or model context.
 
 ## Evidence
@@ -43,4 +45,5 @@ To be filled when the decision is taken.
 
 ## Conditions to reopen
 
-To be filled when the decision is taken.
+Not decided yet. It wakes when a person cannot find a note they wrote,
+or with questions answered from their own notes.

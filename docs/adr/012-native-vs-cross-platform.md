@@ -43,7 +43,11 @@ Constraint: never claim multi-platform support before a tested build.
 
 ## Evidence
 
-None yet. Experiment plan: [CL-01](../experiments/CL-01-client-comparison.md) (planned, not executed); reduced run for
+First signs only: on an Android 14 emulator the release app captured, reminded with the app closed and after a reboot,
+backed up, restored and exchanged text with other apps (2026-12-24, synthetic data). No real phone, no iPhone, none of
+the CL-01 metrics.
+
+Experiment plan: [CL-01](../experiments/CL-01-client-comparison.md) (planned, not executed); reduced run for
 MVP-1 defined there, not executed.
 
 ## Consequences

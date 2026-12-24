@@ -1,6 +1,6 @@
 # ADR-007 — State machine and outbox versus Temporal
 
-- Status: proposed
+- Status: deferred (2026-12-24)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-07, AR-08, R-06
@@ -21,6 +21,9 @@ Spike WFE-01 (report §4.7, where it is called WF-01; not to be confused with wo
 ## Decision
 
 **Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
+
+**Deferred:** reminders and family sync are scheduled by the phone and need no durable workflow on a server. WFE-01
+gave no valid evidence.
 
 Constraint: idempotency of external effects is required with either choice.
 
@@ -48,4 +51,5 @@ To be filled when the decision is taken.
 
 ## Conditions to reopen
 
-To be filled when the decision is taken.
+Not decided yet. It wakes with the first effect outside Regìa that a retry could repeat: a message sent, a
+booking, a calendar written.

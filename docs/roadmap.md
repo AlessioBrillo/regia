@@ -34,9 +34,9 @@ spikes. The first real integration must be read-only or low-risk, with test acco
 - [ ] Storage and sync: DAT-01 executed (increments 1-4, no alternative rejected) → ADR-002, ADR-003 still `proposed`. The owner recorded the S-08 interpretation on 2026-11-30 ([note](experiments/dat-01/decision-s08-byte-criterion.md)): the byte ratio is a reported metric with a known limit, not a gate on its own; the recorded misses stand. CL-01 is still a precondition (then ADR-001). Increment 4 removed the JSON measurement artefact for B.
 - [ ] Key management: CRY-01 → ADR-004
 - [ ] Client strategy: CL-01 → ADR-012 (Flutter + Rust core in trial for MVP-1 since 2026-12-10, reduced run pending)
-- [ ] Workflow runtime: WFE-01 → ADR-007
+- [ ] Workflow runtime: WFE-01 → ADR-007 (deferred 2026-12-24, no valid evidence yet)
 - [ ] AI gateway and runtimes: AI-01 (R0 executed 2026-11-27, R3/R4 pending); voice: VOX-01 increment 1 executed 2026-12-08; since 2026-12-10 a voice note becomes a confirmed reminder in the demo slice (R0 as the offline path, no runtime chosen); human readings (HT-09) pending → ADR-008, ADR-009
-- [ ] Backend shape: ADR-006, after DAT-01, POL-01 and WFE-01
+- [ ] Backend shape: ADR-006 (deferred 2026-12-24: the blind relay is enough for now)
 
 ## Owner answers to report §14.3 (2026-11-08)
 

@@ -1,6 +1,6 @@
 # ADR-009 — On-device and cloud AI providers and runtimes
 
-- Status: proposed
+- Status: proposed (waiting for the AI-01 runs)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-09, AR-10, R-07, R-08
@@ -46,4 +46,5 @@ To be filled when the decision is taken.
 
 ## Conditions to reopen
 
-To be filled when the decision is taken.
+Not decided yet. A model replaces the rules only if it beats them on a golden set written after the rules, with
+zero dangerous errors; otherwise the rules stay. The existing set was written close to the rules and only sets the floor.
