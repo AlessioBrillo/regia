@@ -3,9 +3,9 @@
 | Campo | Valore |
 |---|---|
 | ID | HT-11 |
-| Area | MVP-2 ("La spesa che si ricorda"): prima prova con persone diverse dall'owner |
+| Area | MVP-9: prima prova con una persona diversa dall'owner |
 | Tempo massimo | owner: 30 min per tester (installazione e spiegazione); tester: 2 min al giorno per 14 giorni, 10 min di questionario |
-| Stato | pronta (Android) quando l'APK firmato di MVP-2 è disponibile |
+| Stato | pronta (Android) con l'APK firmato di MVP-9 |
 | Issue | da aprire con template `Human task` |
 
 ## Perché serve una persona
@@ -15,8 +15,18 @@ capiscono da sole e se una proposta ("di solito compri il latte ogni 5 giorni") 
 
 ## Obiettivo
 
-Da 3 a 5 persone invitate usano l'app per 14 giorni per note, promemoria e spesa. Si misura quanto funziona, mai cosa
-scrivono.
+Un familiare o un amico usa l'app per 14 giorni per note, promemoria e spesa. Si misura quanto funziona, mai cosa scrive.
+Durante la prova l'app riceve solo correzioni, nessuna funzione nuova. Una persona non dimostra che esiste un mercato:
+serve a decidere se allargare a 3-5 famiglie.
+
+| Misura | Avanti | Fermarsi e ripensare |
+|---|---|---|
+| Giorni d'uso | almeno 10 su 14 | meno di 5 |
+| Promemoria persi | 0 | qualsiasi perdita non spiegata |
+| Proposte giuste senza correzioni | almeno 8 su 10 | meno di 6 su 10 |
+| Ti dispiacerebbe perderla? | sì | no |
+
+Un risultato in mezzo: si corregge ciò che ha disturbato di più e si ripete la prova.
 
 ## Input e prerequisiti
 
@@ -31,9 +41,12 @@ scrivono.
 
 1. L'owner installa l'app con il tester e gli fa leggere la pagina iniziale (cosa fa, dove restano i dati, cosa non
    scrivere, il backup cifrato e il codice di recupero).
-2. Il tester la usa come vuole: note, promemoria, lista della spesa, spuntando quello che compra.
-3. Dopo 14 giorni il tester compila il questionario (sotto). Le risposte sono numeri e scelte, mai il testo delle note.
-4. L'owner riporta le risposte, senza nomi, in `docs/experiments/cl-01/` e chiude l'issue.
+2. Insieme, sul telefono del tester: copiare un messaggio di WhatsApp e portarlo in Regìa con **Incolla**; guardare se
+   WhatsApp offre anche "Condividi" per un messaggio di testo, e annotarlo; impostare un promemoria a 5 minuti, chiudere
+   l'app e controllare che arrivi.
+3. Il tester la usa come vuole: note, promemoria, lista della spesa, spuntando quello che compra.
+4. Dopo 14 giorni il tester compila il questionario (sotto). Le risposte sono numeri e scelte, mai il testo delle note.
+5. L'owner riporta le risposte, senza nomi, in `docs/experiments/cl-01/` e chiude l'issue.
 
 ## Questionario (anonimo)
 
@@ -41,6 +54,7 @@ scrivono.
 |---|---|
 | Giorni in cui hai usato l'app | 0-14 |
 | Note scritte (circa) | numero |
+| Su 10 date o persone proposte, quante erano giuste senza correggerle? | 0-10 |
 | Liste della spesa riconosciute bene / da correggere / non riconosciute | tre numeri |
 | Proposte "Potrebbe servirti" ricevute / accettate / scartate | tre numeri |
 | Le proposte erano utili? | 1-5 |
@@ -50,6 +64,7 @@ scrivono.
 | Sapevi che una nota inviata esce dalla cifratura di Regìa? | sì / no |
 | Crash o messaggi d'errore (descritti senza contenuto) | testo breve |
 | La pagina iniziale era chiara su dati e limiti? | 1-5 |
+| Ti dispiacerebbe se da domani non potessi più usarla? | sì / no |
 | Cosa ti è mancato di più? | testo breve, senza dati personali |
 
 ## Limiti noti
@@ -60,7 +75,7 @@ scrivono.
 
 ## Criteri di accettazione
 
-- [ ] Almeno 3 tester hanno compilato il questionario
+- [ ] Il tester ha compilato il questionario e il risultato è confrontato con la tabella delle soglie
 - [ ] Nessun dato personale nel repo, nelle issue o nei messaggi di feedback
 - [ ] Ogni crash, promemoria perso o proposta confusa è un'issue, descritta senza contenuto
 - [ ] Il risultato aggiorna R-20, R-21 e R-22 nel [registro dei rischi](../../risk-register.md)
