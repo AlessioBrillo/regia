@@ -247,6 +247,16 @@ another app fills the capture field and is never stored without the person; a no
 share sheet, which leaves Regìa's encryption and says so. After this increment no new features until one person has used
 the app for 14 days. The relay goes to an EU VPS; the price is decided after the trial.
 
+## MVP-10 (2026-12-24): from a message to a thing done
+
+A probe of 26 synthetic family sentences found confident wrong times and lost dates, so understanding comes before the
+first tester. Until one person has used the app for 14 days, only work on this promise proceeds: reading messages, the
+measure of cloud models on synthetic sentences ([rules](experiments/ai-01/rules-messages-v1.md)), and the family relay
+online. Everything else is frozen and no outside family joins. An incomplete date is proposed and says what Regìa
+chose. Cloud AI, if a model passes the measure, reads one text at a time after the person agrees, with processing in
+the EU, and only after the privacy review. A family can be deleted from the relay by who manages it, and is deleted
+after 12 months without access.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced

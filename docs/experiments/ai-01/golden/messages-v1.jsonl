@@ -1,0 +1,80 @@
+{"id": "M-T01", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Festa di Luca sabato dalle 16 alle 19", "parts": [{"day": "2026-11-21", "time": "16:00"}]}
+{"id": "M-T02", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Riunione genitori giovedì ore 17", "parts": [{"day": "2026-11-19", "time": "17:00"}]}
+{"id": "M-T03", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Riunione giovedì alle ore 17", "parts": [{"day": "2026-11-19", "time": "17:00"}]}
+{"id": "M-T04", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Riunione giovedì alle 17.30", "parts": [{"day": "2026-11-19", "time": "17:30"}]}
+{"id": "M-T05", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Dentista venerdì verso le 18", "parts": [{"day": "2026-11-20", "time": "18:00"}]}
+{"id": "M-T06", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Puoi prendere Luca domani alle 17?", "parts": [{"day": "2026-11-17", "time": "17:00"}]}
+{"id": "M-T07", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Ciao! Domani riesci a portare Anna in piscina alle 18?", "parts": [{"day": "2026-11-17", "time": "18:00"}]}
+{"id": "M-T08", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Pagare la bolletta entro il 15 gennaio", "parts": [{"day": "2027-01-15"}]}
+{"id": "M-T09", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Pagare la bolletta della luce il 15 gennaio", "parts": [{"day": "2027-01-15"}]}
+{"id": "M-T10", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Bolletta del gas scade il 20 dicembre", "parts": [{"day": "2026-12-20"}]}
+{"id": "M-T11", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Dentista il 15 alle 10", "parts": [{"chosen": "month", "day": "2026-12-15", "time": "10:00"}]}
+{"id": "M-T12", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Dentista il 15/1 alle 10", "parts": [{"day": "2027-01-15", "time": "10:00"}]}
+{"id": "M-T13", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Dentista 15/01/2027 alle 10", "parts": [{"day": "2027-01-15", "time": "10:00"}]}
+{"id": "M-T14", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Chiamare la nonna alle 18", "parts": [{"chosen": "day", "day": "2026-11-16", "time": "18:00"}]}
+{"id": "M-T15", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Portare Anna a calcetto giovedì alle 5", "parts": [{"ask": true, "day": "2026-11-19"}]}
+{"id": "M-T16", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Ritirare le medicine domani", "parts": [{"day": "2026-11-17"}]}
+{"id": "M-T17", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Visita di controllo martedì 15 dicembre alle 9:30", "parts": [{"day": "2026-12-15", "time": "09:30"}]}
+{"id": "M-T18", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "La gita è venerdì, portare 12 euro entro giovedì", "parts": [{"day": "2026-11-20"}, {"day": "2026-11-19"}]}
+{"id": "M-T19", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Domani niente scuola", "parts": [{"day": "2026-11-17"}]}
+{"id": "M-T20", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Domani mattina portare la macchina dal meccanico", "parts": [{"day": "2026-11-17"}]}
+{"id": "M-T21", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Chiamare l'idraulico la prossima settimana", "parts": [{"ask": true}]}
+{"id": "M-T22", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Colloquio con la maestra il 18 dicembre alle 16:45", "parts": [{"day": "2026-12-18", "time": "16:45"}]}
+{"id": "M-T23", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Prendere Luca a scuola alle 16 e portarlo a nuoto alle 17 domani", "parts": [{"ask": true, "day": "2026-11-17"}]}
+{"id": "M-T24", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Compra il latte e chiama la nonna domani alle 18", "parts": [{"items": ["latte"]}, {"day": "2026-11-17", "time": "18:00"}]}
+{"id": "M-T25", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Domani dentista alle 9 e riunione alle 15", "parts": [{"ask": true, "day": "2026-11-17"}]}
+{"id": "M-T26", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Ricordati di annullare l'abbonamento entro fine mese", "parts": [{"day": "2026-11-30"}]}
+{"id": "M-T27", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Domani la maestra chiede di portare i colori a dita", "parts": [{"day": "2026-11-17"}]}
+{"id": "M-T28", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Ragazzi, cena sabato alle 8 da noi?", "parts": [{"day": "2026-11-21", "time": "20:00"}]}
+{"id": "M-T29", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Promemoria: giovedì 19 novembre uscita didattica, ritrovo ore 8:15 davanti a scuola", "parts": [{"day": "2026-11-19", "time": "08:15"}]}
+{"id": "M-T30", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Vaccino del cane il 3 alle 15", "parts": [{"chosen": "month", "day": "2026-12-03", "time": "15:00"}]}
+{"id": "M-T31", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Stasera passo io a prendere le pizze alle 19 e 30", "parts": [{"day": "2026-11-16", "time": "19:30"}]}
+{"id": "M-T32", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Mi ricordi di spostare la macchina entro mezzogiorno?", "parts": [{"chosen": "day", "day": "2026-11-16", "time": "12:00"}]}
+{"id": "M-T33", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Il corso di nuoto inizia lunedì alle 17 e finisce alle 18", "parts": [{"day": "2026-11-23", "time": "17:00"}]}
+{"id": "M-T34", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Compra le uova e il lievito, domani facciamo la torta", "parts": [{"items": ["uova", "lievito"]}, {"day": "2026-11-17"}]}
+{"id": "M-T35", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Buongiorno, la riunione di classe è spostata a mercoledì h 18", "parts": [{"day": "2026-11-18", "time": "18:00"}]}
+{"id": "M-T36", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Grazie mille a tutti!", "parts": [{}]}
+{"id": "M-T37", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Ritirare la pagella dal 2 dicembre", "parts": [{"day": "2026-12-02"}]}
+{"id": "M-T38", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Puoi comprare il pane?", "parts": [{"items": ["pane"]}]}
+{"id": "M-T39", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Portare fuori il cane tra mezz'ora", "parts": [{"day": "2026-11-16", "time": "09:30"}]}
+{"id": "M-T40", "set": "tune", "now": "2026-11-16T09:00:00+01:00", "input": "Colloqui: martedì dalle 14.30 alle 17.30 in aula 3", "parts": [{"day": "2026-11-17", "time": "14:30"}]}
+{"id": "M-H01", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Allenamento mercoledì dalle 17:30 alle 19", "parts": [{"day": "2026-11-18", "time": "17:30"}]}
+{"id": "M-H02", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Compleanno di Sofia domenica ore 15.30", "parts": [{"day": "2026-11-22", "time": "15:30"}]}
+{"id": "M-H03", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Riesci a ritirare il pacco domani prima delle 19?", "parts": [{"day": "2026-11-17", "time": "19:00"}]}
+{"id": "M-H04", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Assemblea condominiale martedì 24 novembre alle ore 20:30", "parts": [{"day": "2026-11-24", "time": "20:30"}]}
+{"id": "M-H05", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Rata della mensa da pagare entro il 30 novembre", "parts": [{"day": "2026-11-30"}]}
+{"id": "M-H06", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Il bollo dell'auto scade il 31 gennaio", "parts": [{"day": "2027-01-31"}]}
+{"id": "M-H07", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Visita oculistica il 27 alle 11.20", "parts": [{"chosen": "month", "day": "2026-11-27", "time": "11:20"}]}
+{"id": "M-H08", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Chiamare il pediatra alle 14", "parts": [{"chosen": "day", "day": "2026-11-16", "time": "14:00"}]}
+{"id": "M-H09", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Saggio di danza il 12/12 alle 18", "parts": [{"day": "2026-12-12", "time": "18:00"}]}
+{"id": "M-H10", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Domani sciopero dei mezzi", "parts": [{"day": "2026-11-17"}]}
+{"id": "M-H11", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Prendere i bambini venerdì alle 4", "parts": [{"ask": true, "day": "2026-11-20"}]}
+{"id": "M-H12", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Cena dai nonni sabato alle 8 e mezza", "parts": [{"day": "2026-11-21", "time": "20:30"}]}
+{"id": "M-H13", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Ciao a tutti, la partita di domenica è alle 10:45 al campo vecchio", "parts": [{"day": "2026-11-22", "time": "10:45"}]}
+{"id": "M-H14", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Ricordati il certificato per la palestra entro venerdì", "parts": [{"day": "2026-11-20"}]}
+{"id": "M-H15", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Domani alle 8 portare la merenda e alle 13 prendere Giulia", "parts": [{"ask": true, "day": "2026-11-17"}]}
+{"id": "M-H16", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Comprare i pannolini e telefonare all'asilo domani mattina", "parts": [{"items": ["pannolini"]}, {"day": "2026-11-17"}]}
+{"id": "M-H17", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Chi porta Marco a basket giovedì alle 18?", "parts": [{"day": "2026-11-19", "time": "18:00"}]}
+{"id": "M-H18", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Compra pane, prosciutto e mozzarella per sabato", "parts": [{"items": ["pane", "prosciutto", "mozzarella"], "day": "2026-11-21"}]}
+{"id": "M-H19", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Revisione della macchina lunedì 30 alle 9", "parts": [{"chosen": "month", "day": "2026-11-30", "time": "09:00"}]}
+{"id": "M-H20", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Fra due giorni scade l'abbonamento del treno", "parts": [{"day": "2026-11-18"}]}
+{"id": "M-H21", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Appuntamento dal parrucchiere sabato h 10", "parts": [{"day": "2026-11-21", "time": "10:00"}]}
+{"id": "M-H22", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Grazie, ci vediamo domani!", "parts": [{"day": "2026-11-17"}]}
+{"id": "M-H23", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Riunione online stasera alle 21", "parts": [{"day": "2026-11-16", "time": "21:00"}]}
+{"id": "M-H24", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "La festa della scuola è sabato 19 dicembre dalle 10 alle 13", "parts": [{"day": "2026-12-19", "time": "10:00"}]}
+{"id": "M-H25", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Lavatrice da far partire alle 22", "parts": [{"chosen": "day", "day": "2026-11-16", "time": "22:00"}]}
+{"id": "M-H26", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Restituire i libri in biblioteca entro dopodomani", "parts": [{"day": "2026-11-18"}]}
+{"id": "M-H27", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Ti ricordi di pagare la palestra?", "parts": [{}]}
+{"id": "M-H28", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Domani pomeriggio alle 3 viene l'elettricista", "parts": [{"day": "2026-11-17", "time": "15:00"}]}
+{"id": "M-H29", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Lezione di chitarra spostata da martedì a giovedì alle 17", "parts": [{"day": "2026-11-19", "time": "17:00"}]}
+{"id": "M-H30", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Prenotare il campeggio entro fine gennaio", "parts": [{"day": "2027-01-31"}]}
+{"id": "M-H31", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Gita al museo il 4 dicembre, partenza alle 7.45", "parts": [{"day": "2026-12-04", "time": "07:45"}]}
+{"id": "M-H32", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Perfetto, allora a dopo", "parts": [{}]}
+{"id": "M-H33", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Luca ha tennis domani alle 16, poi passiamo dalla nonna", "parts": [{"day": "2026-11-17", "time": "16:00"}, {}]}
+{"id": "M-H34", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Aggiungi latte e biscotti alla spesa", "parts": [{"items": ["latte", "biscotti"]}]}
+{"id": "M-H35", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Passare in farmacia prima delle 12:30", "parts": [{"chosen": "day", "day": "2026-11-16", "time": "12:30"}]}
+{"id": "M-H36", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Riunione genitori mercoledì 2 dicembre ore 17:00 aula magna", "parts": [{"day": "2026-12-02", "time": "17:00"}]}
+{"id": "M-H37", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Consegna dei moduli entro e non oltre il 10 dicembre", "parts": [{"day": "2026-12-10"}]}
+{"id": "M-H38", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Tra una settimana controllo dal dentista alle 9.15", "parts": [{"day": "2026-11-23", "time": "09:15"}]}
+{"id": "M-H39", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Ricordare a papà di chiudere il garage stasera", "parts": [{"day": "2026-11-16"}]}
+{"id": "M-H40", "set": "held", "now": "2026-11-16T09:00:00+01:00", "input": "Domani pranzo da zia Rosa alle 13", "parts": [{"day": "2026-11-17", "time": "13:00"}]}
