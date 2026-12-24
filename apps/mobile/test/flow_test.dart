@@ -26,6 +26,7 @@ class FakeCore {
 
   /// The family, or null without one; what the next sync brings.
   Map<String, Object?>? family;
+  bool refuseKey = false;
   var added = <Map<String, Object?>>[];
   var closed = <Map<String, Object?>>[];
   final assigned = <String>[];
@@ -255,6 +256,10 @@ class FakeCore {
         skipped.add(r['key'] as String);
       case 'family':
         ok = family;
+      case 'create_family' when refuseKey:
+        return jsonEncode({
+          'error': {'kind': 'removed', 'message': ''},
+        });
       case 'create_family':
         family = familyOf(['${r['name']}']);
       case 'delete_family':
@@ -760,6 +765,82 @@ void main() {
     await say(tester, 'Calcetto giovedì alle 5');
     expect(find.textContaining('11 dic: a che ora?'), findsOneWidget);
     expect(Proposal('ask', day: DateTime(2025, 12, 11)).hint?.hour, 9);
+  });
+
+  test('a reminder still on its way is not cancelled by a new plan', () {
+    final now = DateTime(2025, 12, 16, 12);
+    Note n(DateTime due, [Repeat? r]) => Note(
+      id: 'a',
+      text: 'a',
+      due: due,
+      dueConfirmed: true,
+      notificationId: 7,
+      repeat: r,
+    );
+    // Due a minute ago, delivered late by the system: the app opens or syncs meanwhile.
+    final late = n(DateTime(2025, 12, 16, 11, 59));
+    final id = occasionId(late, late.due!);
+    expect(plan([late], [id], now).cancel, isEmpty);
+    expect(plan([late], [id], now).schedule, isEmpty);
+    // Moved, done or deleted: the old time is stale.
+    expect(plan([n(DateTime(2025, 12, 16, 18))], [id], now).cancel, [id]);
+    expect(plan([], [id], now).cancel, [id]);
+
+    // Today's turn of a series nobody has ticked for days is on its way; the next three are planned beside it.
+    final daily = n(
+      DateTime(2025, 12, 10, 11, 59),
+      Repeat(1, 'day', DateTime(2025, 12, 10, 11, 59)),
+    );
+    final today = occasionId(daily, DateTime(2025, 12, 16, 11, 59));
+    final again = plan([daily], [today], now);
+    expect(again.cancel, isEmpty);
+    expect(again.schedule.map((s) => s.$2.day), [17, 18, 19]);
+    expect(again.schedule.map((s) => s.$1), isNot(contains(today)));
+  });
+
+  testWidgets('who has reminders is told when they may ring late', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    var allowed = false;
+    await tester.pumpWidget(
+      RegiaApp(
+        regia: Regia(core.call, clock: () => core.now),
+        sync: (due, [_]) async {},
+        exactAllowed: () async => allowed,
+        allowExact: () async => allowed = true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final warning = find.text('I promemoria possono arrivare in ritardo');
+    expect(warning, findsNothing, reason: 'nothing to remind yet');
+    await say(tester, 'Chiamare il dentista domani alle 10');
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(warning, findsOneWidget);
+    await tester.tap(warning);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(warning, findsNothing);
+  });
+
+  testWidgets('a wrong key is said, and nothing has to be typed again', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))..refuseKey = true;
+    await pumpApp(tester, core);
+    await tester.tap(find.text('Famiglia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crea la famiglia'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), 'chiave-lunga');
+    await tester.tap(find.text('Crea'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('non è quella del server'), findsOneWidget);
+    await tester.tap(find.text('Crea la famiglia'));
+    await tester.pumpAndSettle();
+    expect(find.text('chiave-lunga'), findsOneWidget);
   });
 
   test('a day without a time is proposed at 9, never in the past', () {

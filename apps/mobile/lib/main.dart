@@ -32,14 +32,16 @@ Future<void> main() async {
   } on RegiaError catch (e) {
     startError = describe(e);
   }
+  // A marker next to the core's directory, not inside it: the core owns what is in there.
+  final seen = File('${dir.path}/onboarded');
+  final first = !seen.existsSync();
   final reminders = Reminders();
   try {
-    await reminders.init(onAction: onReminderAction);
+    // The first time the welcome page explains the permission before Android asks for it.
+    await reminders.init(ask: !first, onAction: onReminderAction);
   } on Object {
     // Notifications unavailable: notes still work, and every sync reports what it could not schedule.
   }
-  // A marker next to the core's directory, not inside it: the core owns what is in there.
-  final seen = File('${dir.path}/onboarded');
   runApp(
     RegiaApp(
       regia: regia,
@@ -50,8 +52,13 @@ Future<void> main() async {
       share: Platform.isAndroid ? nativeShare() : null,
       planSync: (inFamily) => planBackgroundSync(inFamily: inFamily),
       startError: startError,
-      showOnboarding: !seen.existsSync(),
-      onOnboarded: () => seen.writeAsStringSync('1'),
+      exactAllowed: reminders.exactAllowed,
+      allowExact: () => reminders.askExact(again: true),
+      showOnboarding: first,
+      onOnboarded: () {
+        seen.writeAsStringSync('1');
+        reminders.askNotifications().ignore();
+      },
     ),
   );
 }

@@ -1,9 +1,7 @@
 {
   "0": "Slice and Fingerprint Tests",
-  "2": "Act and Reminders Example",
   "3": "Mobile FFI Dart Bindings",
   "8": "Provenance and Sources",
-  "9": "Audit Events",
   "10": "R0 Deterministic Rules",
   "12": "DAT-01 Membership and Migration",
   "13": "DAT-01 Sync Scenarios",
@@ -25,7 +23,6 @@
   "55": "POL-01 Latency and Requests",
   "64": "POL-01 Oracle Tests",
   "65": "Reminder Tests",
-  "66": "Domain Slice Tests",
   "81": "Dependabot Config",
   "82": "Human Task Issue Template",
   "83": "PR Title Workflow",

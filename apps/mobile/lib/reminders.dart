@@ -34,6 +34,47 @@ List<DateTime> occasions(Note n, DateTime now) {
   return times;
 }
 
+/// How late the system may still deliver: without the exact-alarm permission, or on a sleeping phone, a reminder that
+/// is due can be on its way. It must not be cancelled as if it were stale.
+const _onItsWay = Duration(days: 1);
+
+/// One id for each time of each note, so that planning the next times never replaces one that has yet to ring.
+int occasionId(Note n, DateTime at) {
+  final id =
+      (n.notificationId + at.millisecondsSinceEpoch ~/ 60000) & 0x7fffffff;
+  return id == Reminders.nudgeId ? 1 : id;
+}
+
+/// What to do with the [pending] notifications so that the system has exactly what [due] asks for: which to cancel
+/// and which times to schedule. A time just passed is neither: if it is still pending, it is about to ring.
+({List<int> cancel, List<(int, DateTime, Note)> schedule}) plan(
+  List<Note> due,
+  Iterable<int> pending,
+  DateTime now,
+) {
+  final keep = <int>{};
+  for (final n in due) {
+    final from = now.subtract(_onItsWay);
+    var at = n.due!.toLocal();
+    if (at.isBefore(from) && n.repeat != null) at = n.repeat!.after(from);
+    while (!at.isAfter(now)) {
+      if (!at.isBefore(from)) keep.add(occasionId(n, at));
+      if (n.repeat == null) break;
+      at = n.repeat!.after(at);
+    }
+  }
+  return (
+    cancel: [
+      for (final id in pending)
+        if (!keep.contains(id)) id,
+    ],
+    schedule: [
+      for (final n in due)
+        for (final at in occasions(n, now)) (occasionId(n, at), at, n),
+    ],
+  );
+}
+
 /// The buttons of a reminder. They work with the app closed; the note id travels as the notification's payload.
 const doneAction = 'done';
 const laterAction = 'later';
@@ -111,7 +152,7 @@ class Reminders {
       ),
       onDidReceiveBackgroundNotificationResponse: onAction,
     );
-    if (ask) await _android?.requestNotificationsPermission();
+    if (ask) await askNotifications();
   }
 
   /// Shows [body] now, under [id] so that a newer notice replaces the older one of the same kind.
@@ -122,10 +163,20 @@ class Reminders {
     notificationDetails: _noticeDetails,
   );
 
+  /// Whether reminders ring at their minute; without the permission they may be late by up to an hour.
+  Future<bool> exactAllowed() async =>
+      await _android?.canScheduleExactNotifications() ?? true;
+
+  /// Asks for the notification permission (a system dialog, shown once by Android).
+  Future<void> askNotifications() async {
+    await _android?.requestNotificationsPermission();
+  }
+
   /// Asks for exact alarms at most once per app start, and only when the person has just confirmed a reminder:
   /// on Android 14 the request opens system settings, and inexact alarms still deliver.
-  Future<void> askExact() async {
-    if (_askedExact) return;
+  /// [again]: the person tapped the warning, so the page opens whatever was asked before.
+  Future<void> askExact({bool again = false}) async {
+    if (_askedExact && !again) return;
     _askedExact = true;
     if (await _android?.canScheduleExactNotifications() == false) {
       await _android?.requestExactAlarmsPermission();
@@ -139,29 +190,28 @@ class Reminders {
 
   Future<void> _sync(List<Note> due, Nudge? nudge) async {
     // Without the exact-alarm permission Android gives a reminder a window of up to an hour.
-    final exact = await _android?.canScheduleExactNotifications() ?? true;
-    // Pending only: a reminder already on screen stays until the person dismisses it.
-    await _plugin.cancelAllPendingNotifications();
+    final exact = await exactAllowed();
+    final pending = await _plugin.pendingNotificationRequests();
+    final todo = plan(due, pending.map((p) => p.id), DateTime.now());
+    for (final id in todo.cancel) {
+      await _plugin.cancel(id: id);
+    }
     var failed = 0;
-    for (final n in due) {
-      // A date passed in the meantime is left out: the plugin refuses it, and it must not stop the others.
-      for (final (i, at) in occasions(n, DateTime.now()).indexed) {
-        try {
-          await _plugin.zonedSchedule(
-            // Later times need ids of their own; notes' ids are random, so a neighbour is free in practice.
-            id: (n.notificationId + i) & 0x7fffffff,
-            scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-            notificationDetails: _details,
-            androidScheduleMode: exact
-                ? AndroidScheduleMode.exactAllowWhileIdle
-                : AndroidScheduleMode.inexactAllowWhileIdle,
-            title: 'Regìa',
-            body: n.text,
-            payload: n.id,
-          );
-        } on Object {
-          failed++;
-        }
+    for (final (id, at, n) in todo.schedule) {
+      try {
+        await _plugin.zonedSchedule(
+          id: id,
+          scheduledDate: tz.TZDateTime.from(at, tz.UTC),
+          notificationDetails: _details,
+          androidScheduleMode: exact
+              ? AndroidScheduleMode.exactAllowWhileIdle
+              : AndroidScheduleMode.inexactAllowWhileIdle,
+          title: 'Regìa',
+          body: n.text,
+          payload: n.id,
+        );
+      } on Object {
+        failed++;
       }
     }
     if (nudge != null && nudge.at.isAfter(DateTime.now())) {

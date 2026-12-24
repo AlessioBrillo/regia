@@ -39,6 +39,9 @@ class _FamilyTabState extends State<FamilyTab> {
   List<Joiner> _pending = [];
   bool _busy = false;
 
+  /// What was typed in a form that failed, by its title: nobody types a long key twice.
+  final _typed = <String, List<String>>{};
+
   Regia get _regia => widget.regia;
 
   /// One network action at a time; true when it succeeded.
@@ -60,7 +63,7 @@ class _FamilyTabState extends State<FamilyTab> {
     List<String> labels,
     String confirm,
   ) {
-    final values = List.filled(labels.length, '');
+    final values = _typed[title] ??= List.filled(labels.length, '');
     return showDialog<List<String>>(
       context: context,
       builder: (context) => AlertDialog(
@@ -71,7 +74,8 @@ class _FamilyTabState extends State<FamilyTab> {
             children: [
               Text(note),
               for (var i = 0; i < labels.length; i++)
-                TextField(
+                TextFormField(
+                  initialValue: values[i],
                   decoration: InputDecoration(labelText: labels[i]),
                   autocorrect: false,
                   onChanged: (v) => values[i] = v,
@@ -93,6 +97,15 @@ class _FamilyTabState extends State<FamilyTab> {
     );
   }
 
+  /// The relay answers a wrong key and a used invite as it answers a removed phone: here it can only be [kind].
+  Future<void> _refused(String kind, Future<void> action) async {
+    try {
+      await action;
+    } on RegiaError catch (e) {
+      throw e.kind == 'removed' ? RegiaError(kind, e.message) : e;
+    }
+  }
+
   Future<void> _create() async {
     final v = await _ask('Crea la famiglia', _shared, [
       'Indirizzo del server (https://…)',
@@ -100,7 +113,10 @@ class _FamilyTabState extends State<FamilyTab> {
       'Il tuo nome',
     ], 'Crea');
     if (v == null) return;
-    if (await _run(() => _regia.createFamily(v[0], v[1], v[2]))) {
+    if (await _run(
+      () => _refused('wrong_key', _regia.createFamily(v[0], v[1], v[2])),
+    )) {
+      _typed.clear();
       await widget.onChanged();
     }
   }
@@ -110,7 +126,10 @@ class _FamilyTabState extends State<FamilyTab> {
       'Incolla il codice di invito',
     ], 'Entra');
     if (v == null) return;
-    if (await _run(() => _regia.joinFamily(v[0]))) await widget.onChanged();
+    if (await _run(() => _refused('used_invite', _regia.joinFamily(v[0])))) {
+      _typed.clear();
+      await widget.onChanged();
+    }
   }
 
   Future<void> _invite() async {
@@ -285,12 +304,31 @@ class _FamilyTabState extends State<FamilyTab> {
               child: const Text('Vedi chi chiede di entrare'),
             ),
             for (final j in _pending)
-              ListTile(
-                leading: const Icon(Icons.hourglass_top),
-                title: Text('Richiesta con codice ${j.code}'),
-                trailing: FilledButton.tonal(
-                  onPressed: () => _approve(j),
-                  child: const Text('Controlla e approva'),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.hourglass_top),
+                      title: const Text('Chiede di entrare. Codice:'),
+                      // On one line: it is read aloud and compared.
+                      subtitle: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          j.code,
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
+                      ),
+                    ),
+                    OverflowBar(
+                      children: [
+                        FilledButton.tonal(
+                          onPressed: () => _approve(j),
+                          child: const Text('Controlla e approva'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
           ],
