@@ -13,3 +13,5 @@ cose = "cose"
 proposte = "proposte"
 # Italian UI strings of the MVP-7 app.
 frase = "frase"
+# Italian UI strings of the MVP-9 app.
+diagnosi = "diagnosi"

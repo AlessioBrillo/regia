@@ -955,7 +955,10 @@ void main() {
     );
     expect(find.text('Benvenuto in Regìa'), findsOneWidget);
     expect(find.textContaining('backup cifrato'), findsOneWidget);
-    expect(find.textContaining('salute, minori'), findsOneWidget);
+    expect(
+      find.textContaining('Non scrivere referti o diagnosi'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Inizia'));
     await tester.pumpAndSettle();

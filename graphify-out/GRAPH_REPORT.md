@@ -1,7 +1,7 @@
 # Graph Report - regia  (2026-12-24)
 
 ## Corpus Check
-- 271 files · ~187,418 words
+- 271 files · ~187,798 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 61 file(s) not represented in the graph (top: (none) 15, .xml 8, .jsonl 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 414,020 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1e09141d`
+- Built from commit: `eba33486`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -174,33 +174,33 @@
 ## Surprising Connections (you probably didn't know these)
 - `golden_scripts_match_the_frozen_rules()` --calls--> `count()`  [INFERRED]
   spikes/vox01/tests/scoring.rs → backend/relay/src/lib.rs
-- `score()` --calls--> `fail()`  [INFERRED]
-  spikes/ai01/src/score.rs → apps/mobile/rust/src/lib.rs
-- `backup()` --calls--> `kind()`  [INFERRED]
-  apps/mobile/rust/src/lib.rs → core/app/tests/backup.rs
 - `run()` --references--> `Timestamp`  [INFERRED]
   spikes/ai01/examples/extract.rs → core/domain/src/entity.rs
 - `app()` --calls--> `secret_hash()`  [INFERRED]
+  backend/relay/src/lib.rs → core/share/src/invite.rs
+- `create()` --calls--> `random_secret()`  [INFERRED]
+  backend/relay/src/lib.rs → core/share/src/invite.rs
+- `join()` --calls--> `random_secret()`  [INFERRED]
   backend/relay/src/lib.rs → core/share/src/invite.rs
 
 ## Import Cycles
 - 1-file cycle: `spikes/ai01/tests/common/mod.rs -> spikes/ai01/tests/common/mod.rs`
 - 1-file cycle: `core/assist/src/normalise.rs -> core/assist/src/normalise.rs`
-- 2-file cycle: `core/app/src/backup.rs -> core/app/src/lib.rs -> core/app/src/backup.rs`
-- 2-file cycle: `core/app/src/family.rs -> core/app/src/lib.rs -> core/app/src/family.rs`
-- 2-file cycle: `core/domain/src/audit.rs -> core/domain/src/lib.rs -> core/domain/src/audit.rs`
-- 2-file cycle: `core/domain/src/envelope.rs -> core/domain/src/lib.rs -> core/domain/src/envelope.rs`
-- 2-file cycle: `core/share/src/lib.rs -> core/share/src/wire.rs -> core/share/src/lib.rs`
 - 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/object.rs -> core/domain/src/lib.rs`
 - 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/provenance.rs -> core/domain/src/lib.rs`
 - 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/view.rs -> core/domain/src/lib.rs`
 - 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/visibility.rs -> core/domain/src/lib.rs`
 - 2-file cycle: `core/domain/src/lib.rs -> core/domain/src/reminder.rs -> core/domain/src/lib.rs`
 - 2-file cycle: `core/domain/src/fingerprint.rs -> core/domain/src/lib.rs -> core/domain/src/fingerprint.rs`
-- 2-file cycle: `core/share/src/keys.rs -> core/share/src/lib.rs -> core/share/src/keys.rs`
+- 2-file cycle: `core/domain/src/envelope.rs -> core/domain/src/lib.rs -> core/domain/src/envelope.rs`
+- 2-file cycle: `core/app/src/family.rs -> core/app/src/lib.rs -> core/app/src/family.rs`
+- 2-file cycle: `core/domain/src/audit.rs -> core/domain/src/lib.rs -> core/domain/src/audit.rs`
+- 2-file cycle: `core/app/src/backup.rs -> core/app/src/lib.rs -> core/app/src/backup.rs`
 - 2-file cycle: `core/domain/src/id.rs -> core/domain/src/lib.rs -> core/domain/src/id.rs`
-- 2-file cycle: `core/share/src/client.rs -> core/share/src/lib.rs -> core/share/src/client.rs`
 - 2-file cycle: `core/share/src/invite.rs -> core/share/src/lib.rs -> core/share/src/invite.rs`
+- 2-file cycle: `core/share/src/lib.rs -> core/share/src/wire.rs -> core/share/src/lib.rs`
+- 2-file cycle: `core/share/src/client.rs -> core/share/src/lib.rs -> core/share/src/client.rs`
+- 2-file cycle: `core/share/src/keys.rs -> core/share/src/lib.rs -> core/share/src/keys.rs`
 - 2-file cycle: `core/domain/src/label.rs -> core/domain/src/lib.rs -> core/domain/src/label.rs`
 - 3-file cycle: `core/domain/src/lib.rs -> core/domain/src/object.rs -> core/domain/src/provenance.rs -> core/domain/src/lib.rs`
 - 3-file cycle: `core/domain/src/lib.rs -> core/domain/src/object.rs -> core/domain/src/visibility.rs -> core/domain/src/lib.rs`
@@ -745,7 +745,7 @@ Cohesion: 0.18
 Nodes (10): after, agenda, day, _days, describe, groups, l, _months (+2 more)
 
 ## Knowledge Gaps
-- **689 isolated node(s):** `example`, `regia`, `places`, `backupFiles`, `_input` (+684 more)
+- **689 isolated node(s):** `onDone`, `build`, `FakeCore`, `now`, `notes` (+684 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1206 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **19 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -753,16 +753,16 @@ Nodes (10): after, agenda, day, _days, describe, groups, l, _months (+2 more)
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Timestamp` connect `Timestamp` to `Slice and Fingerprint Tests`, `Act and Reminders Example`, `Audit Events`, `envelope.rs`, `synthetic/verify.rs`, `Gen`, `AppError`, `Workflow`, `App`, `slice_check.rs`, `Workflow Tests`, `Timestamp`, `src/family.rs`, `inspect.rs`, `extract.rs`, `Reminder Tests`, `Domain Slice Tests`, `app/src/lib.rs`, `share/src/wire.rs`, `TransitionContext`, `examples/capture.rs`, `src/reminder.rs`, `tests/family.rs`, `idempotency.rs`, `wfe01/tests/cases.rs`, `reminders.rs`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._
 - **Are the 15 inferred relationships involving `Timestamp` (e.g. with `.assign()` and `.share()`) actually correct?**
   _`Timestamp` has 15 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `example`, `regia`, `places` to the rest of the system?**
+- **What connects `onDone`, `build`, `FakeCore` to the rest of the system?**
   _689 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `relay/src/lib.rs` be split into smaller, more focused modules?**
   _Cohesion score 0.07515734912995187 - nodes in this community are weakly interconnected._
-- **Why does `Collaborator handbook` connect `Collaborator Handbook and Tasks` to `Architecture Decision Records index`, `POL-01 Results`, `Project Principles and Contributing`, `Regìa roadmap`, `Install Regia on Android (tester guide)`, `AI-01 AI gateway, task router and runtime evaluation`?**
-  _High betweenness centrality (0.051) - this node is a cross-community bridge._
+- **Why does `Regìa roadmap` connect `Regìa roadmap` to `Technical Report Vision`, `Architecture Decision Records index`, `Project Principles and Contributing`, `Collaborator Handbook and Tasks`, `CRY-01 results — reduced run for MVP-3 (2026-12-14)`, `AI-01 AI gateway, task router and runtime evaluation`, `Risk register`?**
+  _High betweenness centrality (0.052) - this node is a cross-community bridge._
 - **Should `Act and Reminders Example` be split into smaller, more focused modules?**
   _Cohesion score 0.09988385598141696 - nodes in this community are weakly interconnected._
-- **Why does `Regìa roadmap` connect `Regìa roadmap` to `Technical Report Vision`, `Architecture Decision Records index`, `Project Principles and Contributing`, `Collaborator Handbook and Tasks`, `CRY-01 results — reduced run for MVP-3 (2026-12-14)`, `AI-01 AI gateway, task router and runtime evaluation`, `Risk register`?**
-  _High betweenness centrality (0.049) - this node is a cross-community bridge._
+- **Why does `Relazione tecnica v1.0 (architecture, stack, workflows)` connect `Technical Report Vision` to `Project Principles and Contributing`, `Regìa roadmap`, `Risk register`, `Collaborator Handbook and Tasks`?**
+  _High betweenness centrality (0.047) - this node is a cross-community bridge._

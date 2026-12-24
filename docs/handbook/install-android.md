@@ -10,7 +10,8 @@ Regìa è un'app in prova. Questa pagina spiega come installarla e cosa aspettar
   gestore di password) e salvi un file cifrato dove vuoi. Senza il codice il file non si apre e nessuno può
   recuperarlo. Se cambi telefono: installa Regìa, «Ripristina da un file», inserisci il codice. Famiglia e negozi
   salvati non sono nel backup: si rientra con un nuovo invito e si risalvano i negozi.
-- **Non scrivere** dati su salute, minori, soldi e conti, password o codici, documenti d'identità.
+- Puoi scrivere gli impegni di casa, anche visite, scuola e bollette. **Non scrivere** referti o diagnosi, password,
+  numeri di conto o di carta, documenti d'identità.
 - Serve Android 8 o più recente, a 64 bit.
 
 ## Installazione
@@ -43,8 +44,9 @@ ha invitato: disinstallando perdi note e liste.
   gestisce la famiglia (di persona o al telefono).
 - **Cosa vedono gli altri:** la lista della spesa (anche gli acquisti passati) e i promemoria che assegni a qualcuno.
   Le note restano solo tue.
-- **Quando arriva:** la sincronizzazione avviene con l'app aperta. Aprila, o trascina la lista verso il basso: un
-  promemoria che ti hanno assegnato suona solo dopo che l'app lo ha ricevuto.
+- **Quando arriva:** il telefono sincronizza da solo circa ogni 15 minuti, o più tardi se risparmia batteria. Per
+  averla subito apri l'app o trascina la lista verso il basso: un promemoria che ti hanno assegnato suona solo dopo che
+  il telefono lo ha ricevuto.
 - **Uscire:** chi viene rimosso, o esce, tiene ciò che aveva già ricevuto.
 
 ## Dare un parere

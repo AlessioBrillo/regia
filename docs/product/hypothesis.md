@@ -30,5 +30,6 @@ of data. Untested.
 ## Before any external paying user
 
 G3 restricted pilot, a privacy notice, the store data-safety form, a DPIA, marking of AI-proposed content, an agreement
-with the AI provider, and review by a professional (R-12). The excluded categories stay excluded until a targeted
+with the AI provider, and review by a professional (R-12). What stays excluded (medical reports and diagnoses,
+passwords, account or card numbers, ID documents), and family logistics in any cloud model, stay so until a targeted
 review reopens them (report §11.1).

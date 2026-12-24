@@ -238,6 +238,15 @@ Found: without the "Sveglie e promemoria" permission a reminder has a window of 
 taken away the next reboot lost every reminder until the app was opened. An hourly background job now plans them again.
 Not covered: a real phone (battery savers, makers' limits), the family, places, iOS.
 
+## MVP-9 (2026-12-24): ready for a first real person
+
+Everyday family logistics (visits, school, bills) are admitted on the phone and in the encrypted family circle; medical
+reports and diagnoses, passwords, account or card numbers and identity documents stay excluded, and none of this
+logistics goes to a cloud model before a targeted review. This replaces answer 9 for the MVP app. Text shared from
+another app fills the capture field and is never stored without the person; a note can be sent out through the system
+share sheet, which leaves Regìa's encryption and says so. After this increment no new features until one person has used
+the app for 14 days. The relay goes to an EU VPS; the price is decided after the trial.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced
