@@ -61,7 +61,9 @@ class FakeCore {
           notes.add(note);
           ok = {
             'note': note,
-            'proposal': {'kind': 'nothing'},
+            'proposal': text.contains('venerdì')
+                ? {'kind': 'day', 'day': '2025-12-12', 'evidence': 'venerdì'}
+                : {'kind': 'nothing'},
             'items': ['latte', 'pane'],
           };
           break;
@@ -473,6 +475,46 @@ void main() {
     await tester.tap(find.byIcon(Icons.send));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('something to buy by a day is proposed as a reminder first', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Comprare latte e pane entro venerdì');
+    expect(find.textContaining('Ho letto: «venerdì»'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Promemoria'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(core.shop, isEmpty);
+    expect(core.notes.single['due'], startsWith('2025-12-12T09:00:00'));
+
+    await say(tester, 'Comprare latte e pane entro venerdì');
+    await tester.tap(find.text('Aggiungi alla spesa'));
+    await tester.pumpAndSettle();
+    expect(core.shop, hasLength(2));
+  });
+
+  testWidgets('a part to buy by a day keeps the day, or says it is dropped', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    const text = 'Chiamare Anna domani alle 10, Comprare latte entro venerdì';
+    await say(tester, text);
+    expect(find.textContaining('ora scelta da Regìa'), findsOneWidget);
+    await tester.tap(find.text('Alla spesa'));
+    await tester.pumpAndSettle();
+    expect(find.text('Spesa: latte, pane, senza la data'), findsOneWidget);
+    await tester.tap(find.text('Promemoria'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(core.shop, isEmpty);
+    expect(core.notes.where((n) => n['due_confirmed'] == true), hasLength(2));
+  });
 
   testWidgets('a day without a time reaches the member it names in one tap', (
     tester,

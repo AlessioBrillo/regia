@@ -325,8 +325,18 @@ class _HomePageState extends State<HomePage>
     if (mounted && got.isNotEmpty) await _reviewMany(parts, got);
   }
 
-  String _describe(Captured c, DateTime? due, bool chosen, String person) {
-    if (c.items != null) return 'Spesa: ${c.items!.join(', ')}';
+  /// [list]: the part goes to the shopping list, which keeps no date; what is left out is said.
+  String _describe(
+    Captured c,
+    DateTime? due,
+    bool chosen,
+    String person,
+    bool list,
+  ) {
+    if (list) {
+      final items = 'Spesa: ${c.items!.join(', ')}';
+      return c.proposal.dated ? '$items, senza la data' : items;
+    }
     final who = _forWhom(person);
     if (due == null) {
       return c.proposal.repeats || c.proposal.unit != null
@@ -359,6 +369,11 @@ class _HomePageState extends State<HomePage>
     final due = [for (final (_, c) in shown) c.proposal.moment(_regia.now)];
     final chosen = [for (final (_, c) in shown) c.proposal.timeChosen];
     final person = [for (final (p, _) in shown) p.person ?? ''];
+    // Something to buy by a day is proposed as a reminder: the list would drop the day.
+    final list = [
+      for (var i = 0; i < shown.length; i++)
+        shown[i].$2.items != null && due[i] == null,
+    ];
     final choice = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -392,6 +407,7 @@ class _HomePageState extends State<HomePage>
                               due[i],
                               chosen[i],
                               person[i],
+                              list[i],
                             ),
                           ),
                           trailing: shown[i].$2.items == null
@@ -399,8 +415,16 @@ class _HomePageState extends State<HomePage>
                                   Icons.edit_outlined,
                                   semanticLabel: 'Cambia quando e per chi',
                                 )
+                              : shown[i].$2.proposal.dated
+                              ? TextButton(
+                                  onPressed: () =>
+                                      set(() => list[i] = !list[i]),
+                                  child: Text(
+                                    list[i] ? 'Promemoria' : 'Alla spesa',
+                                  ),
+                                )
                               : null,
-                          onTap: shown[i].$2.items != null
+                          onTap: list[i]
                               ? null
                               : () async {
                                   final at = await _pickDateTime(due[i]);
@@ -442,7 +466,7 @@ class _HomePageState extends State<HomePage>
       final c = shown[i].$2;
       if (!on[i]) {
         await _guard(() => _regia.cancel(c.note.id));
-      } else if (c.items != null) {
+      } else if (list[i]) {
         await _guard(() => _regia.fileToList(c.note.id, c.items!));
       } else if (due[i] != null) {
         await _confirm(
@@ -457,9 +481,12 @@ class _HomePageState extends State<HomePage>
   }
 
   /// "Is this a shopping list?" Items are only filed after the person confirms and may edit them first.
+  /// With a date in the note the reminder comes first, because the list would drop the date.
   /// Returns true when the note became list items.
   Future<bool> _offerList(Captured c) async {
     var edited = c.items!.join('\n');
+    final dated = c.proposal.dated;
+    final evidence = c.proposal.evidence;
     final text = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -476,9 +503,16 @@ class _HomePageState extends State<HomePage>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'È una lista della spesa?',
+                dated
+                    ? 'Promemoria o lista della spesa?'
+                    : 'È una lista della spesa?',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
+              if (dated)
+                Text(
+                  '${evidence == null ? 'C\'è una data' : 'Ho letto: «$evidence»'}. '
+                  'Nella spesa la data non resta.',
+                ),
               const Text('Un articolo per riga: puoi correggere.'),
               const SizedBox(height: 8),
               TextFormField(
@@ -492,16 +526,27 @@ class _HomePageState extends State<HomePage>
               Wrap(
                 alignment: WrapAlignment.end,
                 spacing: 8,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Solo nota'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(context, edited),
-                    child: const Text('Aggiungi alla spesa'),
-                  ),
-                ],
+                children: dated
+                    ? [
+                        OutlinedButton(
+                          onPressed: () => Navigator.pop(context, edited),
+                          child: const Text('Aggiungi alla spesa'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Promemoria'),
+                        ),
+                      ]
+                    : [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('Solo nota'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(context, edited),
+                          child: const Text('Aggiungi alla spesa'),
+                        ),
+                      ],
               ),
             ],
           ),
