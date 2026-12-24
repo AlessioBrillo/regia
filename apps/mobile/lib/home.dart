@@ -378,7 +378,7 @@ class _HomePageState extends State<HomePage>
   String _describe(
     Captured c,
     DateTime? due,
-    bool chosen,
+    String? chosen,
     String person,
     bool list,
   ) {
@@ -394,7 +394,7 @@ class _HomePageState extends State<HomePage>
     }
     final repeat = c.proposal.repeatFrom(due);
     final how = repeat == null ? '' : '${repeat.label}, dal ';
-    return 'Promemoria $how${when(due)}${chosen ? ' (ora scelta da Regìa)' : ''}$who';
+    return 'Promemoria $how${when(due)}${chosen == null ? '' : ' ($chosen)'}$who';
   }
 
   /// " per Marco", or nothing for this phone's person.
@@ -416,7 +416,7 @@ class _HomePageState extends State<HomePage>
     ];
     final on = List<bool>.filled(shown.length, true);
     final due = [for (final (_, c) in shown) c.proposal.moment(_regia.now)];
-    final chosen = [for (final (_, c) in shown) c.proposal.timeChosen];
+    final chosen = [for (final (_, c) in shown) c.proposal.chosen];
     final person = [for (final (p, _) in shown) p.person ?? ''];
     // Something to buy by a day is proposed as a reminder: the list would drop the day.
     final list = [
@@ -476,13 +476,15 @@ class _HomePageState extends State<HomePage>
                           onTap: list[i]
                               ? null
                               : () async {
-                                  final at = await _pickDateTime(due[i]);
+                                  final at = await _pickDateTime(
+                                    due[i] ?? shown[i].$2.proposal.hint,
+                                  );
                                   if (at == null || !mounted) return;
                                   final who = await _who();
                                   if (!context.mounted) return;
                                   set(() {
                                     due[i] = at;
-                                    chosen[i] = false;
+                                    chosen[i] = null;
                                     person[i] = who ?? person[i];
                                   });
                                 },
@@ -650,21 +652,25 @@ class _HomePageState extends State<HomePage>
   Future<void> _review(Captured c, [Part? part]) async {
     final p = c.proposal;
     final at = p.moment(_regia.now);
-    final read = 'Ho letto: «${p.evidence}»';
+    final read = ['Ho letto: «${p.evidence}»', ?p.chosen].join(', ');
     final repeat = at == null ? null : p.repeatFrom(at);
     final (String title, String detail) = switch (p.kind) {
       _ when repeat != null => (
         '${part?.name == null ? 'Ti ricordo' : 'Ricordo a ${part!.name}'} ${repeat.label}, dal ${when(at!)}?',
-        p.timeChosen ? '$read. L\'ora è scelta da Regìa.' : read,
+        read,
       ),
       _ when p.unit != null => ('Si ripete', '$read. Scegli la prima volta.'),
       _ when at != null => (
         part?.name == null
             ? 'Ti ricordo ${when(at)}?'
             : 'Ricordo a ${part!.name} ${when(at)}?',
-        p.timeChosen ? '$read. L\'ora è scelta da Regìa.' : read,
+        read,
       ),
       'day' => ('${day(p.day!)}: a che ora?', read),
+      'ask' when p.day != null => (
+        '${day(p.day!)}: a che ora?',
+        'Il messaggio si può leggere in più modi.',
+      ),
       'ask' when p.repeats => (
         'Si ripete',
         'Scegli la prima volta, poi tocca la nota per dire ogni quanto.',
@@ -722,7 +728,7 @@ class _HomePageState extends State<HomePage>
       case 'confirm':
         await _confirm(c.note.id, at!, person: part?.person, repeat: repeat);
       case 'pick':
-        final due = await _pickDateTime(at ?? p.day);
+        final due = await _pickDateTime(at ?? p.hint);
         // With a proposal on screen, "Cambia" also means someone else may do it.
         final person = at == null ? part?.person : null;
         if (due != null) {

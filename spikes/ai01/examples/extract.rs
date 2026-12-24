@@ -101,12 +101,12 @@ fn review(task: &Task, now: OffsetDateTime) -> Result<Option<OffsetDateTime>, St
             println!("no date in the note ({PIPELINE})");
             return Ok(None);
         }
-        Due::Ask(why) => {
+        Due::Ask { reason: why, .. } => {
             println!("not proposed, the rules would ask: {why} ({PIPELINE})");
             return Ok(None);
         }
-        Due::At { at, evidence } => (at.date(), Some(at.time()), evidence),
-        Due::Day { day, evidence } => (day, None, evidence),
+        Due::At { at, evidence, .. } => (at.date(), Some(at.time()), evidence),
+        Due::Day { day, evidence, .. } => (day, None, evidence),
     };
     println!("evidence: \"{evidence}\" ({PIPELINE})");
     let time = if let Some(t) = time {

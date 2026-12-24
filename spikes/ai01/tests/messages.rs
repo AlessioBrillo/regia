@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 
 use regia_assist::{
-    due::{Due, propose_due},
+    due::{Chosen, Due, propose_due},
     list::propose_items,
     parts::split_parts,
 };
@@ -52,20 +52,27 @@ fn read(text: &str, now: OffsetDateTime) -> Vec<Part> {
     texts
         .into_iter()
         .map(|t| {
-            let (day, time, ask) = match propose_due(t, now) {
-                Due::At { at, .. } => (
+            let (day, time, ask, left_out) = match propose_due(t, now) {
+                Due::At { at, chosen, .. } => (
                     Some(at.date().to_string()),
                     Some(format!("{:02}:{:02}", at.hour(), at.minute())),
                     false,
+                    chosen,
                 ),
-                Due::Day { day, .. } => (Some(day.to_string()), None, false),
-                Due::Ask(_) => (None, None, true),
-                Due::Nothing => (None, None, false),
+                Due::Day { day, chosen, .. } => (Some(day.to_string()), None, false, chosen),
+                Due::Ask { day, .. } => (day.map(|d| d.to_string()), None, true, None),
+                Due::Nothing => (None, None, false, None),
             };
             Part {
                 day,
                 time,
-                chosen: None,
+                chosen: left_out.map(|c| {
+                    match c {
+                        Chosen::Day => "day",
+                        Chosen::Month => "month",
+                    }
+                    .to_owned()
+                }),
                 ask,
                 items: propose_items(t).map(|i| i.items).unwrap_or_default(),
             }
@@ -102,10 +109,10 @@ fn the_message_set_is_sound() {
     }
 }
 
-/// A measurement, printed. Of the held set only the totals are shown, so that nobody tunes the rules on it.
+/// The scores of 2026-12-24 are the floor. Of the held set only the totals are shown, so that nobody tunes on it.
 #[test]
 fn the_rules_on_the_message_set() {
-    for set in ["tune", "held"] {
+    for (set, floor) in [("tune", 40), ("held", 33)] {
         let (mut pass, mut wrong) = (0, 0);
         for c in cases().iter().filter(|c| c.set == set) {
             let got = read(&c.input, OffsetDateTime::parse(&c.now, &Rfc3339).unwrap());
@@ -124,5 +131,7 @@ fn the_rules_on_the_message_set() {
             }
         }
         println!("{set}: {pass}/40 pass, {wrong} confident wrong times");
+        assert_eq!(wrong, 0, "{set}: a wrong time without a doubt");
+        assert!(pass >= floor, "{set}: {pass} is below {floor}");
     }
 }

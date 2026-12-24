@@ -178,7 +178,7 @@ if its app is open, and nothing reminds a person at the shop. This increment rem
 ## MVP-5a (2026-12-21): one sentence, several things
 
 - **Scope:** a sentence such as "domani alle 9 chiamare l'idraulico, compra latte e pane, Marco ritira il pacco venerdì"
-  is read as parts (`parts-1`, rules, on the device): each part is a verbatim stretch of the input and goes through the
+  is read as parts (`parts-1`, now `parts-2`, rules, on the device): each part is a verbatim stretch of the input and goes through the
   existing note flow, and the person confirms them together. A member named in a part is proposed as its assignee.
 - **Unchanged:** no model runtime and no cloud (ADR-008/009 stay `proposed`), no new entity, no change to what leaves
   the phone. A model replaces the rules later behind the same split.

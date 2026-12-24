@@ -96,6 +96,17 @@ class FakeCore {
             'kind': 'ask',
             'reason': 'recurring',
           },
+          _ when text.contains('giovedì alle 5') => {
+            'kind': 'ask',
+            'reason': 'am or pm',
+            'day': '2025-12-11',
+          },
+          _ when text.contains('il 15') => {
+            'kind': 'at',
+            'at': '2025-12-15T10:00:00+01:00',
+            'evidence': '15 alle 10',
+            'chosen': 'month',
+          },
           _ when text.contains('venerdì') => {
             'kind': 'day',
             'day': '2025-12-12',
@@ -608,7 +619,7 @@ void main() {
     await say(tester, 'Marco ritira il pacco venerdì');
     expect(find.text('Ricordo a Marco ven 12 dic, 09:00?'), findsOneWidget);
     expect(
-      find.text("Ho letto: «venerdì». L'ora è scelta da Regìa."),
+      find.text('Ho letto: «venerdì», ora scelta da Regìa'),
       findsOneWidget,
     );
     await tester.tap(find.text('Conferma'));
@@ -699,6 +710,23 @@ void main() {
     ]);
     expect(occasions(n(first, null), now), isEmpty);
     expect(n(first, weekly).next(now), DateTime(2025, 12, 22, 9));
+  });
+
+  testWidgets('what the app chose is said, and a clear day is kept', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Dentista il 15 alle 10');
+    expect(
+      find.text('Ho letto: «15 alle 10», mese scelto da Regìa'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Solo nota'));
+    await tester.pumpAndSettle();
+    await say(tester, 'Calcetto giovedì alle 5');
+    expect(find.textContaining('11 dic: a che ora?'), findsOneWidget);
+    expect(Proposal('ask', day: DateTime(2025, 12, 11)).hint?.hour, 9);
   });
 
   test('a day without a time is proposed at 9, never in the past', () {

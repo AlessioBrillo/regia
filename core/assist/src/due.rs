@@ -1,19 +1,18 @@
-//! A due date proposed for a captured note: `norm-1` then R0 then the deterministic validation.
+//! A due date proposed for a captured note: `norm-1`, then the reading of a message (`msg-1`) over the words of R0.
 //!
-//! The output is a proposal for a person to confirm, never a fact. R0 is used as the deterministic offline path
+//! The output is a proposal for a person to confirm, never a fact. These rules are the deterministic offline path
 //! (report §6.1); no runtime is chosen here (ADR-008/009 stay proposed).
 
 use std::num::NonZeroU16;
 
-use regia_domain::{Confidentiality, DateRole, RepeatUnit};
-use time::{Date, Month, OffsetDateTime, Time, format_description::well_known::Rfc3339};
+use regia_domain::RepeatUnit;
+use time::{Date, OffsetDateTime, Time};
 
+pub use crate::message::Chosen;
 use crate::{
-    Obj, Outcome, TaskRequest,
-    contract::TaskType,
+    message,
     normalise::{EN_UNITS, IT_UNITS, normalise},
-    r0::{R0, is_weekday},
-    validate::validate,
+    r0::is_weekday,
 };
 
 /// What the rules read in a note.
@@ -25,6 +24,8 @@ pub enum Due {
         at: OffsetDateTime,
         /// Verbatim words of the normalised note the date came from.
         evidence: String,
+        /// What the note left out and the rules chose.
+        chosen: Option<Chosen>,
     },
     /// A day without a time: a person must choose the time.
     Day {
@@ -32,9 +33,16 @@ pub enum Due {
         day: Date,
         /// Verbatim words of the normalised note the date came from.
         evidence: String,
+        /// What the note left out and the rules chose.
+        chosen: Option<Chosen>,
     },
-    /// The rules found a date they cannot resolve alone ("am or pm", "two candidate days").
-    Ask(String),
+    /// The rules found a date they cannot resolve alone.
+    Ask {
+        /// Why: "am or pm", "two candidate days".
+        reason: String,
+        /// The day, when that much is clear.
+        day: Option<Date>,
+    },
     /// No date in the note.
     Nothing,
 }
@@ -43,76 +51,19 @@ pub enum Due {
 pub const RECURRING: &str = "recurring";
 
 /// Versions of the steps, shown next to every proposal.
-pub const PIPELINE: &str = "norm-1 + pm-1 + recur-2 + r0-rules-1";
+pub const PIPELINE: &str = "norm-1 + msg-1 + recur-2";
 
 /// Proposes a due date for `text`, relative to `now` (whose offset is the person's local offset).
 #[must_use]
 pub fn propose_due(text: &str, now: OffsetDateTime) -> Due {
-    let req = TaskRequest {
-        task_type: TaskType::IntentExtraction,
-        input: evening(&normalise(text)),
-        label: Confidentiality::Circle,
-        now,
-        offline_required: true,
-        cloud_consent: false,
-    };
-    if recurs(&req.input) {
-        return Due::Ask(RECURRING.to_owned());
+    let text = normalise(text);
+    if recurs(&text) {
+        return Due::Ask {
+            reason: RECURRING.to_owned(),
+            day: None,
+        };
     }
-    let proposal = R0.extract(&req);
-    if validate(&req, &proposal).is_err() {
-        return Due::Nothing;
-    }
-    match proposal.outcome {
-        Outcome::Clarify => Due::Ask(
-            proposal
-                .clarify_reason
-                .unwrap_or_else(|| "the date is ambiguous".to_owned()),
-        ),
-        Outcome::Nothing => Due::Nothing,
-        // ponytail: the first dated object wins; a note with two dates gets the first. Split notes if it matters.
-        Outcome::Objects => proposal
-            .objects
-            .iter()
-            .find_map(|o| dated(o, now))
-            .unwrap_or(Due::Nothing),
-    }
-}
-
-/// `pm-1`: "domani sera alle 10" and "alle 10 di sera" are 22:00, and "stasera" is a day R0 knows. R0 reads a bare
-/// hour as written, and would propose ten in the morning.
-fn evening(text: &str) -> String {
-    let text = bare(text)
-        .iter()
-        .zip(text.split_whitespace())
-        .map(|(word, raw)| match word.as_str() {
-            "stasera" => "oggi sera",
-            "tonight" => "today evening",
-            _ => raw,
-        })
-        .collect::<Vec<_>>()
-        .join(" ");
-    let words = bare(&text);
-    let mut out: Vec<String> = text.split_whitespace().map(str::to_owned).collect();
-    let w = |i: usize| words.get(i).map_or("", String::as_str);
-    let late = |w: &str| matches!(w, "sera" | "pomeriggio" | "evening" | "afternoon");
-    for i in 0..words.len() {
-        let said = i > 0 && late(w(i - 1))
-            || matches!(w(i + 2), "di" | "del" | "della") && late(w(i + 3))
-            || (w(i + 2), w(i + 3)) == ("in", "the") && late(w(i + 4));
-        if !said || !matches!(w(i), "alle" | "at") {
-            continue;
-        }
-        let Some(raw) = out.get_mut(i + 1) else { break };
-        let end = raw.find(|c: char| !c.is_ascii_digit()).unwrap_or(raw.len());
-        let (hour, rest) = raw.split_at(end);
-        if let Ok(h @ 1..=11) = hour.parse::<u8>()
-            && !rest.starts_with(char::is_alphabetic)
-        {
-            *raw = format!("{}{rest}", h + 12);
-        }
-    }
-    out.join(" ")
+    message::read(&text, now)
 }
 
 /// How a note repeats and when it first happens, for a person to confirm.
@@ -194,7 +145,16 @@ pub fn propose_repeat(text: &str, now: OffsetDateTime) -> Option<Repeats> {
             .join(" ")
             .trim_matches(|c: char| !c.is_alphanumeric())
             .to_owned(),
-        first: propose_due(&first, now),
+        // A series does not start on a day the rules made up ("ogni mese alle 9").
+        first: match propose_due(&first, now) {
+            Due::At {
+                chosen: Some(_), ..
+            }
+            | Due::Day {
+                chosen: Some(_), ..
+            } => Due::Nothing,
+            due => due,
+        },
     })
 }
 
@@ -293,34 +253,6 @@ fn is_span(w: &str) -> bool {
     )
 }
 
-fn dated(o: &Obj, now: OffsetDateTime) -> Option<Due> {
-    let evidence = o.evidence.clone();
-    if let Some(at) = &o.remind_at {
-        let at = OffsetDateTime::parse(at, &Rfc3339).ok()?;
-        return Some(Due::At { at, evidence });
-    }
-    let d = o.date.as_ref()?;
-    if !matches!(d.role, DateRole::Due | DateRole::Appointment) {
-        return None;
-    }
-    let day = iso_date(&d.value)?;
-    Some(match d.time.as_deref().and_then(hh_mm) {
-        Some(t) => Due::At {
-            at: day.with_time(t).assume_offset(now.offset()),
-            evidence,
-        },
-        None => Due::Day { day, evidence },
-    })
-}
-
-/// `YYYY-MM-DD`.
-fn iso_date(s: &str) -> Option<Date> {
-    let mut p = s.splitn(3, '-');
-    let y = p.next()?.parse().ok()?;
-    let m = Month::try_from(p.next()?.parse::<u8>().ok()?).ok()?;
-    Date::from_calendar_date(y, m, p.next()?.parse().ok()?).ok()
-}
-
 /// `HH:MM`, as R0 writes it and as a person types it.
 #[must_use]
 pub fn hh_mm(s: &str) -> Option<Time> {
@@ -331,7 +263,7 @@ pub fn hh_mm(s: &str) -> Option<Time> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use time::{Duration, UtcOffset};
+    use time::{Duration, Month, UtcOffset};
 
     use super::*;
 
@@ -344,7 +276,9 @@ mod tests {
         let tomorrow = now.date() + Duration::days(1);
         let at = |d: Date, h: u8| d.with_hms(h, 0, 0).unwrap().assume_offset(now.offset());
         match propose_due("Ricordami di chiamare il dentista domani alle dieci", now) {
-            Due::At { at: got, evidence } => {
+            Due::At {
+                at: got, evidence, ..
+            } => {
                 assert_eq!(got, at(tomorrow, 10));
                 assert!(evidence.contains("domani"), "{evidence}");
             }
@@ -362,7 +296,9 @@ mod tests {
             propose_due("Chiamare l'idraulico domani", now),
             Due::Day { day, .. } if day == tomorrow
         ));
-        assert!(matches!(propose_due("domani alle tre", now), Due::Ask(_)));
+        assert!(
+            matches!(propose_due("domani alle tre", now), Due::Ask { day: Some(d), .. } if d == tomorrow)
+        );
         assert_eq!(propose_due("Comprare latte pane e uova", now), Due::Nothing);
     }
 
@@ -398,6 +334,10 @@ mod tests {
         let now = OffsetDateTime::from_unix_timestamp(1_765_350_000)
             .unwrap()
             .to_offset(UtcOffset::from_hms(1, 0, 0).unwrap());
+        let recurring = Due::Ask {
+            reason: RECURRING.to_owned(),
+            day: None,
+        };
         for text in [
             "Portare fuori la carta ogni lunedì",
             "Ogni lunedì alle 9 portare fuori la carta",
@@ -406,17 +346,13 @@ mod tests {
             "Annaffiare le piante tutti i giorni alle 8",
             "Take the bins out every monday at 9",
         ] {
-            assert_eq!(
-                propose_due(text, now),
-                Due::Ask(RECURRING.to_owned()),
-                "{text}"
-            );
+            assert_eq!(propose_due(text, now), recurring, "{text}");
         }
         for text in [
             "Riunione ogni primo lunedì",
             "Pagare l'affitto ogni 5 del mese",
         ] {
-            assert_eq!(propose_due(text, now), Due::Ask(RECURRING.to_owned()));
+            assert_eq!(propose_due(text, now), recurring);
             assert_eq!(propose_repeat(text, now), None, "{text}");
         }
         // "ogni" without a period is just a word.

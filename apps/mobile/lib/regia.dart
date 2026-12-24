@@ -258,6 +258,7 @@ class Proposal {
     this.day,
     this.evidence,
     this.reason,
+    this.leftOut,
     this.every,
     this.unit,
   });
@@ -277,6 +278,7 @@ class Proposal {
     day: j['day'] == null ? null : DateTime.parse(j['day'] as String),
     evidence: (repeat ?? j)['evidence'] as String?,
     reason: j['reason'] as String?,
+    leftOut: j['chosen'] as String?,
     every: repeat?['every'] as int?,
     unit: repeat?['unit'] as String?,
   );
@@ -284,10 +286,13 @@ class Proposal {
   final String kind;
   final DateTime? at;
 
-  /// A calendar day (local date, midnight).
+  /// A calendar day (local date, midnight); with `ask`, the day the rules are sure of, if any.
   final DateTime? day;
   final String? evidence;
   final String? reason;
+
+  /// What the note does not say and the rules chose: `day` ("alle 18") or `month` ("il 15").
+  final String? leftOut;
 
   /// The step the rules read ("ogni 2 settimane"), or null.
   final int? every;
@@ -305,6 +310,18 @@ class Proposal {
 
   /// The rules read a day but no time: the time in [moment] is the app's choice, and is said to be.
   bool get timeChosen => kind == 'day';
+
+  /// What the person did not write and the app chose, to say next to the proposal; null when nothing.
+  String? get chosen => switch ((leftOut, timeChosen)) {
+    ('month', true) => 'mese e ora scelti da Regìa',
+    ('month', false) => 'mese scelto da Regìa',
+    ('day', _) => 'giorno scelto da Regìa',
+    (_, true) => 'ora scelta da Regìa',
+    _ => null,
+  };
+
+  /// Where the date picker opens: the day the rules are sure of, at 09:00.
+  DateTime? get hint => day?.copyWith(hour: 9);
 
   /// The reminder to propose: the time read, or 09:00 of the day read, or the next full hour when that has passed
   /// today. Null when the person has to choose.

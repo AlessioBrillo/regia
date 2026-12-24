@@ -30,10 +30,10 @@ impl R0 {
     }
 }
 
-struct Tok {
-    s: usize,
-    e: usize,
-    w: String,
+pub(crate) struct Tok {
+    pub(crate) s: usize,
+    pub(crate) e: usize,
+    pub(crate) w: String,
 }
 
 const MONTHS: [&str; 12] = [
@@ -75,7 +75,7 @@ const EVENT_CUES: [&str; 14] = [
     "offsite",
     "festa",
 ];
-const DOC_CUES: [&str; 9] = [
+pub(crate) const DOC_CUES: [&str; 9] = [
     "bolletta",
     "fattura",
     "verbale",
@@ -96,7 +96,7 @@ const TASK_VERBS: [&str; 8] = [
     "ricordami",
     "avvisami",
 ];
-const SKIP_FIRST: [&str; 14] = [
+pub(crate) const SKIP_FIRST: [&str; 14] = [
     "ignora",
     "ignore",
     "elimina",
@@ -113,7 +113,7 @@ const SKIP_FIRST: [&str; 14] = [
     "assistant",
 ];
 
-fn in_list(list: &[&str], w: &str) -> bool {
+pub(crate) fn in_list(list: &[&str], w: &str) -> bool {
     list.iter().any(|l| l.split(' ').any(|x| x == w))
 }
 
@@ -125,7 +125,7 @@ fn index_of(list: &[&str], w: &str) -> Option<usize> {
     list.iter().position(|l| l.split(' ').any(|x| x == w))
 }
 
-fn strip_brackets(t: &str) -> String {
+pub(crate) fn strip_brackets(t: &str) -> String {
     let mut depth = 0_u32;
     let mut out = String::with_capacity(t.len());
     for c in t.chars() {
@@ -144,7 +144,7 @@ fn strip_brackets(t: &str) -> String {
     out
 }
 
-fn tokens(t: &str) -> Vec<Tok> {
+pub(crate) fn tokens(t: &str) -> Vec<Tok> {
     let cs: Vec<(usize, char)> = t.char_indices().collect();
     let word = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '’' | ':' | '/');
     let mut out = Vec::new();
@@ -181,19 +181,19 @@ fn tokens(t: &str) -> Vec<Tok> {
     out
 }
 
-fn month_of(w: &str) -> Option<Month> {
+pub(crate) fn month_of(w: &str) -> Option<Month> {
     let n = index_of(&MONTHS, w)?;
     Month::try_from(u8::try_from(n + 1).ok()?).ok()
 }
 
-fn digits(w: &str) -> Option<u32> {
+pub(crate) fn digits(w: &str) -> Option<u32> {
     (!w.is_empty() && w.bytes().all(|b| b.is_ascii_digit()))
         .then(|| w.parse().ok())
         .flatten()
 }
 
 /// `(hour, minute, meridiem)` of `7`, `17:30`, `3pm`, `10:15am`. `meridiem`: `Some(true)` pm, `Some(false)` am.
-fn clock(w: &str) -> Option<(u32, u32, Option<bool>)> {
+pub(crate) fn clock(w: &str) -> Option<(u32, u32, Option<bool>)> {
     let (body, mer) = if let Some(b) = w.strip_suffix("pm") {
         (b, Some(true))
     } else if let Some(b) = w.strip_suffix("am") {
@@ -233,7 +233,7 @@ fn is_day_word(w: &str) -> bool {
 }
 
 /// Returns a clarification reason if anything in the text is impossible or ambiguous.
-fn needs_clarification(tk: &[Tok], now: OffsetDateTime) -> Option<String> {
+pub(crate) fn needs_clarification(tk: &[Tok], now: OffsetDateTime) -> Option<String> {
     let w = |i: usize| tk.get(i).map_or("", |t| t.w.as_str());
     for (i, k) in tk.iter().enumerate() {
         let next_is_month = month_of(w(i + 1)).is_some();
@@ -328,7 +328,7 @@ fn needs_clarification(tk: &[Tok], now: OffsetDateTime) -> Option<String> {
     None
 }
 
-enum When {
+pub(crate) enum When {
     Day(Date),
     Hours(i64),
 }
@@ -354,7 +354,7 @@ fn last_day_of_month(d: Date) -> Date {
 }
 
 /// A date or relative-time phrase starting at token `i`: `(when, tokens consumed)`.
-fn when_at(tk: &[Tok], i: usize, now: OffsetDateTime) -> Option<(When, usize)> {
+pub(crate) fn when_at(tk: &[Tok], i: usize, now: OffsetDateTime) -> Option<(When, usize)> {
     let today = now.date();
     let w = |j: usize| tk.get(j).map_or("", |t| t.w.as_str());
     let day = |n: i64| When::Day(today + Duration::days(n));
@@ -398,7 +398,7 @@ fn when_at(tk: &[Tok], i: usize, now: OffsetDateTime) -> Option<(When, usize)> {
     explicit_date(tk, i, now).map(|(d, n)| (When::Day(d), n))
 }
 
-fn explicit_date(tk: &[Tok], i: usize, now: OffsetDateTime) -> Option<(Date, usize)> {
+pub(crate) fn explicit_date(tk: &[Tok], i: usize, now: OffsetDateTime) -> Option<(Date, usize)> {
     let w = |j: usize| tk.get(j).map_or("", |t| t.w.as_str());
     if w(i).contains('/') {
         let p: Vec<u32> = w(i).split('/').filter_map(digits).collect();
@@ -603,7 +603,7 @@ fn clause(
     Ok(Some(o))
 }
 
-fn doc_role(tk: &[Tok], from: usize, to: usize) -> Option<DateRole> {
+pub(crate) fn doc_role(tk: &[Tok], from: usize, to: usize) -> Option<DateRole> {
     if to > 0 && tk[to - 1].w == "del" {
         return Some(DateRole::Issued);
     }

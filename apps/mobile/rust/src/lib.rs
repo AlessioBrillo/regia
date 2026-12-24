@@ -18,8 +18,8 @@ use std::{
 };
 
 use regia_app::{
-    App, AppError, BackupError, Captured, Due, FamilyStatus, Note, Repeat, ShareError, SplitPart,
-    Suggestion, SyncReport, split_items,
+    App, AppError, BackupError, Captured, Chosen, Due, FamilyStatus, Note, Repeat, ShareError,
+    SplitPart, Suggestion, SyncReport, split_items,
 };
 use regia_domain::capture::{CaptureError, DueError};
 use serde::Deserialize;
@@ -452,13 +452,36 @@ fn report(r: &SyncReport) -> Value {
     })
 }
 
+/// What the note left out and the rules chose.
+fn left_out(chosen: Option<Chosen>) -> Option<&'static str> {
+    chosen.map(|c| match c {
+        Chosen::Day => "day",
+        Chosen::Month => "month",
+    })
+}
+
 fn captured(c: &Captured) -> Value {
     let proposal = match &c.proposal {
-        Due::At { at, evidence } => json!({ "kind": "at", "at": rfc(*at), "evidence": evidence }),
-        Due::Day { day, evidence } => {
-            json!({ "kind": "day", "day": day.to_string(), "evidence": evidence })
+        Due::At {
+            at,
+            evidence,
+            chosen,
+        } => {
+            json!({ "kind": "at", "at": rfc(*at), "evidence": evidence, "chosen": left_out(*chosen) })
         }
-        Due::Ask(reason) => json!({ "kind": "ask", "reason": reason }),
+        Due::Day {
+            day,
+            evidence,
+            chosen,
+        } => json!({
+            "kind": "day",
+            "day": day.to_string(),
+            "evidence": evidence,
+            "chosen": left_out(*chosen),
+        }),
+        Due::Ask { reason, day } => {
+            json!({ "kind": "ask", "reason": reason, "day": day.map(|d| d.to_string()) })
+        }
         Due::Nothing => json!({ "kind": "nothing" }),
     };
     let items = c.items.as_ref().map(|i| &i.items);
