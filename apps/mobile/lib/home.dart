@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'backup.dart';
 import 'done.dart';
@@ -10,6 +11,7 @@ import 'format.dart';
 import 'places.dart';
 import 'regia.dart';
 import 'reminders.dart';
+import 'share.dart';
 
 /// What an empty home page offers to try: one sentence, a reminder and a shopping list.
 const example = "Domani alle 9 chiamare l'idraulico, compra latte e pane";
@@ -22,6 +24,7 @@ class HomePage extends StatefulWidget {
     this.askExact,
     this.places,
     this.backupFiles,
+    this.share,
     this.planSync,
   });
 
@@ -30,6 +33,7 @@ class HomePage extends StatefulWidget {
   final Future<void> Function(List<Note>, [Nudge?]) sync;
   final PlaceStore? places;
   final BackupFiles? backupFiles;
+  final ShareBridge? share;
   final Future<void> Function(bool inFamily)? planSync;
 
   @override
@@ -60,10 +64,55 @@ class _HomePageState extends State<HomePage>
       onResume: () => _refresh().then((_) => _syncFamily()),
     );
     _refresh().then((_) => _syncFamily());
+    widget.share?.listen(_takeShared);
+    _takeShared();
+  }
+
+  /// A text shared from another app goes into the capture field, never further by itself.
+  Future<void> _takeShared() async {
+    try {
+      final raw = await widget.share?.take();
+      if (raw != null) _fill(raw);
+    } on PlatformException {
+      _say('Non ho potuto leggere il testo condiviso.');
+    }
+  }
+
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    _fill(data?.text ?? '');
+  }
+
+  /// Adds [raw] to what is already written, so that nothing typed is lost.
+  void _fill(String raw) {
+    if (!mounted) return;
+    final (:text, :cut) = cleanShared(raw);
+    if (text.isEmpty) return _say('Nessun testo da incollare.');
+    final before = _input.text.trimRight();
+    final all = before.isEmpty ? text : '$before\n$text';
+    _input.value = TextEditingValue(
+      text: all,
+      selection: TextSelection.collapsed(offset: all.length),
+    );
+    _tabs.animateTo(0);
+    _say(
+      cut
+          ? 'Testo lungo: ho tenuto i primi $maxShared caratteri. Controlla e invia.'
+          : 'Controlla il testo e invia.',
+    );
+  }
+
+  Future<void> _send(Note n) async {
+    try {
+      await widget.share!.send(messageFor(n));
+    } on PlatformException {
+      _say('Non ho potuto aprire la condivisione.');
+    }
   }
 
   @override
   void dispose() {
+    widget.share?.listen(null);
     _lifecycle.dispose();
     _tabs.dispose();
     _input.dispose();
@@ -744,9 +793,10 @@ class _HomePageState extends State<HomePage>
   Future<void> _actions(Note n) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             ListTile(
               leading: const Icon(Icons.alarm),
@@ -771,6 +821,15 @@ class _HomePageState extends State<HomePage>
               title: const Text('Correggi il testo'),
               onTap: () => Navigator.pop(context, 'edit'),
             ),
+            if (widget.share != null)
+              ListTile(
+                leading: const Icon(Icons.share_outlined),
+                title: const Text('Invia a…'),
+                subtitle: const Text(
+                  'Con un\'altra app: il testo esce dalla cifratura di Regìa. La nota resta qui.',
+                ),
+                onTap: () => Navigator.pop(context, 'send'),
+              ),
             ListTile(
               leading: const Icon(Icons.check),
               title: const Text('Fatto'),
@@ -795,6 +854,8 @@ class _HomePageState extends State<HomePage>
         await _repeat(n);
       case 'edit':
         await _edit(n);
+      case 'send':
+        await _send(n);
       case 'done':
         await _close(n, 'Fatto', _regia.complete);
       case 'discard':
@@ -1009,6 +1070,13 @@ class _HomePageState extends State<HomePage>
                               ? 'Scrivi o detta col microfono della tastiera…'
                               : 'Aggiungi alla spesa: latte, pane e uova',
                           border: const OutlineInputBorder(),
+                          suffixIcon: _tabs.index == 0
+                              ? IconButton(
+                                  icon: const Icon(Icons.content_paste),
+                                  tooltip: 'Incolla un messaggio',
+                                  onPressed: _paste,
+                                )
+                              : null,
                         ),
                       ),
                     ),

@@ -46,6 +46,8 @@ scrivono.
 | Le proposte erano utili? | 1-5 |
 | Hai mai pensato che una proposta fosse un promemoria già confermato? | sì / no |
 | Promemoria non arrivati o in ritardo | numero |
+| Messaggi portati da un'altra app con Incolla o Condividi / note inviate a qualcuno | due numeri |
+| Sapevi che una nota inviata esce dalla cifratura di Regìa? | sì / no |
 | Crash o messaggi d'errore (descritti senza contenuto) | testo breve |
 | La pagina iniziale era chiara su dati e limiti? | 1-5 |
 | Cosa ti è mancato di più? | testo breve, senza dati personali |

@@ -8,6 +8,7 @@ import 'onboarding.dart';
 import 'places.dart';
 import 'regia.dart';
 import 'reminders.dart';
+import 'share.dart';
 
 class RegiaApp extends StatefulWidget {
   const RegiaApp({
@@ -17,6 +18,7 @@ class RegiaApp extends StatefulWidget {
     this.askExact,
     this.places,
     this.backupFiles,
+    this.share,
     this.planSync,
     this.startError,
     this.showOnboarding = false,
@@ -32,6 +34,9 @@ class RegiaApp extends StatefulWidget {
 
   /// Where backups are saved and read; null where there are no file dialogs (tests).
   final BackupFiles? backupFiles;
+
+  /// Text from and to other apps; null where there is no share sheet.
+  final ShareBridge? share;
   final Future<void> Function(bool inFamily)? planSync;
   final String? startError;
   final bool showOnboarding;
@@ -73,6 +78,7 @@ class _RegiaAppState extends State<RegiaApp> {
             askExact: widget.askExact,
             places: widget.places,
             backupFiles: widget.backupFiles,
+            share: widget.share,
             planSync: widget.planSync,
           ),
   );
