@@ -29,7 +29,9 @@ A range ("dalle 16 alle 19") is its start. "Cena alle 8" is 20:00. "Alle 4", "al
 - **Exit for the rules:** on `held`, zero confident wrong times and at least 32 of 40. Below that the rules stop
   growing and the rest is left to a model (ADR-008, ADR-009).
 
-Command: `cargo test -p regia-spike-ai01 --test messages -- --nocapture`
+Rules: `cargo test -p regia-spike-ai01 --test messages -- --nocapture`. Rules or a model, with the prompt
+[`m1`](prompt-messages-v1.md): `cargo run -p regia-spike-ai01 --release --example messages -- r4:<model>` (the header
+of the example lists the variables).
 
 ## Results
 
@@ -41,6 +43,25 @@ Command: `cargo test -p regia-spike-ai01 --test messages -- --nocapture`
 The exit is met, and the rules stop growing here. `held` was scored once, when they were finished, and its misses were
 not looked at. One word is not blind: "fra due giorni" is in `held`, and "fra" was added because "fra due giorni alle
 10" would otherwise have become today. R0 is unchanged: 117/124 on `intent-v1`.
+
+### Models, 2026-12-24
+
+| Model | Where | Outcome |
+|---|---|---|
+| `qwen2.5:1.5b` (Ollama, 5 CPU threads, digest `65ec06548149`) | local | **Fails the gate:** 8 confident wrong times in the first 12 messages; stopped there, no score |
+| `qwen2.5:3b` (same, digest `357c53fb659c`) | local | **Not measured:** no answer within 180 s; other jobs were using the machine |
+| Cloud models | EU | **Not run:** no key given for this project |
+
+Both local runs shared the machine with other work, so the times say little; the wrong times do not depend on it.
+
+Cloud candidates, list prices per million tokens read on the providers' pages on 2026-12-24. Processing in the EU adds
+10% on all three. A run of the set is about 80,000 tokens in and 8,000 out by estimate, a few cents.
+
+| Candidate | In / out | Before any real text |
+|---|---|---|
+| [Mistral Small 4](https://docs.mistral.ai/inference/pricing) | $0.15 / $0.60 | Turn off training on the data (the terms allow it unless opted out); ask for zero retention; use [the EU endpoint](https://docs.mistral.ai/inference/regional-inference) |
+| [Gemini 3.1 Flash-Lite](https://cloud.google.com/vertex-ai/generative-ai/pricing) | $0.25 / $1.50 | [EU multi-region](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/data-residency) of Vertex AI, not the global endpoint |
+| [gpt-6-luna](https://developers.openai.com/api/docs/pricing) | $0.10 / $0.50 | [EU residency](https://developers.openai.com/api/docs/guides/data-residency.md) has to be granted by their sales first |
 
 ## Limits
 
