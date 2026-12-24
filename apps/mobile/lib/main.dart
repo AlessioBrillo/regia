@@ -1,7 +1,7 @@
 // Regìa: write or dictate a note, confirm the reminder the rules propose, get notified. MVP-2 adds a shopping list
 // that proposes (never adds) what you usually buy again. MVP-3 shares that list and assigned reminders in a family.
 // MVP-4 keeps the family in sync with the app closed and says when you are near a saved shop. MVP-5b adds an
-// encrypted backup. The entry point is here; the screens are in app.dart (shell), home.dart (the three tabs),
+// encrypted backup; MVP-9 takes text shared from other apps (share.dart). The entry point is here; the screens are in app.dart (shell), home.dart (the three tabs),
 // backup.dart, family.dart, places.dart and onboarding.dart.
 import 'dart:io';
 
@@ -15,6 +15,7 @@ import 'format.dart';
 import 'places.dart';
 import 'regia.dart';
 import 'reminders.dart';
+import 'share.dart';
 
 // Tests and the other screens reach these through `main.dart`.
 export 'app.dart';
@@ -46,6 +47,7 @@ Future<void> main() async {
       askExact: reminders.askExact,
       places: nativePlaces(),
       backupFiles: nativeBackupFiles(),
+      share: Platform.isAndroid ? nativeShare() : null,
       planSync: (inFamily) => planBackgroundSync(inFamily: inFamily),
       startError: startError,
       showOnboarding: !seen.existsSync(),

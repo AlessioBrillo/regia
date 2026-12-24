@@ -33,7 +33,7 @@ These are decided; everything else is a hypothesis to be proven by a reproducibl
 | [`docs/handbook`](docs/handbook) | Collaborator onboarding, handoff protocol, human-eval rubric, ready-to-run task cards |
 | [`docs/adr`](docs/adr) | Architecture Decision Records (ADR-001..012; ADR-003, 004 and 005 accepted as trials, the rest `proposed`) |
 | [`docs/requirements`](docs/requirements/architecture-requirements.md) | Architecture requirements AR-01..AR-18 |
-| [`docs/risk-register.md`](docs/risk-register.md) | Risks R-01..R-29 |
+| [`docs/risk-register.md`](docs/risk-register.md) | Risks R-01..R-30 |
 | [`docs/threat-model`](docs/threat-model/README.md) | Threat model baseline |
 | [`docs/experiments`](docs/experiments/TEMPLATE.md) | Experiment card template and scoring weights |
 | [`docs/vision`](docs/vision/technical-report-v1.0.it.md) | Original technical report v1.0 (Italian) |

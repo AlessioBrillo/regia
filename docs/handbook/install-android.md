@@ -38,6 +38,13 @@ ha invitato: disinstallando perdi note e liste.
 - **Potrebbe servirti:** dopo almeno tre acquisti dello stesso articolo, Regìa ti propone di rimetterlo in lista
   quando di solito lo ricompri. È una proposta: decidi tu se aggiungerlo o no.
 
+## Messaggi da WhatsApp e altre app
+
+- **Verso Regìa:** copia il messaggio e tocca **Incolla** nel campo di scrittura. Se l'altra app offre "Condividi",
+  puoi scegliere direttamente Regìa. Il testo si può correggere: niente viene salvato finché non lo invii tu.
+- **Da Regìa:** tocca una nota → **Invia a…** per mandarla a chi non ha l'app. Quel messaggio esce dalla cifratura di
+  Regìa e lo gestisce l'app che scegli. La nota e il suo promemoria restano sul tuo telefono.
+
 ## In famiglia
 
 - **Entrare:** scheda "Famiglia" → "Entra con un invito", incolla il codice ricevuto, poi leggi le 8 cifre a chi

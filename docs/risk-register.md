@@ -33,6 +33,7 @@ Source: technical report v1.0 §11. Probability and impact are initial estimates
 | R-27 | Background sync or geofences drain the battery or are killed by the phone's power saving | Medium | Medium | A reminder or shop notice does not arrive with the app closed | Periodic job at the 15-minute minimum, network constraint, system geofences (no polling); HT-14 measures arrival and battery; the app says what to allow | — |
 | R-28 | Saved places reveal where a person shops or lives | Low | Medium | Phone lost or inspected | Coordinates only on the device, never synced or logged; at most 5; deleting a place removes its geofence; location asked only when the first place is added | — |
 | R-29 | The recovery code of the backup is lost or leaked | Medium | High | A backup file that no code opens; or a code in a shared note or photo | Shown once, never stored by the app; the person must type it back before a backup is allowed; a new code can be made any time; the file alone reveals nothing (`age` post-quantum); the code is a key, so the app says to keep it like a password | — |
+| R-30 | A person sends a note to a chat app without realising that it leaves the encryption | Medium | Medium | A tester is surprised that a chat provider or a wrong contact has the text | One note at a time, always started by the person; the action itself says that the text leaves Regìa's encryption; asked in HT-11 | — |
 
 ## Real data gate (report §11.1)
 
