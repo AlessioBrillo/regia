@@ -50,6 +50,20 @@ Increment 4 ([results](../experiments/dat-01/results-increment-4.md)): alternati
 
 Schema v0 amendment (2026-11-27): the owner decision that an *area* is where an object is filed and a *circle* is who can see it is now a logical type (`Area { id, name, parent }`) and an optional `Fact<AreaId>` on `ObjectHeader`. A model-proposed area must carry a source; a person's confirmed choice may carry an unsourced reason. This changes the wire contract of the logical schema only (fixtures and contract suite updated); it chooses no storage, revision or merge representation, so ADR-002 stays `proposed`.
 
+The file store in trial, measured on 2026-12-25 (release build in a Linux container on the desktop, one change at a time,
+40 changes for each size, synthetic notes; no phone):
+
+| Notes | Change p50 / p95 | Read all |
+|---|---|---|
+| 100 | 2.9 / 3.5 ms | 0.4 ms |
+| 500 | 6.3 / 7.1 ms | 2.5 ms |
+| 1000 | 10.4 / 11.4 ms | 4.9 ms |
+| 2000 | 35.1 / 40.6 ms | 11.1 ms |
+
+The whole file is rewritten at every change, so the cost grows with the notes, closed ones too. It is enough for a trial of
+weeks. A phone is slower than this desktop, so the 50 ms target may be missed well before 2000 notes: measure on a phone in
+HT-10 or HT-11, and replace the store before a product that people keep for years.
+
 ## Consequences
 
 To be filled when the decision is taken.
