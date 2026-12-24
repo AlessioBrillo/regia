@@ -1,0 +1,2 @@
+<!-- Named only from Dart (lib/reminders.dart): without this the release build removes it. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_notification"/>

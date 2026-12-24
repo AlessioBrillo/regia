@@ -96,8 +96,8 @@
     "semantic_hash": "78e374c84de50058582642fc82637c72"
   },
   "apps/mobile/android/app/src/main/kotlin/it/regia/regia/MainActivity.kt": {
-    "mtime": 1798100224.4483547,
-    "seen": 1798100377.5940347,
+    "mtime": 1798128550.2722263,
+    "seen": 1798128580.1027172,
     "ast_hash": "25b574f1094c06938a2a05781c6ea68e",
     "semantic_hash": ""
   },
@@ -144,27 +144,27 @@
     "semantic_hash": "748d701e783e68faf618c00464257a19"
   },
   "apps/mobile/lib/main.dart": {
-    "mtime": 1798100224.0,
-    "seen": 1798100377.5940347,
+    "mtime": 1798128550.2866907,
+    "seen": 1798128580.1027172,
     "ast_hash": "e1dfef8c41dc16efff383aaf4724e007",
     "semantic_hash": ""
   },
   "apps/mobile/lib/regia.dart": {
-    "mtime": 1798098609.0,
-    "seen": 1798099416.5087633,
+    "mtime": 1798100525.2681954,
+    "seen": 1798128580.1027172,
     "ast_hash": "697fc4e5a95d055582d63d2026ed827f",
     "semantic_hash": ""
   },
   "apps/mobile/lib/reminders.dart": {
-    "mtime": 1798068449.0,
-    "seen": 1798099416.5087633,
-    "ast_hash": "becda596195a03cc503b7a5b3889474f",
+    "mtime": 1798128571.622797,
+    "seen": 1798128580.1027172,
+    "ast_hash": "05604dd556d441ed6fa02c3dbdf8ba71",
     "semantic_hash": ""
   },
   "apps/mobile/pubspec.yaml": {
-    "mtime": 1798100224.475744,
-    "seen": 1798100377.5953834,
-    "ast_hash": "91c09f8c288d34aff969be44841ffd60",
+    "mtime": 1798128571.70777,
+    "seen": 1798128580.1027172,
+    "ast_hash": "60370c756aa3fa37d150d3b3a3a0cd8a",
     "semantic_hash": ""
   },
   "apps/mobile/rust/Cargo.toml": {
@@ -198,8 +198,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/flow_test.dart": {
-    "mtime": 1798099402.0,
-    "seen": 1798099782.310283,
+    "mtime": 1798100525.271256,
+    "seen": 1798128580.1027172,
     "ast_hash": "0d9d2ac93f34cfe9c82da4a3ec06bf7e",
     "semantic_hash": ""
   },
@@ -210,8 +210,8 @@
     "semantic_hash": ""
   },
   "core/app/src/lib.rs": {
-    "mtime": 1798098901.7832549,
-    "seen": 1798098920.086237,
+    "mtime": 1798100525.273416,
+    "seen": 1798128580.1027172,
     "ast_hash": "b5cf986954fadb3c56a9be0954f8f9e8",
     "semantic_hash": ""
   },
@@ -246,8 +246,8 @@
     "semantic_hash": ""
   },
   "core/assist/src/list.rs": {
-    "mtime": 1798098901.7839718,
-    "seen": 1798098920.086237,
+    "mtime": 1798100525.277066,
+    "seen": 1798128580.1027172,
     "ast_hash": "5f6db7e5869e66be551cb8940f394aeb",
     "semantic_hash": ""
   },
@@ -1032,8 +1032,8 @@
     "semantic_hash": "f054ba9b8341ce816832ff5b42f7d5c6"
   },
   "README.md": {
-    "mtime": 1798100224.4331045,
-    "seen": 1798100377.5964081,
+    "mtime": 1798128550.2630272,
+    "seen": 1798128580.1027172,
     "ast_hash": "936730d4bd876b8b3fe921296e07219e",
     "semantic_hash": ""
   },
@@ -1302,8 +1302,8 @@
     "semantic_hash": "57b3688d18a73b69634a67e023c087b9"
   },
   "docs/handbook/g3/checklist.md": {
-    "mtime": 1798099053.175868,
-    "seen": 1798099091.6097844,
+    "mtime": 1798100525.2791338,
+    "seen": 1798128580.1037276,
     "ast_hash": "505a5a8dcce7baa28ea699dd7d9db6d9",
     "semantic_hash": ""
   },
@@ -1320,8 +1320,8 @@
     "semantic_hash": "25bda7551ac7cfb1665d19182a87ef9b"
   },
   "docs/handbook/install-android.md": {
-    "mtime": 1798100224.4881387,
-    "seen": 1798100377.5964081,
+    "mtime": 1798128550.3075385,
+    "seen": 1798128580.1037276,
     "ast_hash": "afd18c2485329ac2333f0a29a041e42d",
     "semantic_hash": ""
   },
@@ -1392,14 +1392,14 @@
     "semantic_hash": "66b8a8cde50218452eaa6b72e0bd15bb"
   },
   "docs/handbook/tasks/HT-10-mvp-daily-use.md": {
-    "mtime": 1798099053.1654391,
-    "seen": 1798099091.6107826,
+    "mtime": 1798100525.2835894,
+    "seen": 1798128580.1037276,
     "ast_hash": "eae8b55e28747e88f734e2edf32d0ffc",
     "semantic_hash": ""
   },
   "docs/handbook/tasks/HT-11-tester-trial.md": {
-    "mtime": 1798100224.498428,
-    "seen": 1798100377.5964081,
+    "mtime": 1798128550.3148036,
+    "seen": 1798128580.1037276,
     "ast_hash": "3d0678c1bc57bf0323f698c2ac580b4b",
     "semantic_hash": ""
   },
@@ -1416,20 +1416,20 @@
     "semantic_hash": "0eb3a24089d28eb9a8c9f2854d191bdb"
   },
   "docs/risk-register.md": {
-    "mtime": 1798100224.5127358,
-    "seen": 1798100377.5964081,
+    "mtime": 1798128550.318882,
+    "seen": 1798128580.1037276,
     "ast_hash": "7e0e2eedeb02887bf44e915dedf0b621",
     "semantic_hash": ""
   },
   "docs/roadmap.md": {
-    "mtime": 1798099053.1909127,
-    "seen": 1798099091.6107826,
+    "mtime": 1798100525.3024411,
+    "seen": 1798128580.1037276,
     "ast_hash": "adc376e023b80fc637fa436af144f618",
     "semantic_hash": ""
   },
   "docs/threat-model/README.md": {
-    "mtime": 1798100224.523864,
-    "seen": 1798100377.5964081,
+    "mtime": 1798128550.3234184,
+    "seen": 1798128580.1037276,
     "ast_hash": "1a14238156b51b858f7350514eb3a09a",
     "semantic_hash": ""
   },
@@ -1438,36 +1438,6 @@
     "seen": 1797082577.0099456,
     "ast_hash": "739a55bd694dea983fd91ff312a39a42",
     "semantic_hash": "739a55bd694dea983fd91ff312a39a42"
-  },
-  "apps/mobile/android/app/src/main/res/mipmap-hdpi/ic_launcher.png": {
-    "mtime": 1797002749.1983666,
-    "seen": 1797082697.1902068,
-    "ast_hash": "13e9c72ec37fac220397aa819fa1ef2d",
-    "semantic_hash": ""
-  },
-  "apps/mobile/android/app/src/main/res/mipmap-mdpi/ic_launcher.png": {
-    "mtime": 1797002749.1993763,
-    "seen": 1797082697.1902068,
-    "ast_hash": "6270344430679711b81476e29878caa7",
-    "semantic_hash": ""
-  },
-  "apps/mobile/android/app/src/main/res/mipmap-xhdpi/ic_launcher.png": {
-    "mtime": 1797002749.2013779,
-    "seen": 1797082697.1902068,
-    "ast_hash": "a0a8db5985280b3679d99a820ae2db79",
-    "semantic_hash": ""
-  },
-  "apps/mobile/android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png": {
-    "mtime": 1797002749.2023778,
-    "seen": 1797082697.1902068,
-    "ast_hash": "afe1b655b9f32da22f9a4301bb8e6ba8",
-    "semantic_hash": ""
-  },
-  "apps/mobile/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": {
-    "mtime": 1797002749.2033775,
-    "seen": 1797082697.1902068,
-    "ast_hash": "57838d52c318faff743130c3fcfae0c6",
-    "semantic_hash": ""
   },
   "apps/mobile/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png": {
     "mtime": 1797002749.2149634,
@@ -1680,8 +1650,8 @@
     "semantic_hash": ""
   },
   "docs/handbook/tasks/HT-13-family-trial.md": {
-    "mtime": 1798099076.751616,
-    "seen": 1798099091.6107826,
+    "mtime": 1798100525.2884457,
+    "seen": 1798128580.1037276,
     "ast_hash": "109ab7d3b189701e83cd2bffd8fd2485",
     "semantic_hash": ""
   },
@@ -1728,8 +1698,8 @@
     "semantic_hash": ""
   },
   "docs/product/hypothesis.md": {
-    "mtime": 1798099053.1877055,
-    "seen": 1798099091.6107826,
+    "mtime": 1798100525.2930803,
+    "seen": 1798128580.1037276,
     "ast_hash": "89c80d4cdae35b38231b80df0351e2f7",
     "semantic_hash": ""
   },
@@ -1740,8 +1710,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/onboarding.dart": {
-    "mtime": 1798099053.0,
-    "seen": 1798099416.5082495,
+    "mtime": 1798100525.266139,
+    "seen": 1798128580.1027172,
     "ast_hash": "297665c7f6f4efd7081cdb2e83827a14",
     "semantic_hash": ""
   },
@@ -1770,8 +1740,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/app.dart": {
-    "mtime": 1798100224.0,
-    "seen": 1798100377.5940347,
+    "mtime": 1798128550.276249,
+    "seen": 1798128580.1027172,
     "ast_hash": "c85072af856a77b5b1980a39ad5bd4ef",
     "semantic_hash": ""
   },
@@ -1782,8 +1752,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/home.dart": {
-    "mtime": 1798100224.0,
-    "seen": 1798100377.5940347,
+    "mtime": 1798128550.2819264,
+    "seen": 1798128580.1027172,
     "ast_hash": "c1ebb5cfba17a2395725f17ae0087907",
     "semantic_hash": ""
   },
@@ -1794,14 +1764,14 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/share.dart": {
-    "mtime": 1798100225.0,
-    "seen": 1798100377.5953834,
+    "mtime": 1798128550.2887273,
+    "seen": 1798128580.1027172,
     "ast_hash": "f8b03ae84575b61243e301475c57fb8f",
     "semantic_hash": ""
   },
   "apps/mobile/test/share_test.dart": {
-    "mtime": 1798100232.0,
-    "seen": 1798100377.5953834,
+    "mtime": 1798128550.300494,
+    "seen": 1798128580.1027172,
     "ast_hash": "0571282c216c4019858e1334405c983f",
     "semantic_hash": ""
   }
