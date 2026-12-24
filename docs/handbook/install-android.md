@@ -56,6 +56,9 @@ ha invitato: disinstallando perdi note e liste.
   averla subito apri l'app o trascina la lista verso il basso: un promemoria che ti hanno assegnato suona solo dopo che
   il telefono lo ha ricevuto.
 - **Uscire:** chi viene rimosso, o esce, tiene ciò che aveva già ricevuto.
+- **Eliminare:** chi gestisce la famiglia può eliminarla dal server. Una famiglia che nessuno usa per 12 mesi viene
+  eliminata da sola. Ciò che è già sui telefoni resta; le copie di sicurezza del server la dimenticano entro una
+  settimana di attività.
 
 ## Dare un parere
 

@@ -90,12 +90,16 @@ What the relay operator can read on the family circle path, and nothing else:
 
 | Visible to the relay | Not visible |
 |---|---|
-| Circle id, device ids, which device sent which operation, order and time of operations, ciphertext sizes, number of recipients, client IP address; for a join not yet approved, its public keys and a random principal id | Item and note text, due dates, who a reminder is for, member names, keys, pairing secret |
+| Circle id, device ids, which device sent which operation, order and time of operations, ciphertext sizes, number of recipients, client IP address, the last day the circle was used; for a join not yet approved, its public keys and a random principal id | Item and note text, due dates, who a reminder is for, member names, keys, pairing secret |
 
 A hostile relay can delay, drop or reorder operations (**accepted residual risk**). It cannot forge or alter one
 (device signatures), read one (`age`), or add a recipient: the member list is signed by the admin, and a join request
 is authenticated with a secret that travels in the invite code, never through the relay. A replayed operation is
-ignored by its id. Device keys are files in the app's private directory, not in the platform keystore (R-24).
+ignored by its id. Each device has its own request allowance and strangers share another, so a flood stops only who
+makes it (a flood of strangers can still delay a join). Who manages the circle can delete it, and a circle unused for
+365 days is deleted: rows are overwritten, and the seven daily copies next to the database are replaced within a week of
+use. A copy is put back only with `regia-relay restore`, which moves the order and the membership on, so that no change
+is skipped and a removed device is removed again. Device keys are files in the app's private directory, not in the platform keystore (R-24).
 
 ### MVP-4 location (owner decision 2026-12-15)
 

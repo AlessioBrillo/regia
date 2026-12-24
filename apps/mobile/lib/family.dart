@@ -195,6 +195,18 @@ class _FamilyTabState extends State<FamilyTab> {
     }
   }
 
+  Future<void> _delete() async {
+    if (!await _sure(
+      'Eliminare la famiglia?',
+      'Il server cancella tutto e nessuno potrà più sincronizzare. Spesa e promemoria già arrivati restano su ogni '
+          'telefono. Non si può annullare.',
+      'Elimina',
+    )) {
+      return;
+    }
+    if (await _run(_regia.deleteFamily)) await widget.onChanged();
+  }
+
   Future<void> _leave() async {
     if (!await _sure(
       'Lasciare la famiglia?',
@@ -299,6 +311,14 @@ class _FamilyTabState extends State<FamilyTab> {
             onPressed: _leave,
             child: const Text('Lascia la famiglia'),
           ),
+          if (f.admin && !f.removed)
+            TextButton(
+              onPressed: _delete,
+              child: Text(
+                'Elimina la famiglia',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
         ],
       ],
     );

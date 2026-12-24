@@ -449,6 +449,20 @@ impl App {
         Ok(())
     }
 
+    /// Admin: deletes the family from the relay, then leaves it. Everyone keeps what already arrived; their phones
+    /// learn at the next sync that the family is gone.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::Family`] when this phone is not the admin or the relay cannot be reached: nothing changes then.
+    pub fn delete_family(&self) -> Result<(), AppError> {
+        match self.admin_state()?.relay()?.delete() {
+            // Gone already: an earlier answer was lost, or nobody used it for a year.
+            Ok(()) | Err(ShareError::Removed) => self.leave_family(),
+            Err(e) => Err(AppError::Family(e)),
+        }
+    }
+
     /// Stops sharing on this phone and forgets its keys. The notes and items stay. The admin removes the member on
     /// their side.
     ///
