@@ -523,10 +523,12 @@ class _HomePageState extends State<HomePage>
           due[i]!,
           person: person[i],
           repeat: c.proposal.repeatFrom(due[i]!),
+          ask: false,
         );
       }
     }
     await _changed();
+    await _askExact();
   }
 
   /// "Is this a shopping list?" Items are only filed after the person confirms and may edit them first.
@@ -741,6 +743,7 @@ class _HomePageState extends State<HomePage>
     DateTime due, {
     String? person,
     Repeat? repeat,
+    bool ask = true,
   }) async {
     final who = person ?? await _who();
     if (who == null) return;
@@ -749,13 +752,6 @@ class _HomePageState extends State<HomePage>
     );
     if (note != null && repeat != null) {
       await _guard(() => _regia.repeat(id, repeat));
-    }
-    if (note != null && note.mine) {
-      try {
-        await widget.askExact?.call();
-      } on Object {
-        // Inexact alarms still deliver.
-      }
     }
     await _refresh();
     if (note != null && mounted) {
@@ -767,6 +763,18 @@ class _HomePageState extends State<HomePage>
       );
     }
     await _syncFamily();
+    if (note != null && ask) await _askExact();
+  }
+
+  /// Asks for exact alarms once this phone has a reminder of its own. It may open the system settings, and the person
+  /// may not come back: everything must be saved and planned before. On return the reminders are planned again.
+  Future<void> _askExact() async {
+    if (!_notes.any((n) => n.dueConfirmed && n.mine)) return;
+    try {
+      await widget.askExact?.call();
+    } on Object {
+      // Inexact alarms still deliver.
+    }
   }
 
   /// Day then time; a day proposed without a time starts at 09:00, like the CLI.

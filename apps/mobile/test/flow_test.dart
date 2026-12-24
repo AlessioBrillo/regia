@@ -1,5 +1,6 @@
 // The note -> proposal -> confirmation -> scheduled reminder flow and the shopping list, against a fake core that
 // answers like regia-mobile.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -475,6 +476,35 @@ void main() {
     await tester.tap(find.byIcon(Icons.send));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('reminders are planned before the permission page opens', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    final left = Completer<void>();
+    var planned = 0, asked = 0;
+    await tester.pumpWidget(
+      RegiaApp(
+        regia: Regia(core.call, clock: () => core.now),
+        sync: (due, [_]) async => planned = due.length,
+        // The person never comes back from the system settings.
+        askExact: () {
+          asked++;
+          return left.future;
+        },
+      ),
+    );
+    await say(tester, 'Chiamare Anna domani alle 10');
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect([planned, asked], [1, 1]);
+
+    await say(tester, 'Chiamare Luca domani alle 10, Comprare latte e pane');
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect([planned, asked], [2, 2]);
+    expect(core.shop, hasLength(2), reason: 'no part waits for the settings');
+  });
 
   testWidgets('something to buy by a day is proposed as a reminder first', (
     tester,
