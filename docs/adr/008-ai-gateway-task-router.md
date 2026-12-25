@@ -27,8 +27,9 @@ Constraint: no over-abstract adapter before two real runtimes exist.
 ## Evidence
 
 Partial: the AI-01 task contract, router and R0 baseline ([results 2026-11-27](../experiments/ai-01/results-increment-1-r0-2026-11-27.md),
-117/124, 0 dangerous). A local model has answered in one incomplete run (2026-12-24) that did not go through the
-gateway, so the gateway has still been exercised with one runtime only.
+117/124, 0 dangerous). A second real runtime went through the gateway on 2026-12-25
+([results](../experiments/ai-01/results-gateway-r3-2026-12-25.md)): a local model, whose unusable answers were refused
+and whose failure half way became an error each time. The cloud runtime has not answered yet: the account has no billing.
 
 ## Consequences
 
