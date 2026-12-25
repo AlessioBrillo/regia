@@ -100,6 +100,7 @@ makes it (a flood of strangers can still delay a join). Who manages the circle c
 365 days is deleted: rows are overwritten, and the seven daily copies next to the database are replaced within a week of
 use. A copy is put back only with `regia-relay restore`, which moves the order and the membership on, so that no change
 is skipped and a removed device is removed again. Device keys are files in the app's private directory, not in the platform keystore (R-24).
+`GET /health` is open to anyone and answers with a status alone: whether the relay works, nothing about who uses it.
 
 ### MVP-4 location (owner decision 2026-12-15)
 

@@ -24,6 +24,8 @@ Log and trace leak tests (no text, names, documents, prompts, tokens); pseudonym
 
 **In trial, MVP-1 to MVP-9:** the audit stays on the phone and holds no content; there is no telemetry, and the relay logs
 nothing about a request. What a tester reports is numbers and choices.
+MVP-10 adds the health of the relay (2026-12-25): `GET /health` answers with a status alone, 200 or 503 when the
+database does not answer or the last daily copy failed. No count, no circle, no time leaves the relay.
 
 Constraint: audit access is itself authorized and auditable.
 

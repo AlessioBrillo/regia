@@ -13,9 +13,9 @@ docker rm -f regia-relay >/dev/null 2>&1 || true
 REGIA_RELAY_CREATE_KEY="$(cat "$key_file")" docker run -d --name regia-relay --restart unless-stopped \
   -p "127.0.0.1:$port:8787" -v regia-relay:/data -e REGIA_RELAY_CREATE_KEY regia-relay:latest >/dev/null
 
-# GET on a POST-only route: 405 means the relay is up.
+# 200: the database answers and the last daily copy, if there was one, worked.
 i=0
-until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/v1/circles")" = 405 ]; do
+until [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health")" = 200 ]; do
   i=$((i + 1))
   if [ "$i" -ge 15 ]; then
     docker logs regia-relay >&2

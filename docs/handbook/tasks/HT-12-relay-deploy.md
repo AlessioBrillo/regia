@@ -29,7 +29,9 @@ I telefoni raggiungono `https://<nome>/` anche fuori casa e l'app riesce a crear
    controlla che risponda. Per aggiornare si rilancia: chiave e dati restano.
 2. Copia la chiave nel gestore di password, non nel repo.
 3. Aggiungi il blocco di `backend/relay/Caddyfile.example` con il tuo nome e ricarica Caddy.
-4. Da fuori casa controlla che `https://<nome>/v1/circles` risponda `405` a una richiesta GET.
+4. Da fuori casa controlla che `https://<nome>/health` risponda `200`. Fallo controllare ogni pochi minuti anche a un
+   servizio di monitoraggio a tua scelta: `503` vuol dire che il database non risponde o che l'ultima copia giornaliera
+   non è riuscita (di solito, disco pieno). La risposta è solo un numero: non dice nulla delle famiglie.
 5. Il relay tiene da solo una copia al giorno, per sette giorni, accanto al database (`relay.db.copy-0` … `-6`: solo
    testo cifrato e l'elenco dei dispositivi). Programma una copia di quei file **fuori** dal server.
 

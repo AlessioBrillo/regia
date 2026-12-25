@@ -4,7 +4,10 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -49,6 +52,8 @@ struct Inner {
     path: PathBuf,
     create_key_hash: String,
     window: Mutex<Window>,
+    /// The last daily clean-up or copy failed.
+    daily_failed: AtomicBool,
 }
 
 /// The requests of the current minute, and the last day the daily work was done.
@@ -112,6 +117,7 @@ pub fn app(db: &Path, create_key: &str) -> rusqlite::Result<Router> {
             devices: HashMap::new(),
             day: 0,
         }),
+        daily_failed: AtomicBool::new(false),
     });
     Ok(Router::new()
         .route("/v1/circles", post(create))
@@ -127,6 +133,8 @@ pub fn app(db: &Path, create_key: &str) -> rusqlite::Result<Router> {
         .route("/v1/circles/{circle}/ops", get(pull).post(push))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .layer(middleware::from_fn_with_state(state.clone(), limit))
+        // After the limit: a flood of strangers must not look like a relay that is down.
+        .route("/health", get(health))
         .with_state(state))
 }
 
@@ -162,11 +170,30 @@ async fn limit(State(s): State<Shared>, req: Request, next: Next) -> Result<Resp
         }
         std::mem::replace(&mut w.day, today()) != today()
     };
-    if new_day && daily(&s.db(), &s.path, today()).is_err() {
-        // Nothing about any request: only that the operator has to look at the disk.
-        eprintln!("regia-relay: the daily clean-up or copy failed");
+    if new_day {
+        let failed = daily(&s.db(), &s.path, today()).is_err();
+        s.daily_failed.store(failed, Ordering::Relaxed);
+        if failed {
+            // Nothing about any request: only that the operator has to look at the disk.
+            eprintln!("regia-relay: the daily clean-up or copy failed");
+        }
     }
     Ok(next.run(req).await)
+}
+
+/// For the operator's monitor: 200 when the database answers and the last daily work succeeded, 503 otherwise.
+/// A status and nothing else: no count, no circle, no time.
+async fn health(State(s): State<Shared>) -> StatusCode {
+    let read = s
+        .db()
+        .query_row("SELECT EXISTS (SELECT 1 FROM circle)", [], |r| {
+            r.get::<_, bool>(0)
+        });
+    if read.is_ok() && !s.daily_failed.load(Ordering::Relaxed) {
+        StatusCode::OK
+    } else {
+        StatusCode::SERVICE_UNAVAILABLE
+    }
 }
 
 /// Keeps a copy for a week, then deletes the circles nobody uses any more. The copy comes first: a clock set wrong
@@ -622,7 +649,55 @@ async fn push(
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
+    use std::io::{Read as _, Write as _};
+
     use super::*;
+
+    /// The status and the body of a GET.
+    async fn get(at: std::net::SocketAddr, path: &'static str) -> (String, String) {
+        tokio::task::spawn_blocking(move || {
+            let mut c = std::net::TcpStream::connect(at).unwrap();
+            write!(
+                c,
+                "GET {path} HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n"
+            )
+            .unwrap();
+            let mut all = String::new();
+            c.read_to_string(&mut all).unwrap();
+            let (head, body) = all.split_once("\r\n\r\n").unwrap();
+            (head[9..12].to_owned(), body.to_owned())
+        })
+        .await
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn health_tells_a_failed_copy_and_survives_a_flood() {
+        let dir = std::env::temp_dir().join(format!("regia-relay-health-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (name, broken) in [("good", false), ("bad", true)] {
+            let dir = dir.join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            if broken {
+                // A folder where the copy has to be written.
+                for day in 0..COPIES {
+                    std::fs::create_dir(dir.join(format!("relay.db.copy-{day}.partial"))).unwrap();
+                }
+            }
+            let app = app(&dir.join("relay.db"), "k").unwrap();
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let at = listener.local_addr().unwrap();
+            tokio::spawn(async move { axum::serve(listener, app).await });
+            assert_eq!(get(at, "/health").await, ("200".into(), String::new()));
+            // The first request of the day does the daily work.
+            for _ in 0..PER_STRANGERS {
+                assert_eq!(get(at, "/v1/circles").await.0, "405");
+            }
+            assert_eq!(get(at, "/v1/circles").await.0, "429");
+            let expected = if broken { "503" } else { "200" };
+            assert_eq!(get(at, "/health").await, (expected.into(), String::new()));
+        }
+    }
 
     #[test]
     fn the_daily_work_deletes_only_unused_circles_and_keeps_a_copy() {
