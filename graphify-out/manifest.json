@@ -1110,9 +1110,9 @@
     "semantic_hash": ""
   },
   "docs/adr/008-ai-gateway-task-router.md": {
-    "mtime": 1798149248.623851,
-    "seen": 1798153256.481541,
-    "ast_hash": "2e8e35caab15e9ecb37fecacfb53e925",
+    "mtime": 1798195203.8929715,
+    "seen": 1798195246.2610157,
+    "ast_hash": "59cfbcd4f19ade36dd108f4ecb881929",
     "semantic_hash": ""
   },
   "docs/adr/009-ai-providers-runtimes.md": {
@@ -1122,8 +1122,8 @@
     "semantic_hash": ""
   },
   "docs/adr/010-telemetry-and-audit.md": {
-    "mtime": 1798193632.122127,
-    "seen": 1798193987.7044418,
+    "mtime": 1798195195.4129517,
+    "seen": 1798195246.2610157,
     "ast_hash": "7432674049efa63577bad9739dc96fc5",
     "semantic_hash": ""
   },
@@ -1428,8 +1428,8 @@
     "semantic_hash": ""
   },
   "docs/threat-model/README.md": {
-    "mtime": 1798193640.417229,
-    "seen": 1798193987.7054334,
+    "mtime": 1798195195.431394,
+    "seen": 1798195246.2610157,
     "ast_hash": "c7544d669e1e35f98920978eea84fcf3",
     "semantic_hash": ""
   },
@@ -1578,8 +1578,8 @@
     "semantic_hash": ""
   },
   "backend/relay/src/lib.rs": {
-    "mtime": 1798193763.0,
-    "seen": 1798193987.7034166,
+    "mtime": 1798195195.4061377,
+    "seen": 1798195246.2564614,
     "ast_hash": "d4d214e17d560e65f6b4f6849e2ef68a",
     "semantic_hash": ""
   },
@@ -1638,8 +1638,8 @@
     "semantic_hash": ""
   },
   "docs/handbook/tasks/HT-12-relay-deploy.md": {
-    "mtime": 1798193632.1210732,
-    "seen": 1798193987.7044418,
+    "mtime": 1798195195.4216053,
+    "seen": 1798195246.2610157,
     "ast_hash": "d5cfa8390c7885eb3f6e3ad6603ba004",
     "semantic_hash": ""
   },
@@ -1686,8 +1686,8 @@
     "semantic_hash": ""
   },
   "backend/relay/deploy.sh": {
-    "mtime": 1798193640.3408365,
-    "seen": 1798193987.7034166,
+    "mtime": 1798195195.4025142,
+    "seen": 1798195246.2564614,
     "ast_hash": "e319b0e0300664ebadcd5a9cef4765e7",
     "semantic_hash": ""
   },
@@ -1815,6 +1815,12 @@
     "mtime": 1798149248.6298728,
     "seen": 1798153256.481541,
     "ast_hash": "c7361d500c069b03120201c203e04b4a",
+    "semantic_hash": ""
+  },
+  "docs/experiments/ai-01/results-gateway-r3-2026-12-25.md": {
+    "mtime": 1798195203.8966103,
+    "seen": 1798195246.2610157,
+    "ast_hash": "5f748882389420d688de88eaf7360c25",
     "semantic_hash": ""
   }
 }
