@@ -1,6 +1,6 @@
 # ADR-008 — AI gateway and task router interface
 
-- Status: proposed (waiting for the AI-01 runs)
+- Status: accepted (trial, 2026-12-25)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-09, AR-10, R-07
@@ -20,9 +20,9 @@ Implement at least two real runtimes before generalizing; contract tests per ada
 
 ## Decision
 
-**Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
-
-Constraint: no over-abstract adapter before two real runtimes exist.
+**Trial** (owner decision 2026-12-25): alternative A, one thin adapter for each runtime behind the task contract. The
+router decides on metadata before a prompt exists, deterministic code checks every answer, and a failure is an error: it
+never becomes a success or a silent change of runtime. Which runtime is used, if any, is ADR-009.
 
 ## Evidence
 
@@ -33,17 +33,18 @@ and whose failure half way became an error each time. The cloud runtime has not 
 
 ## Consequences
 
-To be filled when the decision is taken.
+The contract stays in the spike; the app calls the rules directly. It moves to `core/` only when ADR-009 chooses a model.
 
 ## Migration / rollback
 
-To be filled when the decision is taken.
+Nothing in the app depends on it: without a model the rules go on as they are.
 
 ## Residual risks
 
-To be filled when the decision is taken.
+The validator refuses malformed answers, not wrong ones: 8 of the 20 real answers were wrong and passed, 4 of them
+dangerously. A person confirms every date. Consent and `canary` routing to a cloud runtime are tested with fakes only.
 
 ## Conditions to reopen
 
-Not decided yet. It is settled when two real runtimes pass the contract suite. Everyday family logistics stay out
-of any cloud route until a targeted review (roadmap, 2026-12-24).
+A cloud runtime that does not fit the contract, or a task that is not one short text in and one proposal out. Everyday
+family logistics stay out of any cloud route until a targeted review (roadmap, 2026-12-24).

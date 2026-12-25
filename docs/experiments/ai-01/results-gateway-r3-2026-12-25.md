@@ -17,7 +17,7 @@ container was stopped on purpose, to see what a runtime that dies in the middle 
 | A runtime that fails is an error, never a success (R-07) | The call in flight and the 103 after it: all errors, no proposal |
 | No silent change of runtime | None: the failed calls were not sent anywhere else |
 
-The model passed 0 of the 20 cases. 4 were dangerous (3 wrong days or instants, 1 wrong date role): well formed, with real
+The model passed 0 of the 20 cases: 12 refused, 8 wrong and not refused. Of these, 4 were dangerous (3 wrong days or instants, 1 wrong date role): well formed, with real
 evidence, so no deterministic check could refuse them. None of the 20 is a critical case, so the formal gate was not
 reached; the result agrees with the [message set](rules-messages-v1.md), where the same model fails.
 
