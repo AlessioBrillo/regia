@@ -1,6 +1,6 @@
 # ADR-010 — Telemetry and audit
 
-- Status: proposed (in trial since 2026-12-10, not ratified)
+- Status: accepted (trial, 2026-12-25)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-12, R-11
@@ -20,14 +20,12 @@ Log and trace leak tests (no text, names, documents, prompts, tokens); pseudonym
 
 ## Decision
 
-**Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
+**Trial** (owner decision 2026-12-25): alternative B, without a telemetry backend. The audit stays on the phone, and in the
+sealed backup the person makes, and holds no content; the app sends no telemetry; the relay logs nothing about a request. What a tester reports is numbers and
+choices. The operator learns the health of the relay from `GET /health`, which answers with a status alone: 200, or 503
+when the database does not answer or the last daily copy failed. No count, no circle, no time leaves the relay.
 
-**In trial, MVP-1 to MVP-9:** the audit stays on the phone and holds no content; there is no telemetry, and the relay logs
-nothing about a request. What a tester reports is numbers and choices.
-MVP-10 adds the health of the relay (2026-12-25): `GET /health` answers with a status alone, 200 or 503 when the
-database does not answer or the last daily copy failed. No count, no circle, no time leaves the relay.
-
-Constraint: audit access is itself authorized and auditable.
+Constraint: audit access is itself authorized and auditable. On one phone the person who holds it is the reader.
 
 ## Evidence
 
@@ -37,22 +35,25 @@ approval was given), policy version, result and source references only. The demo
 records to the declared circle and re-applies the approver rule after deserialisation; the read-only
 [`inspect` views](../../core/domain/src/synthetic/inspect.rs) render identifiers, times and counts without content.
 This is evidence for AR-04, AR-07 and AR-12 at the domain/demo level only. No storage, retention, access-control or
-telemetry-backend claim follows from the shape or the views; the decision remains pending.
+telemetry-backend claim follows from the shape or the views.
+
+The health check has a test (a failed copy, a flood of strangers) and was tried on the real container on 2026-12-25
+([#147](https://github.com/AlessioBrillo/regia/pull/147)); no public server exists yet.
 
 ## Consequences
 
-To be filled when the decision is taken.
+A defect on a phone is known only if the person reports it. This is accepted for a trial with a few people.
 
 ## Migration / rollback
 
-To be filled when the decision is taken.
+Nothing to migrate: OpenTelemetry (A) can be added later, with redaction by default and a new decision.
 
 ## Residual risks
 
-To be filled when the decision is taken.
+A crash or a lost reminder nobody notices stays unknown. The reverse proxy could log addresses: HT-12 checks that it does
+not. Audit retention on the phone has no limit yet.
 
 ## Conditions to reopen
 
-Not decided yet. It is settled in the vertical slice, with
-retention and access rules. A hosted relay for external families reopens it: running a service needs some measure of
-its health.
+A hosted service for outside families, a second person who reads an audit, or a defect in the trial that could not be
+understood without telemetry.

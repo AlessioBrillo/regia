@@ -1110,9 +1110,9 @@
     "semantic_hash": ""
   },
   "docs/adr/008-ai-gateway-task-router.md": {
-    "mtime": 1798195203.8929715,
-    "seen": 1798195246.2610157,
-    "ast_hash": "59cfbcd4f19ade36dd108f4ecb881929",
+    "mtime": 1798233090.9593465,
+    "seen": 1798233100.677947,
+    "ast_hash": "fb98c418d6f075746dae4a9bf56f3433",
     "semantic_hash": ""
   },
   "docs/adr/009-ai-providers-runtimes.md": {
@@ -1122,9 +1122,9 @@
     "semantic_hash": ""
   },
   "docs/adr/010-telemetry-and-audit.md": {
-    "mtime": 1798195195.4129517,
-    "seen": 1798195246.2610157,
-    "ast_hash": "7432674049efa63577bad9739dc96fc5",
+    "mtime": 1798233091.0066035,
+    "seen": 1798233100.677947,
+    "ast_hash": "239fa925d1a35a517057a450240eeb5b",
     "semantic_hash": ""
   },
   "docs/adr/011-search-and-indexes.md": {
@@ -1140,9 +1140,9 @@
     "semantic_hash": ""
   },
   "docs/adr/README.md": {
-    "mtime": 1798131655.7242336,
-    "seen": 1798134164.0312815,
-    "ast_hash": "fc588b66555cb4caa245ec424aee5394",
+    "mtime": 1798232980.11049,
+    "seen": 1798232989.4800792,
+    "ast_hash": "5cf3c047f01e71d5051eada822f4363c",
     "semantic_hash": ""
   },
   "docs/experiments/AI-01-ai-gateway-runtimes.md": {
@@ -1818,9 +1818,9 @@
     "semantic_hash": ""
   },
   "docs/experiments/ai-01/results-gateway-r3-2026-12-25.md": {
-    "mtime": 1798195203.8966103,
-    "seen": 1798195246.2610157,
-    "ast_hash": "5f748882389420d688de88eaf7360c25",
+    "mtime": 1798233091.0060697,
+    "seen": 1798233100.677947,
+    "ast_hash": "37af33c49ec0538f67744065178f3303",
     "semantic_hash": ""
   }
 }

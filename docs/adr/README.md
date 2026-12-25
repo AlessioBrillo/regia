@@ -13,8 +13,8 @@ An ADR is accepted only with reproducible evidence from an [experiment](../exper
 | [005](005-policy-engine.md) | Policy engine and label taxonomy | accepted (Cedar trial, 2026-11-12) | POL-01 · G1 |
 | [006](006-backend-modular-monolith.md) | Modular monolith, storage, backend API | deferred (2026-12-24) | When a server must do more than carry ciphertext |
 | [007](007-workflow-runtime.md) | State machine + outbox vs Temporal | deferred (2026-12-24) | With the first outside effect that a retry could repeat |
-| [008](008-ai-gateway-task-router.md) | AI gateway and task router | proposed (waiting for AI-01 runs) | [AI-01](../experiments/AI-01-ai-gateway-runtimes.md) · G1 |
+| [008](008-ai-gateway-task-router.md) | AI gateway and task router | accepted (trial, 2026-12-25) | [AI-01](../experiments/AI-01-ai-gateway-runtimes.md) · G1 |
 | [009](009-ai-providers-runtimes.md) | On-device and cloud AI runtimes | proposed (waiting for AI-01 runs) | [AI-01](../experiments/AI-01-ai-gateway-runtimes.md), [VOX-01](../experiments/VOX-01-voice-capture.md) · G1 |
-| [010](010-telemetry-and-audit.md) | Telemetry and audit | proposed (in trial since 2026-12-10) | Vertical slice · G2 |
+| [010](010-telemetry-and-audit.md) | Telemetry and audit | accepted (trial, 2026-12-25) | Vertical slice · G2 |
 | [011](011-search-and-indexes.md) | Search and indexes | deferred (2026-12-24) | When a person cannot find a note they wrote |
 | [012](012-native-vs-cross-platform.md) | Native vs cross-platform clients | proposed (Flutter trial in progress, 2026-12-10) | CL-01 (reduced run for MVP-1) · G1 |
