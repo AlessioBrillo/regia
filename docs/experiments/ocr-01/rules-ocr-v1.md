@@ -22,3 +22,9 @@ and is then a new version of this file.
 
 The photos are simulated: a crumpled sheet, handwriting, a glossy page and a real camera are not in the set. The trial on
 a phone (HT-10) reads real sheets. Debian's Tesseract is 5.3; the app's library carries 5.5 with the same model.
+
+## Result, 2026-12-27
+
+Tesseract 5.3.0, `tessdata_fast` 4.1.0 (`ita`, sha256 `b8f89e1e…`): **10 of 20, the exit is missed.** Straight 7 of 7, askew 1 of
+7, poor light 2 of 6. What was missed was a date or a title with one letter wrong, or a whole askew page. The correction
+these rules allow is [version 2](rules-ocr-v2.md).

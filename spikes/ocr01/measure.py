@@ -2,10 +2,14 @@
 
 Draws 20 invented sheets, spoils them like a photo taken by hand (7 straight, 7 askew, 6 in poor light) and reads them
 with Tesseract and the Italian `tessdata_fast` model, the one an app can carry. A sheet passes when its three strings are
-in the text, spaces aside. Rules and results: docs/experiments/ocr-01/rules-ocr-v1.md.
+in the text, spaces aside. Rules and results: docs/experiments/ocr-01/. Version 1 reads the photo as it is; version 2
+straightens it and evens out the light first, with the calls the Android library offers, on 20 other sheets.
 
-    sh spikes/ocr01/run.sh
+    sh spikes/ocr01/run.sh v1 | v2
 """
+
+import ctypes
+import math
 
 import random
 import re
@@ -39,6 +43,28 @@ SHEETS = [
     ("Laboratorio di ceramica", "sabato 5 dicembre", "15:45", "Associazione Mani in Terra|Vestiti comodi, che si possono sporcare."),
     ("Interruzione della corrente", "25 novembre 2026", "13:30", "Avviso ai residenti|Non usare gli ascensori durante i lavori."),
     ("Spettacolo dei burattini", "domenica 6 dicembre", "16:15", "Teatro dei Piccoli|Ingresso libero fino a esaurimento posti."),
+]
+SHEETS_2 = [
+    ("Gita al castello", "mercoledì 25 novembre", "7:50", "Scuola secondaria Manzoni|Partenza in pullman dal parcheggio. Rientro nel pomeriggio."),
+    ("Incontro con il pediatra", "giovedì 3 dicembre", "18:30", "Consultorio familiare|Tema della serata: il sonno dei bambini."),
+    ("Revisione della caldaia", "1 dicembre 2026", "14:15", "Avviso di intervento|È necessaria la presenza di un adulto in casa."),
+    ("Torneo di pallavolo", "sabato 12 dicembre", "9:00", "Palestra di via Garibaldi|Le squadre si presentano già in divisa."),
+    ("Riunione del consiglio", "lunedì 14 dicembre", "17:45", "Istituto Comprensivo Alba|Convocazione dei rappresentanti di classe."),
+    ("Prelievo del sangue", "venerdì 4 dicembre", "7:30", "Laboratorio analisi|Presentarsi a digiuno con l'impegnativa."),
+    ("Cresima dei ragazzi", "domenica 29 novembre", "11:15", "Parrocchia di San Giuseppe|Le famiglie sono attese mezz'ora prima."),
+    ("Chiusura della strada", "24 novembre 2026", "8:30", "Comune di Montebello|Divieto di sosta su entrambi i lati."),
+    ("Lezione di prova", "martedì 8 dicembre", "19:00", "Scuola di ballo Passo Doppio|Scarpe comode, ingresso gratuito."),
+    ("Consegna del pacco dono", "19 dicembre 2026", "10:00", "Comitato di quartiere|Ritiro presso la sede con questo foglio."),
+    ("Orientamento alle superiori", "sabato 28 novembre", "15:30", "Liceo Galilei|Visita dei laboratori con gli studenti."),
+    ("Controllo degli occhiali", "giovedì 10 dicembre", "16:45", "Ottica Vista Chiara|Portare la prescrizione precedente."),
+    ("Pulizia del giardino", "domenica 6 dicembre", "9:30", "Gruppo genitori|Guanti e rastrelli li portiamo noi."),
+    ("Recita di fine anno", "17 dicembre 2026", "18:15", "Scuola dell'infanzia Girasole|Due posti per ogni bambino."),
+    ("Sostituzione del contatore", "mercoledì 9 dicembre", "12:00", "Azienda elettrica|L'operatore mostrerà il tesserino."),
+    ("Cineforum per famiglie", "venerdì 18 dicembre", "20:30", "Sala della biblioteca|Al termine, tisana e biscotti."),
+    ("Iscrizioni al campo estivo", "2 dicembre 2026", "8:45", "Oratorio Don Bosco|Modulo compilato e firmato da un genitore."),
+    ("Foto di classe", "lunedì 23 novembre", "10:20", "Scuola Primaria Verdi|Si consiglia una maglietta chiara."),
+    ("Raccolta degli abiti usati", "sabato 19 dicembre", "14:00", "Croce Verde|Lasciare i sacchi chiusi davanti al portone."),
+    ("Prove del coro", "martedì 15 dicembre", "17:20", "Accademia Bel Canto|Portare lo spartito e una bottiglia d'acqua."),
 ]
 FONTS = ["DejaVuSans", "DejaVuSerif", "LiberationSans-Regular", "LiberationSerif-Regular", "DejaVuSansCondensed"]
 
@@ -102,28 +128,56 @@ def spoil(page, kind, rng):
     return out
 
 
+def correct(src, dst):
+    """Even light, straight lines, black on white: Leptonica with the defaults of Tesseract4Android 4.9.0."""
+    lib = ctypes.CDLL("liblept.so.5")
+    ptr, real, whole = ctypes.c_void_p, ctypes.c_float, ctypes.c_int
+
+    def call(name, result, *kinds):
+        f = getattr(lib, name)
+        f.restype, f.argtypes = result, kinds
+        return f
+
+    grey = call("pixConvertTo8", ptr, ptr, whole)(call("pixRead", ptr, ctypes.c_char_p)(str(src).encode()), 0)
+    even = call("pixBackgroundNormMorph", ptr, ptr, ptr, whole, whole, whole)(grey, None, 16, 3, 200)
+    sauvola = call("pixSauvolaBinarizeTiled", whole, ptr, whole, real, whole, whole, ptr, ctypes.POINTER(ptr))
+    find = call("pixFindSkewSweepAndSearch", whole, ptr, *[ctypes.POINTER(real)] * 2, whole, whole, real, real, real)
+    turn = call("pixRotate", ptr, ptr, real, whole, whole, whole, whole)
+
+    def binary(pix):
+        out = ptr()
+        sauvola(pix, 8, 0.35, 1, 1, None, ctypes.byref(out))
+        return out
+
+    angle, sure = real(), real()
+    find(binary(even), ctypes.byref(angle), ctypes.byref(sure), 8, 4, 30.0, 5.0, 0.01)
+    straight = turn(even, math.radians(angle.value), 1, 1, 0, 0)
+    call("pixWrite", whole, ctypes.c_char_p, ptr, whole)(str(dst).encode(), binary(straight), 3)
+
+
 def flat(text):
     return re.sub(r"\s+", " ", text).lower()
 
 
 def main():
-    data, keep = sys.argv[1], Path(sys.argv[2]) if len(sys.argv) > 2 else None
+    data, version = sys.argv[1], sys.argv[2]
+    sheets, seed = (SHEETS, 20261227) if version == "v1" else (SHEETS_2, 20261228)
     passed = 0
-    rng = random.Random(20261227)
+    rng = random.Random(seed)
     with tempfile.TemporaryDirectory() as tmp:
-        for i, sheet in enumerate(SHEETS):
+        for i, sheet in enumerate(sheets):
             kind = "straight" if i < 7 else "askew" if i < 14 else "dim"
             photo = Path(tmp) / f"{i:02}.jpg"
             spoil(draw(i, sheet), kind, rng).save(photo, quality=80)
-            if keep:
-                keep.mkdir(parents=True, exist_ok=True)
-                (keep / photo.name).write_bytes(photo.read_bytes())
+            if version == "v2":
+                correct(photo, photo.with_suffix(".png"))
+                photo = photo.with_suffix(".png")
             run = ["tesseract", str(photo), "-", "--tessdata-dir", data, "-l", "ita", "--psm", "3"]
             text = flat(subprocess.run(run, capture_output=True, text=True, check=True).stdout)
             missing = [s for s in sheet[:3] if flat(s) not in text]
             passed += not missing
             print(f"{i + 1:2} {kind:8} {'ok' if not missing else 'missing: ' + ', '.join(missing)}")
-    print(f"{passed}/20")
+    print(f"{version}: {passed}/20")
 
 
 main()
