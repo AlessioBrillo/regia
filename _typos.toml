@@ -15,3 +15,5 @@ proposte = "proposte"
 frase = "frase"
 # Italian UI strings of the MVP-9 app.
 diagnosi = "diagnosi"
+# Italian UI strings of the MVP-11 agenda.
+successivo = "successivo"
