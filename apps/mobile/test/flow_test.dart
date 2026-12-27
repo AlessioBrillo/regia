@@ -213,6 +213,18 @@ class FakeCore {
         original[r['id'] as String] = note['text'] as String;
         note['text'] = r['text'];
         ok = note;
+      case 'ask':
+        ok = {
+          'found': [
+            for (final n in notes) {'note': n, 'at': '2025-12-11 10:00:00.0'},
+          ],
+          'loose': false,
+          'what': 'open',
+          'mine': true,
+          'member': null,
+          'from': '2025-12-11 0:00:00.0',
+          'to': '2025-12-12 0:00:00.0',
+        };
       case 'original':
         ok = original[r['id']];
       case 'done':
@@ -799,6 +811,28 @@ void main() {
     await tester.tap(find.text('Va bene'));
     await tester.pumpAndSettle();
     expect(core.notes.single['notices'], [30]);
+  });
+
+  testWidgets('a question is answered with notes and says how it was read', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Dentista domani alle 10');
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Chiedi o cerca'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Cosa ho domani?');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('Una cosa'), findsOneWidget);
+    expect(find.text('Note e impegni, gio 11 dic, per te'), findsOneWidget);
+    expect(find.text('gio 11 dic, 10:00'), findsOneWidget);
+    // The note opens from here like from the home page.
+    await tester.tap(find.text('Dentista domani alle 10'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fatto'), findsOneWidget);
   });
 
   testWidgets('a repetition the rules cannot say is asked', (tester) async {

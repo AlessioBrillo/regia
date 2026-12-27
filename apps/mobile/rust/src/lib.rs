@@ -5,7 +5,7 @@
 //! the two symbols with `dart:ffi`.
 //!
 //! Request: `{"op": "open" | "capture" | "confirm" | "cancel" | "complete" | "notes" | "reminders" | "list" |
-//! "original" | "plan" | "notices" | "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
+//! "original" | "ask" | "plan" | "notices" | "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
 //! "accept_suggestion" | "skip_suggestion" | "backup_status" | "backup_setup" | "backup_confirm" | "backup_to" |
 //! "backup_saved" | "restore" | "family" | "create_family" | "invite" | "join_family" |
 //! "pending_members" | "approve_member" | "remove_member" | "leave_family" | "delete_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
@@ -18,8 +18,8 @@ use std::{
 };
 
 use regia_app::{
-    App, AppError, BackupError, Captured, Chosen, Due, FamilyStatus, Note, Repeat, ShareError,
-    SplitPart, Suggestion, SyncReport, Who, split_items,
+    Answer, App, AppError, BackupError, Captured, Chosen, Due, FamilyStatus, Note, Repeat, ShareError,
+    SplitPart, Suggestion, SyncReport, What, Who, Whose, split_items,
 };
 use regia_domain::capture::{CaptureError, DueError};
 use serde::Deserialize;
@@ -87,6 +87,10 @@ enum Request {
     },
     Original {
         id: String,
+    },
+    Ask {
+        text: String,
+        now: String,
     },
     Done,
     Notes,
@@ -270,6 +274,7 @@ fn run(req: Request) -> Result<Value, Failure> {
             &app.notices(&id, &notices, at(&now)?)
                 .map_err(|e| fail(&e))?,
         ),
+        Request::Ask { text, now } => answer(&app.ask(&text, at(&now)?).map_err(|e| fail(&e))?),
         Request::Original { id } => json!(app.original(&id).map_err(|e| fail(&e))?),
         Request::Done => done(&app.done().map_err(|e| fail(&e))?),
         Request::Notes => notes(&app.notes().map_err(|e| fail(&e))?),
@@ -509,6 +514,33 @@ fn report(r: &SyncReport) -> Value {
     })
 }
 
+/// Times without an offset: the clock on the wall.
+fn answer(a: &Answer) -> Value {
+    let q = &a.question;
+    let found: Vec<Value> = a
+        .found
+        .iter()
+        .map(|f| json!({ "note": note(&f.note), "at": f.at.map(|t| t.to_string()) }))
+        .collect();
+    json!({
+        "found": found,
+        "loose": a.loose,
+        "what": match q.what {
+            What::Open => "open",
+            What::Appointments => "appointments",
+            What::Done => "done",
+            What::ToBuy => "to_buy",
+            What::Bought => "bought",
+            What::Late => "late",
+            What::Undated => "undated",
+        },
+        "mine": q.whose == Whose::Mine,
+        "member": a.member,
+        "from": q.range.map(|r| r.0.to_string()),
+        "to": q.range.map(|r| r.1.to_string()),
+    })
+}
+
 /// What the note left out and the rules chose.
 fn left_out(chosen: Option<Chosen>) -> Option<&'static str> {
     chosen.map(|c| match c {
@@ -708,6 +740,9 @@ mod tests {
             "Chiamare il dentista domani alle dieci"
         );
         call(&json!({"op": "complete", "id": id, "now": now}));
+        let asked = call(&json!({"op": "ask", "text": "Cosa ho fatto oggi?", "now": now}));
+        assert_eq!(asked["ok"]["found"][0]["note"]["text"], "Dentista");
+        assert_eq!(asked["ok"]["from"], "2025-12-10 0:00:00.0", "{asked}");
         repeating(now);
         assert_eq!(call(&json!({"op": "notes"}))["ok"], json!([]));
 

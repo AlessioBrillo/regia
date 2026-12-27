@@ -40,7 +40,7 @@ SHEETS = [
     ("Interruzione della corrente", "25 novembre 2026", "13:30", "Avviso ai residenti|Non usare gli ascensori durante i lavori."),
     ("Spettacolo dei burattini", "domenica 6 dicembre", "16:15", "Teatro dei Piccoli|Ingresso libero fino a esaurimento posti."),
 ]
-FONTS = ["DejaVuSans", "DejaVuSerif", "LiberationSans-Regular", "LiberationSerif-Regular", "LiberationSansNarrow-Regular"]
+FONTS = ["DejaVuSans", "DejaVuSerif", "LiberationSans-Regular", "LiberationSerif-Regular", "DejaVuSansCondensed"]
 
 
 def font(name, size):
