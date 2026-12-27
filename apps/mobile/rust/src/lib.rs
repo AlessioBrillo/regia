@@ -200,6 +200,7 @@ fn run(req: Request) -> Result<Value, Failure> {
             | Request::PendingMembers
             | Request::ApproveMember { .. }
             | Request::RemoveMember { .. }
+            | Request::DeleteFamily
             | Request::Sync { .. }
     ))
     .then_some(guard);
@@ -666,6 +667,8 @@ mod tests {
             "family_invalid"
         );
 
+        a_slow_relay_holds_nobody_else();
+
         // The C ABI round trip.
         let req = CString::new(json!({"op": "notes"}).to_string()).unwrap();
         let raw = unsafe { regia_call(req.as_ptr()) };
@@ -680,6 +683,53 @@ mod tests {
                 .contains("bad_request")
         );
         unsafe { regia_free(raw) };
+    }
+
+    /// While the family is being deleted on a relay that does not answer, the screen can still read the notes.
+    fn a_slow_relay_holds_nobody_else() {
+        use std::{
+            io::{Read, Write},
+            sync::mpsc,
+            thread,
+            time::Duration,
+        };
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let (arrived, deleting) = mpsc::channel();
+        let (release, released) = mpsc::channel::<()>();
+        let relay = thread::spawn(move || {
+            let (mut create, _) = listener.accept().unwrap();
+            let _ = create.read(&mut [0; 4096]).unwrap();
+            let body = r#"{"token":"t"}"#;
+            write!(
+                create,
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+            drop(create);
+            let (delete, _) = listener.accept().unwrap();
+            arrived.send(()).unwrap();
+            released.recv().unwrap();
+            drop(delete);
+        });
+        let create = json!({"op": "create_family", "relay": url, "key": "k", "name": "Papa"});
+        assert_eq!(call(&create), json!({"ok": null}));
+
+        let delete = thread::spawn(|| call(&json!({"op": "delete_family"})));
+        deleting.recv().unwrap();
+        let (read, notes) = mpsc::channel();
+        thread::spawn(move || read.send(call(&json!({"op": "notes"}))));
+        let answer = notes.recv_timeout(Duration::from_secs(5));
+        release.send(()).unwrap();
+        assert_eq!(answer.unwrap(), json!({"ok": []}), "the notes waited");
+        assert_eq!(delete.join().unwrap()["error"]["kind"], "offline");
+        relay.join().unwrap();
+        assert!(
+            !call(&json!({"op": "family"}))["ok"].is_null(),
+            "nothing changed"
+        );
+        call(&json!({"op": "leave_family"}));
     }
 
     /// A weekly note through the JSON call: read, confirmed, done once, undone and discarded.

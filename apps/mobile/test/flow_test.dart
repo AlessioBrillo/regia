@@ -269,10 +269,11 @@ class FakeCore {
         final note = notes.firstWhere((n) => n['id'] == r['id']);
         note['due'] = r['due'];
         note['due_confirmed'] = true;
-        note['mine'] = false;
-        note['assigned_to'] = (family!['members'] as List)
+        final to = (family!['members'] as List)
             .cast<Map<String, Object?>>()
-            .firstWhere((m) => m['person'] == r['person'])['name'];
+            .firstWhere((m) => m['person'] == r['person']);
+        note['mine'] = to['me'];
+        note['assigned_to'] = to['name'];
         assigned.add(r['person'] as String);
         ok = note;
       case 'sync':
@@ -674,6 +675,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Per chi è?'), findsNothing);
     expect(core.assigned, ['p1']);
+  });
+
+  testWidgets('"Per me" takes back what someone else had to do', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Io', 'Marco']);
+    await pumpApp(tester, core);
+    await say(tester, 'Marco ritira il pacco venerdì');
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('per Marco'), findsOneWidget);
+
+    await tester.tap(find.text('Marco ritira il pacco venerdì'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cambia promemoria'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Per me'));
+    await tester.pumpAndSettle();
+    expect(core.assigned, ['p1', 'p0'], reason: 'the other phone must know');
+    expect(find.textContaining('per te'), findsOneWidget);
   });
 
   testWidgets('a repetition the rules cannot say is asked', (tester) async {

@@ -12,8 +12,8 @@ use std::{
     thread,
 };
 
-use regia_app::{App, AppError, FamilyStatus, Repeat, RepeatUnit, Timestamp};
 use axum::response::IntoResponse;
+use regia_app::{App, AppError, FamilyStatus, Repeat, RepeatUnit, Timestamp};
 use regia_share::{Body, Change, DeviceKeys, Op, PROTOCOL, Relay};
 use time::{Duration, OffsetDateTime, UtcOffset};
 
@@ -238,6 +238,28 @@ fn who_assigned_a_reminder_is_told_once_when_it_is_closed_and_nobody_else_is() {
     assert!(papa.sync(now()).unwrap().closed.is_empty(), "told once");
     assert!(mamma.sync(now()).unwrap().closed.is_empty());
     assert!(marco.sync(now()).unwrap().closed.is_empty());
+}
+
+#[test]
+fn a_reminder_taken_back_stops_ringing_on_the_other_phone() {
+    let (url, _) = relay("back");
+    let papa = App::open(&dir("back-papa")).unwrap();
+    let mamma = App::open(&dir("back-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    let id = give(&papa, "Ritirare il pacco", "Mamma");
+    mamma.sync(now()).unwrap();
+    assert_eq!(mamma.reminders(now()).unwrap().len(), 1);
+
+    let due = now() + Duration::hours(21);
+    let mine = papa
+        .assign(&id, &person(&papa, "Papa"), due, now())
+        .unwrap();
+    assert!(mine.mine);
+    papa.sync(now()).unwrap();
+    mamma.sync(now()).unwrap();
+    assert_eq!(papa.reminders(now()).unwrap().len(), 1);
+    assert!(mamma.reminders(now()).unwrap().is_empty());
 }
 
 #[test]

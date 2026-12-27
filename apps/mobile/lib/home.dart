@@ -775,10 +775,15 @@ class _HomePageState extends State<HomePage>
     Repeat? repeat,
     bool ask = true,
   }) async {
-    final who = person ?? await _who();
+    var who = person ?? await _who();
     if (who == null) return;
+    if (who.isEmpty && _notes.any((n) => n.id == id && !n.mine)) {
+      // Given to this phone's person instead of left without one: only a shared change reaches who had it before.
+      who = _family?.members.where((m) => m.me).firstOrNull?.person ?? '';
+    }
+    final to = who;
     final note = await _guard(
-      () => who.isEmpty ? _regia.confirm(id, due) : _regia.assign(id, who, due),
+      () => to.isEmpty ? _regia.confirm(id, due) : _regia.assign(id, to, due),
     );
     if (note != null && repeat != null) {
       await _guard(() => _regia.repeat(id, repeat));
