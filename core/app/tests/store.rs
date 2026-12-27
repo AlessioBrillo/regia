@@ -116,6 +116,20 @@ fn an_unreadable_line_stops_the_move_and_every_file_stays() {
     assert!(d.join("objects.jsonl").exists() && !d.join("regia.db").exists());
 }
 
+#[test]
+fn a_store_without_the_index_of_words_gets_it() {
+    let d = dir("words");
+    let app = App::open(&d).unwrap();
+    app.capture("Chiamare il veterinario", now()).unwrap();
+    drop(app);
+    let raw = Connection::open(d.join("regia.db")).unwrap();
+    raw.execute_batch("DROP TABLE words; PRAGMA user_version = 1;")
+        .unwrap();
+    drop(raw);
+    let app = App::open(&d).unwrap();
+    assert_eq!(app.ask("veterinario", now()).unwrap().found.len(), 1);
+}
+
 /// Run again by the test below as a process of its own: it writes until it is killed.
 #[test]
 fn child_that_writes_until_killed() {

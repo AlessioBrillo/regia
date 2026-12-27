@@ -14,6 +14,7 @@
 //! Storage: one `SQLite` database in the app's private directory (`store.rs`, ADR-002). A change, its audit record and
 //! what the family must receive are one transaction. An unreadable row is an error: it is never dropped.
 
+mod ask;
 mod backup;
 mod family;
 mod legacy;
@@ -26,11 +27,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub use ask::{Answer, Found};
 pub use backup::{BackupError, BackupStatus};
 use family::kind_of;
 pub use family::{Added, Closed, FamilyMember, FamilyStatus, Joiner, NewPlan, SyncReport};
 pub use regia_assist::{
     appointment::Read as AppointmentRead,
+    ask::{Question, What, Whose},
     due::{Chosen, Due, PIPELINE, Repeats},
     list::Items,
 };
@@ -515,7 +518,10 @@ impl App {
     /// A storage or corruption error.
     pub fn done(&self) -> Result<Vec<(Note, OffsetDateTime)>, AppError> {
         let tx = self.store.read()?;
-        let (tasks, records): (Vec<_>, Vec<_>) = tx.done(DONE_SHOWN)?.into_iter().unzip();
+        let (tasks, records): (Vec<_>, Vec<_>) = tx
+            .closed(Op::Complete, i64::MIN, i64::MAX, DONE_SHOWN)?
+            .into_iter()
+            .unzip();
         let notes = Self::notes_of(&tx, &tasks)?;
         Ok(notes
             .into_iter()

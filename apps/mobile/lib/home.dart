@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'agenda.dart';
+import 'ask.dart';
 import 'backup.dart';
 import 'done.dart';
 import 'family.dart';
@@ -1251,6 +1252,18 @@ class _HomePageState extends State<HomePage>
     appBar: AppBar(
       title: const Text('Regìa'),
       actions: [
+        IconButton(
+          tooltip: 'Chiedi o cerca',
+          icon: const Icon(Icons.search),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => AskPage(
+                ask: (text) => _guard(() => _regia.ask(text)),
+                onTap: _actions,
+              ),
+            ),
+          ),
+        ),
         if (widget.backupFiles != null)
           IconButton(
             tooltip: _backupDue ? 'Backup: da fare' : 'Backup',

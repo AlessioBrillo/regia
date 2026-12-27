@@ -128,16 +128,17 @@ pub(crate) fn put_all(
     for e in objects.iter().filter(area) {
         tx.put_envelope(e)?;
     }
+    // What was first said before the notes, which are found by it.
+    for (source, text) in originals.into_iter().flatten() {
+        tx.put_original(source, text)?;
+    }
     for e in objects.iter().filter(|e| !area(e)) {
         tx.put_envelope(e)?;
     }
     for a in audit {
         tx.add_audit(a)?;
     }
-    if let Some(known) = originals {
-        for (source, text) in known {
-            tx.put_original(source, text)?;
-        }
+    if originals.is_some() {
         return Ok(());
     }
     let corrected: HashSet<ObjectId> = audit

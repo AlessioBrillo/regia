@@ -107,6 +107,7 @@ class Note {
     this.repeat,
     this.appointment,
     this.notices = const [],
+    this.done = false,
   });
 
   factory Note.fromJson(Map<String, dynamic> j) => Note(
@@ -127,6 +128,7 @@ class Note {
         ? null
         : Appointment.fromJson(j['appointment'] as Map<String, dynamic>),
     notices: (j['notices'] as List?)?.cast<int>() ?? const [],
+    done: j['status'] == 'done',
   );
 
   final String id;
@@ -150,6 +152,7 @@ class Note {
 
   /// When to remind, in minutes before [due]; none means at [due].
   final List<int> notices;
+  final bool done;
 
   /// When it is due again if done at [now]: late turns are skipped, not piled up. Null when it does not repeat.
   DateTime? next(DateTime now) =>
@@ -413,6 +416,67 @@ class Captured {
 
   /// Present when the rules read an appointment: when it ends, if said (wall clock), and whether it is everyone's.
   final ({DateTime? ends, bool everyone})? appointment;
+}
+
+/// What the notes say to a question, and how it was read.
+class Answer {
+  Answer.fromJson(Map<String, dynamic> j)
+    : found = [
+        for (final f in (j['found'] as List).cast<Map<String, dynamic>>())
+          (
+            note: Note.fromJson(f['note'] as Map<String, dynamic>),
+            at: _wall(f['at'] as String?),
+          ),
+      ],
+      loose = j['loose'] as bool,
+      what = j['what'] as String,
+      mine = j['mine'] as bool,
+      member = j['member'] as String?,
+      from = _wall(j['from'] as String?),
+      to = _wall(j['to'] as String?);
+
+  /// The clock on the wall, as the core writes it: "2026-11-19 9:00:00.0".
+  static DateTime? _wall(String? t) {
+    if (t == null) return null;
+    final n = [for (final p in t.split(RegExp('[- :.]'))) int.parse(p)];
+    return DateTime(n[0], n[1], n[2], n[3], n[4]);
+  }
+
+  /// The notes, each with the turn asked about, or when it was done.
+  final List<({Note note, DateTime? at})> found;
+
+  /// Nothing answers the question as it was read: these only have its words.
+  final bool loose;
+
+  /// `open`, `appointments`, `done`, `to_buy`, `bought`, `late` or `undated`.
+  final String what;
+  final bool mine;
+  final String? member;
+  final DateTime? from;
+
+  /// The first moment after the time asked about.
+  final DateTime? to;
+
+  /// How the question was read, so that a wrong reading is seen: "Impegni, giovedì 19 nov, di Anna".
+  String get reading {
+    final last = to?.subtract(const Duration(minutes: 1));
+    return [
+      switch (what) {
+        'appointments' => 'Impegni',
+        'done' => 'Cose fatte',
+        'to_buy' => 'Da comprare',
+        'bought' => 'Acquisti',
+        'late' => 'In ritardo',
+        'undated' => 'Note senza data',
+        _ => 'Note e impegni',
+      },
+      if (from != null)
+        day(from!) == day(last!)
+            ? '${day(from!)}${to!.difference(from!).inHours < 23 ? ', dalle ${hour(from!)}' : ''}'
+            : 'dal ${day(from!)} al ${day(last)}',
+      if (member != null) 'di $member' else if (mine) 'per te',
+    ].join(', ');
+  }
 }
 
 /// An item the person usually buys again, proposed for the list. Never added without a choice.
@@ -690,6 +754,11 @@ class Regia {
   Note edit(String id, String text) => Note.fromJson(
     _send({'op': 'edit', 'id': id, 'text': text, 'now': _nowText})
         as Map<String, dynamic>,
+  );
+
+  /// Answers a question with the notes of this phone.
+  Answer ask(String text) => Answer.fromJson(
+    _send({'op': 'ask', 'text': text, 'now': _nowText}) as Map<String, dynamic>,
   );
 
   /// What the person first wrote, when the note was corrected since; null otherwise.

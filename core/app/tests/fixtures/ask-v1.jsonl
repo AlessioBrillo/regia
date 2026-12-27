@@ -1,0 +1,40 @@
+{"q":"Cosa ho giovedì?","want":["dentista"]}
+{"q":"Cosa devo fare oggi?","want":["maestra","piscina","libro"]}
+{"q":"Che impegni ho questa settimana?","want":["dentista","nonni","piscina","maestra","marco"]}
+{"q":"Cosa abbiamo sabato?","want":["nonni"]}
+{"q":"Cosa fa Mamma domani?","want":["pediatra"]}
+{"q":"Cosa deve fare Luca?","want":["carta"]}
+{"q":"Quando ho il dentista?","want":["dentista"]}
+{"q":"A che ora è la cena dai nonni?","want":["nonni"]}
+{"q":"Quando ho chiamato l'idraulico?","want":["idraulico"]}
+{"q":"Cosa ho fatto la settimana scorsa?","want":["idraulico","tessera"]}
+{"q":"Cosa devo comprare?","want":["latte","pane"]}
+{"q":"Cosa c'è nella lista della spesa?","want":["latte","pane"]}
+{"q":"Quando ho comprato il detersivo?","want":["detersivo"]}
+{"q":"Cosa ho domenica?","want":["marco"]}
+{"q":"Ho qualcosa venerdì?","want":["bollo"]}
+{"q":"Sono libero mercoledì?","want":[]}
+{"q":"Quando è il compleanno di Anna?","want":["compleanno"]}
+{"q":"regalo Anna","want":["regalo"]}
+{"q":"Cosa ho in ritardo?","want":["libro"]}
+{"q":"Cosa ho domani?","want":[]}
+{"q":"Impegni di domani","want":["pediatra"]}
+{"q":"Cosa c'è il 20 dicembre?","want":["compleanno"]}
+{"q":"Appuntamenti di novembre","want":["dentista","nonni","pediatra","piscina","maestra","marco"]}
+{"q":"Quando c'è piscina?","want":["piscina"]}
+{"q":"Cosa devo pagare?","want":["bollo"]}
+{"q":"Chi porta fuori la carta?","want":["carta"]}
+{"q":"Che cosa abbiamo questo fine settimana?","want":["nonni","marco"]}
+{"q":"Cosa ho questa sera?","want":["piscina"]}
+{"q":"Cosa ho domani mattina?","want":[]}
+{"q":"Ho impegni giovedì pomeriggio?","want":[]}
+{"q":"Ho impegni giovedì mattina?","want":["dentista"]}
+{"q":"What do I have on Thursday?","want":["dentista"]}
+{"q":"What's on the shopping list?","want":["latte","pane"]}
+{"q":"Quando ho rinnovato la tessera?","want":["tessera"]}
+{"q":"Cosa ho fatto sabato?","want":["tessera"]}
+{"q":"Note senza data","want":["regalo"]}
+{"q":"Cosa ho la prossima settimana?","want":["piscina"]}
+{"q":"Cosa fa Luca mercoledì?","want":["carta"]}
+{"q":"Quando vedo Marco?","want":["marco"]}
+{"q":"idraulico","want":["idraulico"]}

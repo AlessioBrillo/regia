@@ -6,6 +6,7 @@
 //! (ADR-008/009 stay proposed): R0 is the offline path.
 
 pub mod appointment;
+pub mod ask;
 pub mod contract;
 pub mod due;
 pub mod habit;

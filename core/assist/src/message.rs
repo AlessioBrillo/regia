@@ -83,6 +83,15 @@ pub(crate) fn end(
     })
 }
 
+/// The first day `text` (words with one space between) says, and the words it takes: for a question, which has no time
+/// to doubt about.
+pub(crate) fn asked_day(text: &str, now: OffsetDateTime) -> Option<(Date, usize, usize)> {
+    let tk = tokens(text);
+    let days = days(&tk, &[], now).ok()?;
+    let d = days.first()?;
+    Some((day_of(d)?, d.from, d.to))
+}
+
 /// Reads when `text` (after `norm-1`) happens.
 pub(crate) fn read(text: &str, now: OffsetDateTime) -> Due {
     let ask = |reason: &str, day| Due::Ask {

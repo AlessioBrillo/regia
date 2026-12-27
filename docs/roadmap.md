@@ -290,6 +290,9 @@ the phone. It is announced an hour before, and the evening before too when it is
 also on a reminder. The agenda shows a day or a week for everyone or for one person, and says what overlaps without
 blocking it. Making a shared one private closes it for the others and keeps another note here.
 
+Step 4, questions: "cosa ho giovedì?", "quando ho chiamato l'idraulico?", "cosa fa Mamma domani?" are read by rules on the
+phone and answered with the notes, their time and whose they are. How the question was read is written above the answer.
+
 Then the trials HT-10, HT-11 and HT-13. No outside family before a review of the cryptography and of privacy. Not in this
 increment: iOS, PDF, email, other calendars, push services, accounts, payments, actions outside Regìa.
 

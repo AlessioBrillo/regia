@@ -21,7 +21,7 @@ use uuid::Uuid;
 use crate::{AppError, Op, SPESA, is_item, is_shared, storage};
 
 pub(crate) const DB: &str = "regia.db";
-const VERSION: i64 = 1;
+const VERSION: i64 = 2;
 
 const SCHEMA: &str = "
 CREATE TABLE object (
@@ -39,6 +39,12 @@ CREATE INDEX audit_policy ON audit (policy);
 CREATE TABLE rev (object TEXT PRIMARY KEY, seq INTEGER NOT NULL, author TEXT NOT NULL) STRICT, WITHOUT ROWID;
 CREATE TABLE seen (op TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
+";
+
+/// Version 2: the words of each task, by the `seq` of its object. `secure-delete`: a deleted word leaves the index at once.
+const WORDS: &str = "
+CREATE VIRTUAL TABLE words USING fts5 (text, tokenize = 'unicode61 remove_diacritics 2');
+INSERT INTO words (words, rank) VALUES ('secure-delete', 1);
 ";
 
 /// The open database. A clone is the same connection.
@@ -63,10 +69,13 @@ impl Store {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(sql)?;
         match version {
-            0 => tx
-                .conn
-                .execute_batch(&format!("{SCHEMA} PRAGMA user_version = {VERSION};"))
-                .map_err(sql)?,
+            0 => tx.upgrade(&format!("{SCHEMA} {WORDS}"))?,
+            1 => {
+                tx.upgrade(WORDS)?;
+                for e in tx.objects()? {
+                    tx.put_envelope(&e)?;
+                }
+            }
             VERSION => {}
             newer => {
                 return Err(AppError::Storage(format!(
@@ -118,6 +127,12 @@ impl Tx<'_> {
         Ok(())
     }
 
+    fn upgrade(&self, schema: &str) -> Result<(), AppError> {
+        self.conn
+            .execute_batch(&format!("{schema} PRAGMA user_version = {VERSION};"))
+            .map_err(sql)
+    }
+
     /// Stores `object`, in place of the one with its id if there is one.
     pub(crate) fn put(&self, object: Object) -> Result<(), AppError> {
         self.put_envelope(&crate::envelope(object)?)
@@ -146,14 +161,41 @@ impl Tx<'_> {
             }
             _ => (None, false, false),
         };
-        self.conn
+        let seq: i64 = self
+            .conn
             .prepare_cached(
                 "INSERT INTO object (kind, id, status, item, shared, json) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-                 ON CONFLICT (kind, id) DO UPDATE SET status = ?3, item = ?4, shared = ?5, json = ?6",
+                 ON CONFLICT (kind, id) DO UPDATE SET status = ?3, item = ?4, shared = ?5, json = ?6
+                 RETURNING seq",
             )
-            .and_then(|mut s| s.execute(params![kind, id, status, item, shared, json(e)?]))
-            .map(|_| ())
-            .map_err(sql)
+            .and_then(|mut s| {
+                let row = params![kind, id, status, item, shared, json(e)?];
+                s.query_row(row, |r| r.get(0))
+            })
+            .map_err(sql)?;
+        if let Object::Task(t) = e.object() {
+            // Found by the words it has now and by the ones it was first said with.
+            let said = match t.title.provenance.sources().next() {
+                Some(s) => self.original(s.source)?.unwrap_or_default(),
+                None => String::new(),
+            };
+            let text = format!("{}\n{said}", t.title.value);
+            self.run("DELETE FROM words WHERE rowid = ?1", &[&seq])?;
+            self.run(
+                "INSERT INTO words (rowid, text) VALUES (?1, ?2)",
+                &[&seq, &text],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// The tasks that have a word beginning with each of `beginnings`, which are letters and digits only.
+    pub(crate) fn search(&self, beginnings: &[String]) -> Result<Vec<Task>, AppError> {
+        let all: Vec<String> = beginnings.iter().map(|w| format!("\"{w}\"*")).collect();
+        self.tasks(
+            "seq IN (SELECT rowid FROM words WHERE words MATCH ?1)",
+            &[&all.join(" ")],
+        )
     }
 
     /// Every object, in the order they were first stored.
@@ -185,23 +227,33 @@ impl Tx<'_> {
             .collect())
     }
 
-    /// The last `most` notes done, newest first, each with the record of its last completion.
-    pub(crate) fn done(&self, most: usize) -> Result<Vec<(Task, AuditEvent)>, AppError> {
+    /// The last `most` notes closed by `op`, done or bought, from one instant and before another (Unix seconds),
+    /// newest first, each with the record of the last time.
+    pub(crate) fn closed(
+        &self,
+        op: Op,
+        from: i64,
+        before: i64,
+        most: usize,
+    ) -> Result<Vec<(Task, AuditEvent)>, AppError> {
         // With `max()`, SQLite takes the other columns from the row that has it.
         let mut s = self
             .conn
             .prepare_cached(
                 "SELECT o.seq, o.json, a.seq, a.json, max(a.at) AS last FROM object o
                  JOIN audit a ON a.action = o.id AND a.policy = ?1
-                 WHERE o.kind = 'task' AND o.status = 'done' AND o.item = 0
-                 GROUP BY o.id ORDER BY last DESC LIMIT ?2",
+                 WHERE o.kind = 'task' AND o.status = 'done' AND o.item = ?3
+                 GROUP BY o.id HAVING last >= ?4 AND last < ?5 ORDER BY last DESC LIMIT ?2",
             )
             .map_err(sql)?;
         let rows = s
             .query_map(
                 params![
-                    Op::Complete.policy_version(),
-                    i64::try_from(most).unwrap_or(i64::MAX)
+                    op.policy_version(),
+                    i64::try_from(most).unwrap_or(i64::MAX),
+                    op == Op::Bought,
+                    from,
+                    before
                 ],
                 |r| Ok((parse::<Envelope>(r, 0), parse::<AuditEvent>(r, 2))),
             )
