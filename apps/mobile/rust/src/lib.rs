@@ -5,7 +5,7 @@
 //! the two symbols with `dart:ffi`.
 //!
 //! Request: `{"op": "open" | "capture" | "confirm" | "cancel" | "complete" | "notes" | "reminders" | "list" |
-//! "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
+//! "original" | "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
 //! "accept_suggestion" | "skip_suggestion" | "backup_status" | "backup_setup" | "backup_confirm" | "backup_to" |
 //! "backup_saved" | "restore" | "family" | "create_family" | "invite" | "join_family" |
 //! "pending_members" | "approve_member" | "remove_member" | "leave_family" | "delete_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
@@ -70,6 +70,9 @@ enum Request {
         id: String,
         text: String,
         now: String,
+    },
+    Original {
+        id: String,
     },
     Done,
     Notes,
@@ -228,6 +231,7 @@ fn run(req: Request) -> Result<Value, Failure> {
         Request::Edit { id, text, now } => {
             note(&app.edit(&id, &text, at(&now)?).map_err(|e| fail(&e))?)
         }
+        Request::Original { id } => json!(app.original(&id).map_err(|e| fail(&e))?),
         Request::Done => done(&app.done().map_err(|e| fail(&e))?),
         Request::Notes => notes(&app.notes().map_err(|e| fail(&e))?),
         Request::Reminders { now } => notes(&app.reminders(at(&now)?).map_err(|e| fail(&e))?),
@@ -645,6 +649,10 @@ mod tests {
         assert_eq!(
             call(&json!({"op": "edit", "id": id, "text": "Dentista", "now": now}))["ok"]["text"],
             "Dentista"
+        );
+        assert_eq!(
+            call(&json!({"op": "original", "id": id}))["ok"],
+            "Chiamare il dentista domani alle dieci"
         );
         call(&json!({"op": "complete", "id": id, "now": now}));
         repeating(now);

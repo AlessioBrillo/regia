@@ -7,7 +7,7 @@ An ADR is accepted only with reproducible evidence from an [experiment](../exper
 | ADR | Decision | Status | Scheduled (evidence · gate) |
 |---|---|---|---|
 | [001](001-rust-core-perimeter.md) | Perimeter of the shared Rust core | proposed (in trial since 2026-12-10) | DAT-01 + CL-01 · G1 |
-| [002](002-data-model-source-of-truth.md) | Data model and source of truth | proposed (in trial since 2026-12-10) | DAT-01 + CL-01 · G1 |
+| [002](002-data-model-source-of-truth.md) | Data model and source of truth | accepted (trial, SQLite, 2026-12-27) | DAT-01 + the measure on a phone |
 | [003](003-sync-engine-conflict-semantics.md) | Sync engine and conflict semantics | accepted (trial, MVP-3, 2026-12-14) | DAT-01 + MVP-3 · G1 |
 | [004](004-key-lifecycle-e2ee-mls.md) | Key lifecycle, E2EE and MLS | accepted (trial, MVP-3, 2026-12-14) | [CRY-01 reduced](../experiments/cry-01/results-mvp3.md) · G1 |
 | [005](005-policy-engine.md) | Policy engine and label taxonomy | deferred (2026-12-27; Cedar to start from) | With the first action outside Regìa |

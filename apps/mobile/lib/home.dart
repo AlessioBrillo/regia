@@ -834,6 +834,8 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> _actions(Note n) async {
+    final said = await _guard(() => _regia.original(n.id));
+    if (!mounted) return;
     final choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -841,6 +843,11 @@ class _HomePageState extends State<HomePage>
         child: ListView(
           shrinkWrap: true,
           children: [
+            if (said != null)
+              ListTile(
+                title: Text('Avevi scritto: «$said»'),
+                dense: true,
+              ),
             ListTile(
               leading: const Icon(Icons.alarm),
               title: Text(

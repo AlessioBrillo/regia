@@ -1,6 +1,6 @@
 # ADR-002 — Data model and source of truth
 
-- Status: proposed (in trial since 2026-12-10, not ratified)
+- Status: accepted (trial, 2026-12-27)
 - Date: 2026-11-07
 - Owner: Principal Engineer (area owners per [GOVERNANCE](../../GOVERNANCE.md))
 - Requirements: AR-01, AR-03, AR-11, R-01, R-14
@@ -22,19 +22,19 @@ Benchmark DAT-01: 2 and 5 clients, offline edits, concurrent edits, delete/resto
 
 ## Decision
 
-**Pending.** Not ratified before the evaluation above produces reproducible evidence (report §14.2).
+**Trial (owner decision, 2026-12-27): alternative A on each phone**, one SQLite database (`rusqlite`, bundled) as the single
+source of truth ([`core/app/src/store.rs`](../../core/app/src/store.rs)). An object is kept as its `Envelope` JSON, the
+logical contract; the columns beside it only serve the queries. A change, its audit record and what the family must
+receive are one transaction. Shared changes stay operations ordered by the relay (ADR-003).
 
-**In trial, MVP-1 to MVP-9:** the truth is on each phone: a file of objects rewritten atomically and an append-only audit,
-with shared changes as operations (ADR-003). DAT-01 rejected none of its alternatives, and this file store is not one
-of the measured ones: it is enough for one person's notes and a family's list.
-
-Constraint: Automerge + SQLite is a candidate, not a decision.
+Why not the others: DAT-01 rejected none, and nothing the product shares needs the merge of a CRDT (B) or a declared
+authority for each datum (D). The database is not encrypted beyond what Android does for every app: a key of its own, lost
+or damaged, would make the notes unreadable.
 
 ## Trial note (MVP-3, 2026-12-14)
 
 Under the [ADR-003](003-sync-engine-conflict-semantics.md) trial the source of truth for every object, shared ones
-included, stays the store on each device (today JSON lines); the relay holds ciphertext operations, never the truth.
-This ADR stays `proposed`: the trial chooses no storage engine.
+included, stays the store on each device; the relay holds ciphertext operations, never the truth.
 
 ## Evidence
 
@@ -50,7 +50,7 @@ Increment 4 ([results](../experiments/dat-01/results-increment-4.md)): alternati
 
 Schema v0 amendment (2026-11-27): the owner decision that an *area* is where an object is filed and a *circle* is who can see it is now a logical type (`Area { id, name, parent }`) and an optional `Fact<AreaId>` on `ObjectHeader`. A model-proposed area must carry a source; a person's confirmed choice may carry an unsourced reason. This changes the wire contract of the logical schema only (fixtures and contract suite updated); it chooses no storage, revision or merge representation, so ADR-002 stays `proposed`.
 
-The file store in trial, measured on 2026-12-25 (release build in a Linux container on the desktop, one change at a time,
+The file store of the first trial, measured on 2026-12-25 (release build in a Linux container on the desktop, one change at a time,
 40 changes for each size, synthetic notes; no phone):
 
 | Notes | Change p50 / p95 | Read all |
@@ -60,24 +60,28 @@ The file store in trial, measured on 2026-12-25 (release build in a Linux contai
 | 1000 | 10.4 / 11.4 ms | 4.9 ms |
 | 2000 | 35.1 / 40.6 ms | 11.1 ms |
 
+@@BENCH@@
+
 The whole file is rewritten at every change, so the cost grows with the notes, closed ones too. It is enough for a trial of
 weeks. A phone is slower than this desktop, so the 50 ms target may be missed well before 2000 notes: measure on a phone in
 HT-10 or HT-11, and replace the store before a product that people keep for years.
 
 ## Consequences
 
-To be filled when the decision is taken.
+SQLite is compiled into the core for each ABI. A change reads and writes only what it touches. Full-text search is in the
+same library (ADR-011).
 
 ## Migration / rollback
 
-To be filled when the decision is taken.
+The first opening of 0.12 moves the files of the earlier versions in, compares and keeps them in `legacy/` for 30 days. An
+unreadable line stops the move and leaves everything as it was. A backup made before still restores. The schema has a
+version, and a store made by a newer app is refused.
 
 ## Residual risks
 
-To be filled when the decision is taken.
+Who can read the app's private directory (a rooted phone) reads the notes (R-24). The measure on a phone is still missing.
 
 ## Conditions to reopen
 
-Not decided yet. The file store is replaced when a
-phone is measurably slow on a change (the target is a local write p95 under 50 ms) or when search needs an index
-(ADR-011).
+A phone where a change takes more than 50 ms at p95 with 5000 notes, a shared text that several people edit at once, or a
+database found damaged.
