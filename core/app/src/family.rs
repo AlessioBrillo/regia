@@ -8,7 +8,7 @@
 use regia_domain::{
     AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId, DeviceId, Object, ObjectId,
     PersonId, PolicyVersion, PrincipalId, Source, Task, TaskStatus, Timestamp,
-    capture::{confirm_due, reminder_due},
+    capture::reminder_due,
 };
 use regia_share::{
     Body, Change, DeviceKeys, Invite, JoinRequest, Member, Op as SharedOp, PROTOCOL, Relay, Roster,
@@ -18,7 +18,10 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::{App, AppError, FAMILY, Note, Op, chosen, envelope, is_item, lock, note, store::Tx};
+use crate::{
+    App, AppError, FAMILY, Note, Op, chosen, envelope, is_item, is_shared, lock, moved, note,
+    store::Tx,
+};
 
 const SYNC_LOCK: &str = ".sync-lock";
 /// Changes per operation, so that a snapshot stays well under the relay's request limit.
@@ -87,6 +90,17 @@ pub struct Closed {
     pub done: bool,
 }
 
+/// An appointment another member made or moved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewPlan {
+    /// The appointment as it is now.
+    pub note: Note,
+    /// Who did it.
+    pub by: String,
+    /// It was already known, at another time.
+    pub moved: bool,
+}
+
 /// What a sync brought.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SyncReport {
@@ -94,7 +108,9 @@ pub struct SyncReport {
     pub added: Vec<Added>,
     /// Reminders newly assigned to this phone's person.
     pub assigned: Vec<Note>,
-    /// Reminders this phone's person gave to someone and that another member closed.
+    /// Appointments other people made or moved, still to come.
+    pub planned: Vec<NewPlan>,
+    /// Reminders this phone's person gave to someone, and appointments, that another member closed.
     pub closed: Vec<Closed>,
     /// Texts of objects two people changed at once: the later change won.
     pub conflicts: Vec<String>,
@@ -486,20 +502,26 @@ impl App {
         due: OffsetDateTime,
         now: OffsetDateTime,
     ) -> Result<Note, AppError> {
-        let state = self.current()?;
-        let person: PersonId = state
-            .roster
-            .members
-            .iter()
-            .find(|m| m.person.to_string() == person)
-            .map(|m| m.person)
-            .ok_or(AppError::Family(ShareError::Invalid("member")))?;
+        let person = self.member(person)?;
         self.update(id, now, Op::Confirm, |task| {
-            let mut confirmed = confirm_due(task, Timestamp(due))?;
+            let mut confirmed = moved(task, due)?;
             reminder_due(&confirmed, None, Timestamp(now))?;
             confirmed.assignees = vec![chosen(person)?];
             Ok(confirmed)
         })
+    }
+
+    /// The members of this phone's family.
+    pub(crate) fn members(&self) -> Result<Vec<Member>, AppError> {
+        Ok(self.current()?.roster.members)
+    }
+
+    pub(crate) fn member(&self, person: &str) -> Result<PersonId, AppError> {
+        self.members()?
+            .iter()
+            .find(|m| m.person.to_string() == person)
+            .map(|m| m.person)
+            .ok_or(AppError::Family(ShareError::Invalid("member")))
     }
 
     /// Sends the queued changes and applies everything new, in relay order. Without a family it does nothing.
@@ -640,10 +662,11 @@ impl App {
         }
         // Only what is shared can be changed by others: never a personal note, whatever id a change carries.
         let spesa = tx.spesa()?;
-        let shared = |t: &Task| is_item(t, spesa) || !t.assignees.is_empty();
         if task.header.circle != state.circle
-            || !change.list_item && task.assignees.is_empty()
-            || before.as_ref().is_some_and(|t| rev.is_none() && !shared(t))
+            || !change.list_item && !is_shared(&task, None)
+            || before
+                .as_ref()
+                .is_some_and(|t| rev.is_none() && !is_shared(t, spesa))
         {
             return Ok(());
         }
@@ -833,9 +856,8 @@ impl App {
             return Ok(());
         };
         let list_item = is_item(task, tx.spesa()?);
-        let shared = list_item || !task.assignees.is_empty();
         // Before approval nothing is queued: `queue_existing` sends the state as it is by then.
-        if !shared || state.publish_existing {
+        if !is_shared(task, None) && !list_item || state.publish_existing {
             return Ok(());
         }
         let events = kind
@@ -963,7 +985,18 @@ fn tell(
                 by: state.name_of(author),
             });
         }
-        if is_mine(task) && !news.before.is_some_and(is_mine) {
+        if task.appointment.is_some() {
+            let due = |t: &Task| t.due.as_ref().map(|d| d.value);
+            let known = news.before.filter(|t| t.status == TaskStatus::Open);
+            let moved = known.is_some_and(|t| due(t) != due(task));
+            if (known.is_none() || moved) && !news.snapshot {
+                report.planned.push(NewPlan {
+                    note: note(task),
+                    by: state.name_of(author),
+                    moved,
+                });
+            }
+        } else if is_mine(task) && !news.before.is_some_and(is_mine) {
             report.assigned.push(note(task));
         }
     }
@@ -977,7 +1010,8 @@ fn tell(
         .find(|a| a.policy_version().as_str() == Op::Confirm.policy_version())
         .is_some_and(|a| *a.actor() == me.principal);
     let was_open = news.before.is_some_and(|t| t.status == TaskStatus::Open);
-    if was_open && asked_by_me && !is_mine(task) && !news.list_item {
+    let appointment = task.appointment.is_some();
+    if was_open && (asked_by_me && !is_mine(task) || appointment) && !news.list_item {
         report.closed.push(Closed {
             text: task.title.value.clone(),
             by: state.name_of(author),
@@ -1046,7 +1080,7 @@ pub(crate) const fn kind_of(op: Op) -> Option<ShareEventKind> {
         Op::Bought => ShareEventKind::Bought,
         Op::File | Op::Add | Op::Accept => ShareEventKind::Added,
         Op::Skip => ShareEventKind::Skipped,
-        Op::Reopen | Op::Edit | Op::Repeat => return None,
+        Op::Reopen | Op::Edit | Op::Repeat | Op::Notices => return None,
     })
 }
 

@@ -284,6 +284,12 @@ ho giovedì?" answers with the notes themselves. One signed APK for each step:
    consent each time and at most 5 euro a month.
 7. A second person who manages the family, deletion that deletes after 30 days, the relay online.
 
+Step 3, appointments: a note such as "cena dai nonni sabato alle 20" or "dalle 16 alle 19" is proposed as an appointment and
+one tap makes it a reminder. It is this person's alone unless the words name someone or everyone; a private one never leaves
+the phone. It is announced an hour before, and the evening before too when it is before nine; every notice can be changed,
+also on a reminder. The agenda shows a day or a week for everyone or for one person, and says what overlaps without
+blocking it. Making a shared one private closes it for the others and keeps another note here.
+
 Then the trials HT-10, HT-11 and HT-13. No outside family before a review of the cryptography and of privacy. Not in this
 increment: iOS, PDF, email, other calendars, push services, accounts, payments, actions outside Regìa.
 

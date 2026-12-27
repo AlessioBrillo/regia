@@ -3,6 +3,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'format.dart';
 import 'regia.dart';
 
 /// One proposal from the shopping habits, shown at [at]. It is worded as a proposal, never as a reminder, and
@@ -22,16 +23,24 @@ Nudge? nudgeFor(DateTime? day) {
   );
 }
 
-/// When to ring for [n]: at its date and, if it repeats, at the three times after it, so that a turn nobody ticked
-/// does not silence the next ones. Every start and
-/// the hourly background job plan them again.
-List<DateTime> occasions(Note n, DateTime now) {
-  final times = [if (n.due!.isAfter(now)) n.due!.toLocal()];
+/// When to ring for the turn of [n] at [start].
+List<DateTime> rings(Note n, DateTime start) => n.notices.isEmpty
+    ? [start]
+    : [for (final m in n.notices) start.subtract(Duration(minutes: m))];
+
+/// When to ring for [n], with the time it is about: for its date and, if it repeats, for the three times after it, so
+/// that a turn nobody ticked does not silence the next ones. Every start and the hourly background job plan them again.
+List<(DateTime, DateTime)> occasions(Note n, DateTime now) {
+  final starts = [if (n.due!.isAfter(now)) n.due!.toLocal()];
   var last = n.due!.isAfter(now) ? n.due!.toLocal() : now;
   for (var i = 0; n.repeat != null && i < 3; i++) {
-    times.add(last = n.repeat!.after(last));
+    starts.add(last = n.repeat!.after(last));
   }
-  return times;
+  return [
+    for (final start in starts)
+      for (final at in rings(n, start))
+        if (at.isAfter(now)) (at, start),
+  ];
 }
 
 /// How late the system may still deliver: without the exact-alarm permission, or on a sleeping phone, a reminder that
@@ -47,7 +56,7 @@ int occasionId(Note n, DateTime at) {
 
 /// What to do with the [pending] notifications so that the system has exactly what [due] asks for: which to cancel
 /// and which times to schedule. A time just passed is neither: if it is still pending, it is about to ring.
-({List<int> cancel, List<(int, DateTime, Note)> schedule}) plan(
+({List<int> cancel, List<(int, DateTime, Note, DateTime)> schedule}) plan(
   List<Note> due,
   Iterable<int> pending,
   DateTime now,
@@ -57,8 +66,15 @@ int occasionId(Note n, DateTime at) {
     final from = now.subtract(_onItsWay);
     var at = n.due!.toLocal();
     if (at.isBefore(from) && n.repeat != null) at = n.repeat!.after(from);
-    while (!at.isAfter(now)) {
-      if (!at.isBefore(from)) keep.add(occasionId(n, at));
+    // A turn still to come may have a notice that is due now.
+    final lead = n.notices.fold(0, (a, b) => a > b ? a : b);
+    final last = now.add(Duration(minutes: lead));
+    while (!at.isAfter(last)) {
+      for (final ring in rings(n, at)) {
+        if (!ring.isAfter(now) && !ring.isBefore(from)) {
+          keep.add(occasionId(n, ring));
+        }
+      }
       if (n.repeat == null) break;
       at = n.repeat!.after(at);
     }
@@ -70,9 +86,18 @@ int occasionId(Note n, DateTime at) {
     ],
     schedule: [
       for (final n in due)
-        for (final at in occasions(n, now)) (occasionId(n, at), at, n),
+        for (final (at, start) in occasions(n, now))
+          (occasionId(n, at), at, n, start),
     ],
   );
+}
+
+/// What the notification says at [at] about the turn of [n] at [start]: the words, and when it is if not now.
+String bodyFor(Note n, DateTime at, DateTime start) {
+  if (n.appointment == null && !start.isAfter(at)) return n.text;
+  final sameDay =
+      start.year == at.year && start.month == at.month && start.day == at.day;
+  return '${n.text}\n${sameDay ? 'Alle ${hour(start)}' : when(start)}';
 }
 
 /// The buttons of a reminder. They work with the app closed; the note id travels as the notification's payload.
@@ -107,6 +132,20 @@ class Reminders {
           'Novità dalla tua famiglia e promemoria vicino ai negozi',
       importance: Importance.defaultImportance,
       // The text is hidden on a locked screen (T-04).
+      visibility: NotificationVisibility.private,
+    ),
+    iOS: DarwinNotificationDetails(),
+  );
+
+  /// For what is still to come: "Fatto" and "Tra un'ora" would close or move the thing itself.
+  static const _aheadDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'reminders',
+      'Promemoria',
+      channelDescription: 'Promemoria confermati da te',
+      importance: Importance.high,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.reminder,
       visibility: NotificationVisibility.private,
     ),
     iOS: DarwinNotificationDetails(),
@@ -197,17 +236,19 @@ class Reminders {
       await _plugin.cancel(id: id);
     }
     var failed = 0;
-    for (final (id, at, n) in todo.schedule) {
+    for (final (id, at, n, start) in todo.schedule) {
       try {
         await _plugin.zonedSchedule(
           id: id,
           scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-          notificationDetails: _details,
+          notificationDetails: n.appointment == null && !start.isAfter(at)
+              ? _details
+              : _aheadDetails,
           androidScheduleMode: exact
               ? AndroidScheduleMode.exactAllowWhileIdle
               : AndroidScheduleMode.inexactAllowWhileIdle,
           title: 'Regìa',
-          body: n.text,
+          body: bodyFor(n, at, start),
           payload: n.id,
         );
       } on Object {

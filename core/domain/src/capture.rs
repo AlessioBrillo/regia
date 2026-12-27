@@ -5,9 +5,9 @@
 //! person confirms it (README principles 1 and 2).
 
 use crate::{
-    AreaId, Assertion, CircleId, Confidentiality, Fact, Locator, ObjectHeader, ObjectId,
-    PrincipalId, Provenance, ServerVisibility, Source, SourceId, SourceKind, SourceRef, Task,
-    TaskStatus, Timestamp, UnsourcedReason,
+    Appointment, AreaId, Assertion, CircleId, Confidentiality, Fact, Locator, ObjectHeader,
+    ObjectId, PrincipalId, Provenance, ServerVisibility, Source, SourceId, SourceKind, SourceRef,
+    Task, TaskStatus, Timestamp, UnsourcedReason,
 };
 
 /// Why a capture is refused.
@@ -111,6 +111,8 @@ fn build_task(
         assignees: vec![],
         status: TaskStatus::Open,
         repeat: None,
+        appointment: None,
+        notices: vec![],
     })
 }
 
@@ -202,6 +204,31 @@ pub fn propose_due(task: &Task, due: Timestamp) -> Result<Task, DueError> {
 /// [`DueError::NoSource`] when the captured text has no source to cite.
 pub fn confirm_due(task: &Task, due: Timestamp) -> Result<Task, DueError> {
     set_due(task, due, Assertion::Confirmed)
+}
+
+/// Records that a task is an appointment a person confirmed, citing the captured note (AR-06).
+///
+/// # Errors
+///
+/// [`DueError::NoSource`] when the captured text has no source to cite.
+pub fn confirm_appointment(task: &Task, value: Appointment) -> Result<Task, DueError> {
+    let source = task
+        .title
+        .provenance
+        .sources()
+        .next()
+        .ok_or(DueError::NoSource)?;
+    let mut updated = task.clone();
+    updated.appointment = Some(Fact {
+        value,
+        assertion: Assertion::Confirmed,
+        provenance: Provenance::Sourced {
+            first: source.clone(),
+            more: vec![],
+        },
+        confidence: None,
+    });
+    Ok(updated)
 }
 
 fn set_due(task: &Task, due: Timestamp, assertion: Assertion) -> Result<Task, DueError> {

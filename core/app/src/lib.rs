@@ -28,19 +28,20 @@ use std::{
 
 pub use backup::{BackupError, BackupStatus};
 use family::kind_of;
-pub use family::{Added, Closed, FamilyMember, FamilyStatus, Joiner, SyncReport};
+pub use family::{Added, Closed, FamilyMember, FamilyStatus, Joiner, NewPlan, SyncReport};
 pub use regia_assist::{
+    appointment::Read as AppointmentRead,
     due::{Chosen, Due, PIPELINE, Repeats},
     list::Items,
 };
 use regia_assist::{habit, list::item_key};
 use regia_domain::{
-    AreaId, Assertion, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId, Envelope,
-    Fact, Object, ObjectId, PolicyVersion, PrincipalId, Provenance, Task, TaskStatus,
+    Appointment, AreaId, Assertion, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId,
+    Envelope, Fact, Object, ObjectId, PolicyVersion, PrincipalId, Provenance, Task, TaskStatus,
     UnsourcedReason,
     capture::{
-        CaptureError, DueError, capture_text_with_source, confirm_area, confirm_due, has_canary,
-        propose_due, reminder_due,
+        CaptureError, DueError, capture_text_with_source, confirm_appointment, confirm_area,
+        confirm_due, has_canary, propose_due, reminder_due,
     },
 };
 pub use regia_domain::{Repeat, RepeatUnit, Timestamp};
@@ -77,6 +78,8 @@ pub enum Op {
     Edit,
     /// A person chose how a note repeats, or that it no longer does.
     Repeat,
+    /// A person chose when to be reminded of a note.
+    Notices,
 }
 
 impl Op {
@@ -95,6 +98,7 @@ impl Op {
             Self::Reopen => "mvp7-reopen-1",
             Self::Edit => "mvp7-edit-1",
             Self::Repeat => "mvp8-repeat-1",
+            Self::Notices => "mvp11-notices-1",
         }
     }
 }
@@ -163,6 +167,30 @@ pub struct Note {
     pub mine: bool,
     /// How it comes back once done.
     pub repeat: Option<Repeat>,
+    /// Present for an appointment, which happens at `due`.
+    pub appointment: Option<Planned>,
+    /// When to remind, in minutes before `due`; none means at `due`.
+    pub notices: Vec<u32>,
+}
+
+/// What an appointment says beyond its start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Planned {
+    /// When it ends, if known.
+    pub ends: Option<OffsetDateTime>,
+    /// The family sees it.
+    pub family: bool,
+}
+
+/// Whose an appointment is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Who {
+    /// This person's alone: it never leaves the phone.
+    Me,
+    /// Everyone's in the family.
+    Everyone,
+    /// One member's, by person id; the whole family sees it.
+    Member(String),
 }
 
 /// What [`App::capture`] returns: the stored note and what the rules read in it, for the person to confirm.
@@ -178,6 +206,8 @@ pub struct Captured {
     pub pipeline: &'static str,
     /// What the rules read as a shopping list, for the person to confirm and edit.
     pub items: Option<Items>,
+    /// Present when the rules read an appointment rather than a thing to do.
+    pub appointment: Option<AppointmentRead>,
 }
 
 /// An item the person usually buys again, proposed for the list. Never added without a choice.
@@ -268,6 +298,8 @@ impl App {
             Some(r) => std::mem::replace(&mut r.first, Due::Nothing),
             None => regia_assist::due::propose_due(text, now),
         };
+        let first = repeat.as_ref().map_or(&proposal, |r| &r.first);
+        let appointment = regia_assist::appointment::propose(text, first, now);
         let task = match &proposal {
             // The stored date of a note that repeats would say nothing of the repetition: it waits for the person.
             Due::At { at, .. } if *at > now && repeat.is_none() => {
@@ -286,6 +318,7 @@ impl App {
             repeat,
             pipeline: PIPELINE,
             items: regia_assist::list::propose_items(text),
+            appointment,
         })
     }
 
@@ -301,9 +334,73 @@ impl App {
         now: OffsetDateTime,
     ) -> Result<Note, AppError> {
         self.update(id, now, Op::Confirm, |task| {
-            let confirmed = confirm_due(task, Timestamp(due))?;
+            let confirmed = moved(task, due)?;
             reminder_due(&confirmed, None, Timestamp(now))?;
             Ok(confirmed)
+        })
+    }
+
+    /// A person confirms that an open note is an appointment: when it starts and ends, whose it is and when to
+    /// remind. Everyone's and a member's are shared; making a shared one private takes it away from the others.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`] (shopping items included), [`AppError::Due`] when `starts` is not after `now` or `ends`
+    /// is before it, [`AppError::Family`] when there is no such member or no family, or a storage error.
+    pub fn plan(
+        &self,
+        id: &str,
+        starts: OffsetDateTime,
+        ends: Option<OffsetDateTime>,
+        who: &Who,
+        notices: &[u32],
+        now: OffsetDateTime,
+    ) -> Result<Note, AppError> {
+        if ends.is_some_and(|e| e < starts) {
+            return Err(DueError::NotFuture.into());
+        }
+        let assignees = match who {
+            Who::Me => vec![],
+            Who::Everyone => {
+                self.members()?;
+                vec![]
+            }
+            Who::Member(person) => vec![chosen(self.member(person)?)?],
+        };
+        self.update(id, now, Op::Confirm, |task| {
+            if task.header.area.is_some() {
+                return Err(AppError::NotFound);
+            }
+            let confirmed = confirm_due(task, Timestamp(starts))?;
+            reminder_due(&confirmed, None, Timestamp(now))?;
+            let mut planned = confirm_appointment(
+                &confirmed,
+                Appointment {
+                    ends_at: ends.map(Timestamp),
+                    family: *who != Who::Me,
+                },
+            )?;
+            planned.assignees.clone_from(&assignees);
+            planned.notices = tidy(notices);
+            Ok(planned)
+        })
+    }
+
+    /// A person chooses when to be reminded of an open note, in minutes before its date.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`] or a storage error.
+    pub fn notices(
+        &self,
+        id: &str,
+        notices: &[u32],
+        now: OffsetDateTime,
+    ) -> Result<Note, AppError> {
+        self.update(id, now, Op::Notices, |task| {
+            let mut t = task.clone();
+            t.notices = tidy(notices);
+            Ok(t)
         })
     }
 
@@ -667,7 +764,17 @@ impl App {
         let may_change =
             |t: &Task| (t.status == TaskStatus::Open) != undo || undo && t.repeat.is_some();
         let task = tx.task(id)?.filter(may_change).ok_or(AppError::NotFound)?;
-        let updated = change(&task)?;
+        let mut updated = change(&task)?;
+        if is_shared(&task, tx.spesa()?) && !is_shared(&updated, tx.spesa()?) {
+            // Private from now on: the shared one is closed for everyone, and this is another note.
+            let closed = with_status(&task, TaskStatus::Cancelled);
+            tx.put(Object::Task(closed.clone()))?;
+            tx.add_audit(&self.record(&closed, now, Op::Cancel)?)?;
+            let kind = Some(ShareEventKind::Cancelled);
+            Self::share(&tx, &closed, kind, now, self.me)?;
+            updated.header.id = ObjectId::new();
+            updated.header.circle = self.circle;
+        }
         tx.put(Object::Task(updated.clone()))?;
         tx.add_audit(&self.record(&updated, now, op)?)?;
         Self::share(&tx, &updated, kind_of(op), now, self.me)?;
@@ -779,6 +886,33 @@ fn chosen<T>(value: T) -> Result<Fact<T>, AppError> {
     })
 }
 
+/// `task` at another time a person chose; an appointment keeps its length.
+fn moved(task: &Task, due: OffsetDateTime) -> Result<Task, AppError> {
+    let mut t = confirm_due(task, Timestamp(due))?;
+    if let (Some(a), Some(was)) = (&mut t.appointment, &task.due) {
+        a.value.ends_at = a
+            .value
+            .ends_at
+            .map(|end| Timestamp(end.0 + (due - was.value.0)));
+    }
+    Ok(t)
+}
+
+/// Each time once, the earliest first.
+fn tidy(notices: &[u32]) -> Vec<u32> {
+    let mut n = notices.to_vec();
+    n.sort_unstable_by(|a, b| b.cmp(a));
+    n.dedup();
+    n
+}
+
+/// Whether the family has it: a list item, something given to a member, an appointment everyone sees.
+fn is_shared(t: &Task, spesa: Option<AreaId>) -> bool {
+    is_item(t, spesa)
+        || !t.assignees.is_empty()
+        || t.appointment.as_ref().is_some_and(|a| a.value.family)
+}
+
 fn is_item(t: &Task, spesa: Option<AreaId>) -> bool {
     spesa.is_some() && t.header.area.as_ref().map(|a| a.value) == spesa
 }
@@ -854,6 +988,8 @@ fn new_item(base: &Task, text: &str, area: AreaId) -> Result<Task, AppError> {
     t.title.assertion = Assertion::Confirmed;
     t.due = None;
     t.repeat = None;
+    t.appointment = None;
+    t.notices = vec![];
     t.status = TaskStatus::Open;
     confirm_area(&t, area, "chosen by the person for the shopping list")
         .map_err(|e| AppError::Storage(e.to_string()))
@@ -938,6 +1074,11 @@ fn note(t: &Task) -> Note {
         assigned_to: None,
         mine: true,
         repeat: t.repeat.as_ref().map(|f| f.value),
+        appointment: t.appointment.as_ref().map(|f| Planned {
+            ends: f.value.ends_at.map(|e| e.0),
+            family: f.value.family,
+        }),
+        notices: t.notices.clone(),
     }
 }
 
@@ -1210,6 +1351,38 @@ mod tests {
         app.bought(&id, bought).unwrap();
         let s = &app.suggestions(bought + Duration::days(60)).unwrap()[0];
         assert_eq!((s.trips, s.last), (4, bought.date()));
+    }
+
+    #[test]
+    fn an_appointment_has_an_end_and_notices_and_refuses_nonsense() {
+        let app = App::open(&dir("plan")).unwrap();
+        let c = app
+            .capture("Riunione domani dalle 16 alle 18", now())
+            .unwrap();
+        let Due::At { at, .. } = c.proposal else {
+            panic!("{:?}", c.proposal)
+        };
+        let ends = c.appointment.unwrap().ends;
+        assert_eq!(ends, Some(at + Duration::hours(2)));
+        let plan = |starts, ends, who: &Who| {
+            app.plan(&c.note.id, starts, ends, who, &[60, 780, 60], now())
+        };
+        let early = Some(at - Duration::hours(1));
+        assert!(matches!(plan(at, early, &Who::Me), Err(AppError::Due(_))));
+        assert!(matches!(
+            plan(now(), None, &Who::Me),
+            Err(AppError::Due(DueError::NotFuture))
+        ));
+        assert!(matches!(
+            plan(at, ends, &Who::Everyone),
+            Err(AppError::Family(_))
+        ));
+        let n = plan(at, ends, &Who::Me).unwrap();
+        assert_eq!(n.notices, [780, 60]);
+        assert_eq!(app.notices(&n.id, &[], now()).unwrap().notices, [0; 0]);
+        assert_eq!(app.notes().unwrap()[0].appointment, n.appointment);
+        let c = app.capture("Chiamare il dentista domani", now()).unwrap();
+        assert_eq!(c.appointment, None, "a thing to do");
     }
 
     #[test]

@@ -27,8 +27,8 @@ pub use audit::{
     PolicyVersion,
 };
 pub use entity::{
-    Area, Circle, DateRole, DatedValue, Document, Event, Membership, Person, Repeat, RepeatUnit,
-    Role, Source, SourceKind, Task, TaskStatus, Timestamp,
+    Appointment, Area, Circle, DateRole, DatedValue, Document, Event, Membership, Person, Repeat,
+    RepeatUnit, Role, Source, SourceKind, Task, TaskStatus, Timestamp,
 };
 pub use envelope::{Envelope, Object, SCHEMA_VERSION, SchemaError};
 pub use id::{AreaId, CircleId, DeviceId, IdError, ObjectId, PersonId, PrincipalId, SourceId};

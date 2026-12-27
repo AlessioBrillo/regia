@@ -35,6 +35,9 @@ class FakeCore {
   final original = <String, String>{};
   final assigned = <String>[];
 
+  /// The `plan` requests, in order.
+  final planned = <Map<String, dynamic>>[];
+
   Map<String, Object?> _item(String text) => {
     'id': 'i${shop.length}-$text',
     'text': text,
@@ -154,7 +157,24 @@ class FakeCore {
             'at': rfc3339(at),
             'evidence': 'domani alle 10',
           },
+          if (text.contains('Riunione'))
+            'appointment': {
+              'ends': rfc3339(at.add(const Duration(hours: 1))),
+              'everyone': text.contains('tutti'),
+            },
         };
+      case 'plan':
+        final note = notes.firstWhere((n) => n['id'] == r['id']);
+        planned.add(r);
+        note['due'] = r['starts'];
+        note['due_confirmed'] = true;
+        note['appointment'] = {'ends': r['ends'], 'family': r['who'] != null};
+        note['notices'] = r['notices'];
+        ok = note;
+      case 'notices':
+        final note = notes.firstWhere((n) => n['id'] == r['id']);
+        note['notices'] = r['notices'];
+        ok = note;
       case 'confirm':
         final note = notes.firstWhere((n) => n['id'] == r['id']);
         note['due'] = r['due'];
@@ -708,6 +728,79 @@ void main() {
     expect(find.textContaining('per te'), findsOneWidget);
   });
 
+  testWidgets('an appointment is proposed, shared only when said, and shown', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Io', 'Marco']);
+    await pumpApp(tester, core);
+    await say(tester, 'Riunione domani alle 10');
+    expect(find.text('gio 11 dic, 10:00–11:00'), findsOneWidget);
+    expect(find.text('Solo per me'), findsOneWidget);
+    expect(find.text('Avviso: 1 ora prima'), findsOneWidget);
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(core.planned.single['who'], null);
+    expect(core.planned.single['notices'], [60]);
+    expect(core.assigned, isEmpty);
+
+    await say(tester, 'Riunione di tutti domani alle 10');
+    expect(find.text('Tutta la famiglia'), findsOneWidget);
+    expect(
+      find.text('Si sovrappone a «Riunione domani alle 10», gio 11 dic, 10:00'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Tutta la famiglia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Per Marco, lo vede la famiglia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(core.planned.last['who'], 'p1');
+    expect(find.byIcon(Icons.event), findsNWidgets(2));
+
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oggi, mer 10 dic'), findsOneWidget);
+    expect(find.text('Riunione domani alle 10'), findsOneWidget);
+    await tester.tap(find.byTooltip('Settimana successiva'));
+    await tester.pumpAndSettle();
+    expect(find.text('Riunione domani alle 10'), findsNothing);
+  });
+
+  testWidgets('an appointment can be a reminder instead', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Riunione domani alle 10');
+    expect(find.text('Solo per me'), findsNothing, reason: 'no family');
+    await tester.tap(find.text('È un promemoria'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ti ricordo gio 11 dic, 10:00?'), findsOneWidget);
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(core.planned, isEmpty);
+    expect(core.notes.single['due_confirmed'], true);
+  });
+
+  testWidgets('a reminder can be announced before', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Chiamare il dentista domani alle 10');
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chiamare il dentista domani alle 10'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("Avviso: all'ora esatta"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('30 minuti prima'));
+    await tester.tap(find.text("all'ora esatta"));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Va bene'));
+    await tester.tap(find.text('Va bene'));
+    await tester.pumpAndSettle();
+    expect(core.notes.single['notices'], [30]);
+  });
+
   testWidgets('a repetition the rules cannot say is asked', (tester) async {
     final core = FakeCore(DateTime(2025, 12, 10, 20));
     await pumpApp(tester, core);
@@ -776,19 +869,22 @@ void main() {
       notificationId: 1,
       repeat: r,
     );
+    List<DateTime> rung(Note n) => [
+      for (final (at, _) in occasions(n, now)) at,
+    ];
     final first = DateTime(2025, 12, 15, 9);
     final weekly = Repeat(1, 'week', first);
-    expect(occasions(n(first, weekly), now), [
+    expect(rung(n(first, weekly)), [
       DateTime(2025, 12, 22, 9),
       DateTime(2025, 12, 29, 9),
       DateTime(2026, 1, 5, 9),
     ]);
     // Put off by an hour: that time, then the series as it was.
-    expect(occasions(n(DateTime(2025, 12, 16, 13), weekly), now).take(2), [
+    expect(rung(n(DateTime(2025, 12, 16, 13), weekly)).take(2), [
       DateTime(2025, 12, 16, 13),
       DateTime(2025, 12, 22, 9),
     ]);
-    expect(occasions(n(first, null), now), isEmpty);
+    expect(rung(n(first, null)), isEmpty);
     expect(n(first, weekly).next(now), DateTime(2025, 12, 22, 9));
   });
 

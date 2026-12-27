@@ -18,7 +18,7 @@ use rusqlite::{Connection, OptionalExtension, Row, ToSql, params};
 use serde::{Serialize, de::DeserializeOwned};
 use uuid::Uuid;
 
-use crate::{AppError, Op, SPESA, is_item, storage};
+use crate::{AppError, Op, SPESA, is_item, is_shared, storage};
 
 pub(crate) const DB: &str = "regia.db";
 const VERSION: i64 = 1;
@@ -140,12 +140,9 @@ impl Tx<'_> {
         };
         let (status, item, shared) = match e.object() {
             Object::Task(t) => {
-                let item = is_item(t, self.spesa()?);
-                (
-                    Some(status(t.status)),
-                    item,
-                    item || !t.assignees.is_empty(),
-                )
+                let spesa = self.spesa()?;
+                let shared = is_shared(t, spesa);
+                (Some(status(t.status)), is_item(t, spesa), shared)
             }
             _ => (None, false, false),
         };

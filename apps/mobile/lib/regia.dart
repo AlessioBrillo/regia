@@ -6,6 +6,8 @@ import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 
+import 'format.dart';
+
 /// A refusal from the core. [kind] is stable and mapped to Italian in the UI; [message] is English detail.
 class RegiaError implements Exception {
   RegiaError(this.kind, this.message);
@@ -77,6 +79,21 @@ class Repeat {
   }
 }
 
+/// What an appointment says beyond its start.
+class Appointment {
+  Appointment({this.ends, required this.family});
+
+  factory Appointment.fromJson(Map<String, dynamic> j) => Appointment(
+    ends: j['ends'] == null ? null : DateTime.parse(j['ends'] as String),
+    family: j['family'] as bool,
+  );
+
+  final DateTime? ends;
+
+  /// The whole family sees it.
+  final bool family;
+}
+
 class Note {
   Note({
     required this.id,
@@ -88,6 +105,8 @@ class Note {
     this.mine = true,
     this.doneAt,
     this.repeat,
+    this.appointment,
+    this.notices = const [],
   });
 
   factory Note.fromJson(Map<String, dynamic> j) => Note(
@@ -104,6 +123,10 @@ class Note {
     repeat: j['repeat'] == null
         ? null
         : Repeat.fromJson(j['repeat'] as Map<String, dynamic>),
+    appointment: j['appointment'] == null
+        ? null
+        : Appointment.fromJson(j['appointment'] as Map<String, dynamic>),
+    notices: (j['notices'] as List?)?.cast<int>() ?? const [],
   );
 
   final String id;
@@ -121,6 +144,12 @@ class Note {
   /// When it was done; only in [Regia.done].
   final DateTime? doneAt;
   final Repeat? repeat;
+
+  /// Present when it happens at [due], instead of being due by then.
+  final Appointment? appointment;
+
+  /// When to remind, in minutes before [due]; none means at [due].
+  final List<int> notices;
 
   /// When it is due again if done at [now]: late turns are skipped, not piled up. Null when it does not repeat.
   DateTime? next(DateTime now) =>
@@ -196,6 +225,7 @@ class SyncReport {
   SyncReport({
     required this.added,
     required this.assigned,
+    this.planned = const [],
     required this.closed,
     required this.conflicts,
     required this.waiting,
@@ -211,6 +241,15 @@ class SyncReport {
     assigned: (j['assigned'] as List)
         .map((e) => Note.fromJson(e as Map<String, dynamic>))
         .toList(),
+    planned: [
+      for (final p
+          in (j['planned'] as List? ?? const []).cast<Map<String, dynamic>>())
+        (
+          note: Note.fromJson(p['note'] as Map<String, dynamic>),
+          by: p['by'] as String,
+          moved: p['moved'] as bool,
+        ),
+    ],
     closed: [
       for (final c in (j['closed'] as List).cast<Map<String, dynamic>>())
         (
@@ -228,7 +267,10 @@ class SyncReport {
   final List<({String text, String by})> added;
   final List<Note> assigned;
 
-  /// Reminders this person gave to someone, done or deleted by another member.
+  /// Appointments another member made or moved.
+  final List<({Note note, String by, bool moved})> planned;
+
+  /// Reminders this person gave to someone, and appointments, done or deleted by another member.
   final List<({String text, String by, bool done})> closed;
   final List<String> conflicts;
   final bool waiting;
@@ -248,6 +290,8 @@ class SyncReport {
       for (final e in by.entries)
         '${e.key} ha aggiunto ${e.value == 1 ? 'una cosa' : '${e.value} cose'} alla spesa.',
       for (final n in assigned) 'Nuovo promemoria per te: ${n.text}',
+      for (final p in planned)
+        '${p.by} ha ${p.moved ? 'spostato' : 'messo in agenda'}: ${p.note.text}, ${when(p.note.due!)}',
       for (final c in closed)
         '${c.by} ha ${c.done ? 'fatto' : 'tolto'}: ${c.text}',
     ];
@@ -360,12 +404,15 @@ class Part {
 }
 
 class Captured {
-  Captured(this.note, this.proposal, {this.items});
+  Captured(this.note, this.proposal, {this.items, this.appointment});
   final Note note;
   final Proposal proposal;
 
   /// What the rules read as a shopping list; null when the note is not one.
   final List<String>? items;
+
+  /// Present when the rules read an appointment: when it ends, if said (wall clock), and whether it is everyone's.
+  final ({DateTime? ends, bool everyone})? appointment;
 }
 
 /// An item the person usually buys again, proposed for the list. Never added without a choice.
@@ -504,6 +551,15 @@ class Regia {
         j['repeat'] as Map<String, dynamic>?,
       ),
       items: (j['items'] as List?)?.cast<String>(),
+      appointment: switch (j['appointment'] as Map<String, dynamic>?) {
+        null => null,
+        final a => (
+          ends: a['ends'] == null
+              ? null
+              : DateTime.parse((a['ends'] as String).substring(0, 19)),
+          everyone: a['everyone'] as bool,
+        ),
+      },
     );
   }
 
@@ -601,6 +657,32 @@ class Regia {
           'due': n.repeat == null ? null : rfc3339(n.due!),
           'now': _nowText,
         })
+        as Map<String, dynamic>,
+  );
+
+  /// Confirms that note [id] is an appointment. [who] is null for this person alone, "family" for everyone, or a person.
+  Note plan(
+    String id,
+    DateTime starts, {
+    DateTime? ends,
+    String? who,
+    List<int> notices = const [],
+  }) => Note.fromJson(
+    _send({
+          'op': 'plan',
+          'id': id,
+          'starts': rfc3339(starts),
+          'ends': ends == null ? null : rfc3339(ends),
+          'who': who,
+          'notices': notices,
+          'now': _nowText,
+        })
+        as Map<String, dynamic>,
+  );
+
+  /// Chooses when to be reminded of a note, in minutes before its date.
+  Note setNotices(String id, List<int> notices) => Note.fromJson(
+    _send({'op': 'notices', 'id': id, 'notices': notices, 'now': _nowText})
         as Map<String, dynamic>,
   );
 

@@ -27,7 +27,7 @@ fn main() {
     );
     let now = OffsetDateTime::from_unix_timestamp(1_765_350_000).unwrap();
     println!(
-        "notes | capture p50 / p95 ms | done p50 / p95 ms | open notes ms | list and proposals ms"
+        "notes | capture p50 / p95 ms | done p50 / p95 ms | open notes, first / again ms | list and proposals ms"
     );
     let mut stored = 0;
     // One note in ten stays open, like in a real home; the closed ones are the history that grows.
@@ -54,11 +54,14 @@ fn main() {
         app.notes().unwrap();
         let notes = t.elapsed().as_secs_f64() * 1000.0;
         let t = Instant::now();
+        app.notes().unwrap();
+        let again = t.elapsed().as_secs_f64() * 1000.0;
+        let t = Instant::now();
         app.list().unwrap();
         app.suggestions(now).unwrap();
         let shop = t.elapsed().as_secs_f64() * 1000.0;
         println!(
-            "{size:5} | {} | {} | {notes:6.1} | {shop:6.1}",
+            "{size:5} | {} | {} | {notes:6.1} / {again:6.1} | {shop:6.1}",
             last(&capture),
             last(&complete)
         );

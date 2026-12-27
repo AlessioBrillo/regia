@@ -84,6 +84,12 @@ impl Object {
             Self::Task(t) => {
                 validate_header(&t.header)?;
                 non_blank(&t.title.value, "task title")?;
+                let ends = t.appointment.as_ref().and_then(|a| a.value.ends_at);
+                if let (Some(ends), Some(due)) = (ends, &t.due)
+                    && ends < due.value
+                {
+                    return Err(SchemaError::EndsBeforeStart);
+                }
             }
             Self::Document(d) => {
                 validate_header(&d.header)?;
