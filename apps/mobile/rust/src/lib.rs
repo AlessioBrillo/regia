@@ -454,6 +454,7 @@ fn report(r: &SyncReport) -> Value {
         "conflicts": r.conflicts,
         "waiting": r.waiting,
         "removed": r.removed,
+        "outdated": r.outdated,
     })
 }
 

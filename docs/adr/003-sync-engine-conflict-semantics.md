@@ -38,6 +38,10 @@ Increment 4 ([results](../experiments/dat-01/results-increment-4.md)): alternati
 
 Whole-object replacement: two edits to different fields of one item do not merge. Acceptable for a list item.
 
+Since 2026-12-27 an operation keeps its id from the first attempt until it is seen on the relay, so a lost answer cannot
+send an old state over a newer one. It also carries the protocol version: a phone that meets a newer one keeps what came
+before, stops there and asks for an update, instead of skipping the change.
+
 ## Migration / rollback
 
 The device store stays the truth; turning sharing off leaves a complete local copy.

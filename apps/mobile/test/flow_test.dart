@@ -29,6 +29,7 @@ class FakeCore {
   bool refuseKey = false;
   var added = <Map<String, Object?>>[];
   var closed = <Map<String, Object?>>[];
+  bool outdated = false;
   final assigned = <String>[];
 
   Map<String, Object?> _item(String text) => {
@@ -282,6 +283,7 @@ class FakeCore {
           'conflicts': <Object>[],
           'waiting': false,
           'removed': false,
+          'outdated': outdated,
         };
         added = [];
         closed = [];
@@ -334,6 +336,14 @@ void main() {
     final core = FakeCore(DateTime(2025, 12, 10, 20))
       ..family = familyOf(['Mamma']);
     expect(await planned(tester, core), [true]);
+  });
+
+  testWidgets('a newer app in the family asks for an update', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Mamma'])
+      ..outdated = true;
+    await pumpApp(tester, core);
+    expect(find.textContaining('Aggiorna Regìa'), findsOneWidget);
   });
 
   testWidgets('the background sync is off without a family', (tester) async {

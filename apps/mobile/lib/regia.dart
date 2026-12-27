@@ -200,6 +200,7 @@ class SyncReport {
     required this.conflicts,
     required this.waiting,
     required this.removed,
+    this.outdated = false,
   });
 
   factory SyncReport.fromJson(Map<String, dynamic> j) => SyncReport(
@@ -221,6 +222,7 @@ class SyncReport {
     conflicts: (j['conflicts'] as List).cast<String>(),
     waiting: j['waiting'] as bool,
     removed: j['removed'] as bool,
+    outdated: j['outdated'] as bool? ?? false,
   );
 
   final List<({String text, String by})> added;
@@ -231,6 +233,9 @@ class SyncReport {
   final List<String> conflicts;
   final bool waiting;
   final bool removed;
+
+  /// Someone in the family has a newer app: nothing more arrives or leaves until this one is updated.
+  final bool outdated;
 
   /// "Papà ha aggiunto 2 cose alla spesa", one line per person, then the reminders for you and the ones you
   /// gave that were closed. Null when nothing is new.

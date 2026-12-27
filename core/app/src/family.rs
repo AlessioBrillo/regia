@@ -16,7 +16,7 @@ use regia_domain::{
     capture::{confirm_due, reminder_due},
 };
 use regia_share::{
-    Body, Change, DeviceKeys, Invite, JoinRequest, Member, Op as SharedOp, Relay, Roster,
+    Body, Change, DeviceKeys, Invite, JoinRequest, Member, Op as SharedOp, PROTOCOL, Relay, Roster,
     ShareError, ShareEvent, ShareEventKind, random_secret, secret_hash, verification_code,
 };
 use serde::{Deserialize, Serialize};
@@ -110,6 +110,8 @@ pub struct SyncReport {
     pub waiting: bool,
     /// This device is not a member anymore.
     pub removed: bool,
+    /// Another member's app is newer: nothing more is read or sent until this one is updated.
+    pub outdated: bool,
 }
 
 /// Where an applied change came from.
@@ -117,6 +119,15 @@ struct Origin {
     author: DeviceId,
     seq: u64,
     snapshot: bool,
+}
+
+/// The first changes of the outbox, on their way as one operation. Written before sending: if the answer is lost, the
+/// operation is recognised when it comes back, or sent again as the same one.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sending {
+    id: Uuid,
+    count: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -144,6 +155,8 @@ struct State {
     /// Operations already applied. `ponytail:` grows with every operation; prune by cursor age if it matters.
     seen: BTreeSet<Uuid>,
     outbox: Vec<Change>,
+    #[serde(default)]
+    sending: Option<Sending>,
     /// The admin changed the membership and has not sent roster and snapshot yet.
     publish_roster: bool,
     /// A newcomer's own items have not been queued yet.
@@ -168,6 +181,13 @@ impl State {
 
     fn me(&self) -> Option<&Member> {
         self.roster.members.iter().find(|m| m.device == self.device)
+    }
+
+    /// Operation `id` is on the relay: its changes leave the outbox. Later ones were appended behind them.
+    fn sent(&mut self, id: Uuid) {
+        if let Some(s) = self.sending.take_if(|s| s.id == id) {
+            self.outbox.drain(..s.count.min(self.outbox.len()));
+        }
     }
 
     fn name_of(&self, device: DeviceId) -> String {
@@ -256,6 +276,7 @@ impl App {
             revs: BTreeMap::new(),
             seen: BTreeSet::new(),
             outbox: vec![],
+            sending: None,
             publish_roster: false,
             publish_existing: false,
             removed: false,
@@ -328,6 +349,7 @@ impl App {
             revs: BTreeMap::new(),
             seen: BTreeSet::new(),
             outbox: vec![],
+            sending: None,
             publish_roster: false,
             publish_existing: true,
             removed: false,
@@ -534,6 +556,7 @@ impl App {
             }
             // The membership moved under us: the next sync has the new roster.
             Err(AppError::Family(ShareError::Stale)) => {}
+            Err(AppError::Family(ShareError::Newer)) => report.outdated = true,
             Err(e) => return Err(e),
         }
         Ok(report)
@@ -565,24 +588,38 @@ impl App {
             let mut audit = self.audit()?;
             let known = audit.len();
             let before = state.cursor;
+            let mut newer = false;
             for sealed in &page.ops {
-                state.cursor = state.cursor.max(sealed.seq);
                 let opened = sealed.bytes().and_then(|bytes| {
-                    regia_share::open(&keys, &bytes, state.circle, |op| match &op.body {
-                        Body::Roster(_) | Body::Snapshot { .. } => Some(state.admin_key.clone()),
-                        Body::Changes { .. } => state
-                            .roster
-                            .members
-                            .iter()
-                            .find(|m| m.device == op.author)
-                            .map(|m| m.verifier.clone()),
+                    regia_share::open(&keys, &bytes, state.circle, |author, body| {
+                        let member = || {
+                            let by = state.roster.members.iter().find(|m| m.device == author);
+                            by.map(|m| m.verifier.clone())
+                        };
+                        match body {
+                            Some(Body::Roster(_) | Body::Snapshot { .. }) => {
+                                Some(state.admin_key.clone())
+                            }
+                            Some(Body::Changes { .. }) => member(),
+                            // A phone that has just joined knows only the admin.
+                            None => member().or_else(|| Some(state.admin_key.clone())),
+                        }
                     })
                 });
+                if matches!(opened, Err(ShareError::Newer)) {
+                    // What came before it is kept; the cursor stays here until this app is updated.
+                    newer = true;
+                    break;
+                }
+                state.cursor = state.cursor.max(sealed.seq);
                 // Sealed before we joined, or not from a member: refused, nothing applied.
                 let Ok(op) = opened else { continue };
                 // The relay says whose token sent it; it must be who signed it. A known id is a replay.
                 if op.author != sealed.sender || !state.seen.insert(op.id) {
                     continue;
+                }
+                if op.author == state.device {
+                    state.sent(op.id);
                 }
                 let (changes, snapshot) = match op.body {
                     Body::Roster(roster) => {
@@ -610,6 +647,9 @@ impl App {
             }
             self.save(&objects)?;
             self.put_state(&state)?;
+            if newer {
+                return Err(AppError::Family(ShareError::Newer));
+            }
             // A relay that repeats itself must not keep the phone busy forever.
             if state.cursor == before {
                 return Ok(page.epoch);
@@ -741,9 +781,10 @@ impl App {
         }
         let keys = state.keys()?;
         let relay = state.relay()?;
-        let seal_and_push = |body: Body| -> Result<u64, AppError> {
+        let seal_and_push = |id: Uuid, body: Body| -> Result<u64, AppError> {
             let op = SharedOp {
-                id: Uuid::now_v7(),
+                version: PROTOCOL,
+                id,
                 circle: state.circle,
                 author: state.device,
                 body,
@@ -754,31 +795,47 @@ impl App {
         };
         let mut sent = false;
         if state.publish_roster {
-            seal_and_push(Body::Roster(state.roster.clone()))?;
+            seal_and_push(Uuid::now_v7(), Body::Roster(state.roster.clone()))?;
             let snapshot = {
                 let _lock = self.lock()?;
                 self.snapshot(&state)?
             };
             for chunk in snapshot.chunks(CHUNK) {
-                seal_and_push(Body::Snapshot {
-                    changes: chunk.to_vec(),
-                })?;
+                let changes = chunk.to_vec();
+                seal_and_push(Uuid::now_v7(), Body::Snapshot { changes })?;
             }
             self.edit_state(|s| s.publish_roster = s.roster.version != epoch)?;
             sent = true;
         }
-        for chunk in state.outbox.chunks(CHUNK) {
-            seal_and_push(Body::Changes {
-                changes: chunk.to_vec(),
-            })?;
-            // Later changes were appended behind these.
-            let n = chunk.len();
-            self.edit_state(|s| {
-                s.outbox.drain(..n.min(s.outbox.len()));
-            })?;
+        while let Some((id, changes)) = self.next_to_send()? {
+            seal_and_push(id, Body::Changes { changes })?;
+            self.edit_state(|s| s.sent(id))?;
             sent = true;
         }
         Ok(sent)
+    }
+
+    /// The changes to send next and the id they travel with, the same at every attempt.
+    fn next_to_send(&self) -> Result<Option<(Uuid, Vec<Change>)>, AppError> {
+        let _lock = self.lock()?;
+        let mut state = self.state()?.ok_or_else(no_family)?;
+        if state.outbox.is_empty() {
+            return Ok(None);
+        }
+        let sending = match state.sending {
+            Some(s) => s,
+            None => {
+                let s = Sending {
+                    id: Uuid::now_v7(),
+                    count: state.outbox.len().min(CHUNK),
+                };
+                state.sending = Some(s);
+                self.put_state(&state)?;
+                s
+            }
+        };
+        state.outbox.truncate(sending.count);
+        Ok(Some((sending.id, state.outbox)))
     }
 
     /// The relay did something whose answer the admin never got: the member list is brought back in line with it.

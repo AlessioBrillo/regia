@@ -198,6 +198,9 @@ class _HomePageState extends State<HomePage>
         for (final c in report.conflicts)
           '«$c»: cambiato da due persone, vale l\'ultima modifica.',
         if (report.removed) 'Non fai più parte della famiglia.',
+        if (report.outdated)
+          'Aggiorna Regìa: in famiglia c\'è una versione più nuova. Fino ad allora le novità restano in attesa, '
+              'senza perdersi.',
       ];
       if (lines.isNotEmpty) _say(lines.join('\n'));
     } on RegiaError catch (e) {
