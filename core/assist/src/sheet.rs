@@ -41,7 +41,7 @@ pub fn gist(lines: &[(String, u32)], now: OffsetDateTime) -> Option<String> {
     let title: Vec<&str> = title.collect();
     let mut all = vec![title.join(" ")];
     all.retain(|t| !t.is_empty());
-    all.extend(dated);
+    all.extend(dated.into_iter().map(str::to_owned));
     Some(all.join(", "))
 }
 

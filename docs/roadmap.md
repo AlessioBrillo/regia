@@ -293,6 +293,10 @@ blocking it. Making a shared one private closes it for the others and keeps anot
 Step 4, questions: "cosa ho giovedì?", "quando ho chiamato l'idraulico?", "cosa fa Mamma domani?" are read by rules on the
 phone and answered with the notes, their time and whose they are. How the question was read is written above the answer.
 
+Step 5, photos: Tesseract missed the threshold on photos as they are (10 of 20) and met it once the page is straightened and
+its light evened out (20 of 20 on other sheets, all simulated). A photo taken, chosen or shared is read on the phone; its
+title and the lines with a date go into the field, the whole text is one tap away.
+
 Then the trials HT-10, HT-11 and HT-13. No outside family before a review of the cryptography and of privacy. Not in this
 increment: iOS, PDF, email, other calendars, push services, accounts, payments, actions outside Regìa.
 

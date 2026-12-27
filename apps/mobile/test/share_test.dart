@@ -18,11 +18,20 @@ class FakeShare {
     take: () async {
       final text = incoming;
       incoming = null;
-      return text;
+      if (picture.isNotEmpty || blank) return Shared.picture(picture);
+      return text == null ? null : Shared.text(text);
     },
     send: (text) async => sent.add(text),
     listen: (onArrived) => arrived = onArrived,
+    camera: () async => arrived?.call(),
+    choose: () async => arrived?.call(),
   );
+
+  /// The lines of the picture the camera brings back.
+  var picture = <Line>[];
+
+  /// A picture without words.
+  bool blank = false;
 }
 
 void main() {
@@ -64,6 +73,37 @@ void main() {
     await tester.tap(find.text('Conferma'));
     await tester.pumpAndSettle();
     expect(core.notes.single['due_confirmed'], true);
+  });
+
+  testWidgets('a photographed sheet gives its title and date, or all of it', (
+    tester,
+  ) async {
+    final core = FakeCore(now);
+    final share = FakeShare();
+    await pump(tester, core, share);
+    share.picture = [
+      (text: 'Riunione', height: 60),
+      (text: 'domani alle 10', height: 40),
+      (text: 'Portare il libretto', height: 30),
+    ];
+    await tester.tap(find.byTooltip('Leggi un foglio'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scatta una foto'));
+    await tester.pumpAndSettle();
+    expect(field(tester), 'Riunione domani alle 10');
+    expect(core.notes, isEmpty, reason: 'only the person stores it');
+    await tester.tap(find.text('Tutto il testo'));
+    await tester.pumpAndSettle();
+    expect(field(tester), 'Riunione\ndomani alle 10\nPortare il libretto');
+  });
+
+  testWidgets('a photo without words says so', (tester) async {
+    final share = FakeShare()..blank = true;
+    await pump(tester, FakeCore(now), share);
+    share.arrived!();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Non ho letto parole'), findsOneWidget);
+    expect(field(tester), isEmpty);
   });
 
   testWidgets('a text shared with the app open is added to what was typed', (
