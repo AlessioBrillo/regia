@@ -756,6 +756,17 @@ class Regia {
         as Map<String, dynamic>,
   );
 
+  /// The title and the dates of a photographed sheet, or null when no line says when.
+  String? gist(List<({String text, int height})> lines) =>
+      _send({
+            'op': 'gist',
+            'lines': [
+              for (final l in lines) [l.text, l.height],
+            ],
+            'now': _nowText,
+          })
+          as String?;
+
   /// Answers a question with the notes of this phone.
   Answer ask(String text) => Answer.fromJson(
     _send({'op': 'ask', 'text': text, 'now': _nowText}) as Map<String, dynamic>,

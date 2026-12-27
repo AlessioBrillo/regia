@@ -5,7 +5,7 @@
 //! the two symbols with `dart:ffi`.
 //!
 //! Request: `{"op": "open" | "capture" | "confirm" | "cancel" | "complete" | "notes" | "reminders" | "list" |
-//! "original" | "ask" | "plan" | "notices" | "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
+//! "original" | "gist" | "ask" | "plan" | "notices" | "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
 //! "accept_suggestion" | "skip_suggestion" | "backup_status" | "backup_setup" | "backup_confirm" | "backup_to" |
 //! "backup_saved" | "restore" | "family" | "create_family" | "invite" | "join_family" |
 //! "pending_members" | "approve_member" | "remove_member" | "leave_family" | "delete_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
@@ -19,7 +19,7 @@ use std::{
 
 use regia_app::{
     Answer, App, AppError, BackupError, Captured, Chosen, Due, FamilyStatus, Note, Repeat,
-    ShareError, SplitPart, Suggestion, SyncReport, What, Who, Whose, split_items,
+    ShareError, SplitPart, Suggestion, SyncReport, What, Who, Whose, gist, split_items,
 };
 use regia_domain::capture::{CaptureError, DueError};
 use serde::Deserialize;
@@ -98,6 +98,11 @@ enum Request {
         now: String,
     },
     List,
+    Gist {
+        /// Each line of a sheet and its height.
+        lines: Vec<(String, u32)>,
+        now: String,
+    },
     SplitItems {
         text: String,
     },
@@ -280,6 +285,7 @@ fn run(req: Request) -> Result<Value, Failure> {
         Request::Notes => notes(&app.notes().map_err(|e| fail(&e))?),
         Request::Reminders { now } => notes(&app.reminders(at(&now)?).map_err(|e| fail(&e))?),
         Request::List => notes(&app.list().map_err(|e| fail(&e))?),
+        Request::Gist { lines, now } => json!(gist(&lines, at(&now)?)),
         Request::SplitItems { text } => json!(split_items(&text)),
         Request::SplitNote { text, now } => {
             parts(&app.split_note(&text, at(&now)?).map_err(|e| fail(&e))?)

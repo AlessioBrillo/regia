@@ -963,6 +963,13 @@ impl App {
     }
 }
 
+/// What a photographed sheet is about, read as `lines` with their heights: its title and when. None when no line says
+/// when, and the person chooses from the whole text.
+#[must_use]
+pub fn gist(lines: &[(String, u32)], now: OffsetDateTime) -> Option<String> {
+    regia_assist::sheet::gist(lines, now)
+}
+
 /// Items typed or dictated into the list's own box ("latte, pane e uova"): no cue needed, and every word is kept,
 /// because nobody reviews them before they are on the list.
 #[must_use]

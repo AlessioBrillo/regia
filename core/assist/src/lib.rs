@@ -15,6 +15,7 @@ mod message;
 pub mod normalise;
 pub mod parts;
 pub mod r0;
+pub mod sheet;
 pub mod validate;
 
 pub use contract::{Dated, Obj, ObjKind, Outcome, Proposal, TaskRequest};

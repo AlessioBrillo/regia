@@ -80,11 +80,89 @@ class _HomePageState extends State<HomePage>
 
   /// A text shared from another app goes into the capture field, never further by itself.
   Future<void> _takeShared() async {
+    // A picture takes a few seconds, a text none.
+    final slow = Timer(
+      const Duration(milliseconds: 400),
+      () => _say('Leggo la foto, qui sul telefono…'),
+    );
     try {
-      final raw = await widget.share?.take();
-      if (raw != null) _fill(raw);
+      final got = await widget.share?.take();
+      slow.cancel();
+      if (got == null) return;
+      if (got.text != null) return _fill(got.text!);
+      await _fillFromPicture(got.lines);
     } on PlatformException {
-      _say('Non ho potuto leggere il testo condiviso.');
+      _say('Non ho potuto leggere quello che è arrivato.');
+    } finally {
+      slow.cancel();
+    }
+  }
+
+  /// The title and the date of a photographed sheet go into the field; the whole text is one tap away.
+  Future<void> _fillFromPicture(List<Line> lines) async {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).clearSnackBars();
+    if (lines.isEmpty) {
+      return _say('Non ho letto parole: riprova con più luce e il foglio dritto.');
+    }
+    final all = lines.map((l) => l.text).join('\n');
+    final gist = await _guard(() => _regia.gist(lines));
+    if (!mounted) return;
+    final before = _input.text;
+    _fill(gist ?? all);
+    if (gist == null) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Ho preso il titolo e la data. Controlla e invia.',
+          ),
+          persist: false,
+          duration: const Duration(seconds: 10),
+          action: SnackBarAction(
+            label: 'Tutto il testo',
+            onPressed: () {
+              _input.text = before;
+              _fill(all);
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _photo() async {
+    final camera = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(
+              title: Text('Leggi un foglio'),
+              subtitle: Text(
+                'Il testo è letto qui sul telefono: la foto non va da nessuna parte.',
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Scatta una foto'),
+              onTap: () => Navigator.pop(context, true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Scegli una foto'),
+              onTap: () => Navigator.pop(context, false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (camera == null) return;
+    try {
+      await (camera ? widget.share!.camera() : widget.share!.choose());
+    } on PlatformException {
+      _say('Non trovo un\'app per farlo.');
     }
   }
 
@@ -1337,10 +1415,23 @@ class _HomePageState extends State<HomePage>
                               : 'Aggiungi alla spesa: latte, pane e uova',
                           border: const OutlineInputBorder(),
                           suffixIcon: _tabs.index != 2
-                              ? IconButton(
-                                  icon: const Icon(Icons.content_paste),
-                                  tooltip: 'Incolla un messaggio',
-                                  onPressed: _paste,
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (widget.share != null)
+                                      IconButton(
+                                        icon: const Icon(
+                                          Icons.photo_camera_outlined,
+                                        ),
+                                        tooltip: 'Leggi un foglio',
+                                        onPressed: _photo,
+                                      ),
+                                    IconButton(
+                                      icon: const Icon(Icons.content_paste),
+                                      tooltip: 'Incolla un messaggio',
+                                      onPressed: _paste,
+                                    ),
+                                  ],
                                 )
                               : null,
                         ),
