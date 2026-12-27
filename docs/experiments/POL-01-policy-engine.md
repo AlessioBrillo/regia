@@ -1,5 +1,7 @@
 # POL-01 — Policy engine spike (Cedar vs OPA/Rego)
 
+> Code archived on 2026-12-27: `spikes/pol01` is at the tag `archive/spikes-2026-12`.
+
 Status: **executed 2026-11-12 (desktop, container); outcome: trial Cedar; ADR-005 accepted as a trial.** Results: [`pol-01/results-2026-11-12.md`](pol-01/results-2026-11-12.md). Report §4.5. Feeds ADR-005. Owner: @AlessioBrillo ([#17](https://github.com/AlessioBrillo/regia/issues/17)).
 
 ```text

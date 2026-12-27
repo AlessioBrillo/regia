@@ -29,8 +29,8 @@ Constraint: idempotency of external effects is required with either choice.
 
 ## Evidence
 
-None valid yet. The `WF-03` state machine fixed by report §5.3 is implemented as a reference specification in
-[`core/domain/src/workflow.rs`](../../core/domain/src/workflow.rs), with domain-level tests for cases W-02, W-05 and W-06.
+None valid yet. The `WF-03` state machine fixed by report §5.3 was implemented as a reference specification in
+`core/domain/src/workflow.rs`, archived on 2026-12-27 at the tag `archive/spikes-2026-12`, with domain-level tests for cases W-02, W-05 and W-06.
 WFE-01 increment 1 ran on 2026-12-06 and was **withdrawn** the same day: W-03/W-04 never retried or duplicated a
 delivery, and its frozen rules were not followed (see the
 [withdrawal note](../experiments/wfe-01/results-increment-1-2026-12-06.md)). It is not evidence for either

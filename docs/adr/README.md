@@ -10,7 +10,7 @@ An ADR is accepted only with reproducible evidence from an [experiment](../exper
 | [002](002-data-model-source-of-truth.md) | Data model and source of truth | proposed (in trial since 2026-12-10) | DAT-01 + CL-01 · G1 |
 | [003](003-sync-engine-conflict-semantics.md) | Sync engine and conflict semantics | accepted (trial, MVP-3, 2026-12-14) | DAT-01 + MVP-3 · G1 |
 | [004](004-key-lifecycle-e2ee-mls.md) | Key lifecycle, E2EE and MLS | accepted (trial, MVP-3, 2026-12-14) | [CRY-01 reduced](../experiments/cry-01/results-mvp3.md) · G1 |
-| [005](005-policy-engine.md) | Policy engine and label taxonomy | accepted (Cedar trial, 2026-11-12) | POL-01 · G1 |
+| [005](005-policy-engine.md) | Policy engine and label taxonomy | deferred (2026-12-27; Cedar to start from) | With the first action outside Regìa |
 | [006](006-backend-modular-monolith.md) | Modular monolith, storage, backend API | deferred (2026-12-24) | When a server must do more than carry ciphertext |
 | [007](007-workflow-runtime.md) | State machine + outbox vs Temporal | deferred (2026-12-24) | With the first outside effect that a retry could repeat |
 | [008](008-ai-gateway-task-router.md) | AI gateway and task router | accepted (trial, 2026-12-25) | [AI-01](../experiments/AI-01-ai-gateway-runtimes.md) · G1 |

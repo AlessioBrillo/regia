@@ -4,7 +4,7 @@ Questa cartella è la parte **versionata** del materiale per chi entra nel proge
 
 ## Stato
 
-Regìa è al gate G1. Non esiste ancora un prodotto utilizzabile: le prove si fanno sugli eseguibili degli spike (`spikes/`) e sugli esempi di `core/domain`. Non cercare un'app da provare: non c'è.
+Regìa è al gate G1. L'app Android esiste ed è in prova ([guida](install-android.md)); gli esperimenti ancora aperti sono in `spikes/`.
 
 ## Ruolo
 
@@ -15,7 +15,7 @@ Il ruolo è **maintainer part-time** (2-4 ore a settimana). Le decisioni archite
 - [Paper di benvenuto](paper.md): testo semplice da incollare nel Google Doc o esportare in PDF
 - [Protocollo di handoff](handoff.md): come passa il lavoro tra agente e persona, e dove finiscono i risultati
 - [Rubrica per la valutazione AI](human-eval-rubric.md): come giudicare le risposte del modello
-- [Task pronte](tasks/0000-template.md): modello e schede assegnabili; [HT-06](tasks/HT-06-slice-demo.md) è la demo di cattura e query citata, [HT-07](tasks/HT-07-act-demo.md) estende la catena fino all'audit, [HT-08](tasks/HT-08-audit-reminders.md) verifica le viste read-only di audit e reminder, [HT-09](tasks/HT-09-voice-capture.md) prova la cattura vocale con la propria voce, [HT-10](tasks/HT-10-mvp-daily-use.md) è l'uso quotidiano di MVP-1 sul telefono per 14 giorni, [HT-11](tasks/HT-11-tester-trial.md) è la prova di MVP-2 da parte di altre persone
+- [Task pronte](tasks/0000-template.md): modello e schede assegnabili; [HT-09](tasks/HT-09-voice-capture.md) prova la trascrizione con la propria voce, [HT-10](tasks/HT-10-mvp-daily-use.md) è l'uso quotidiano di MVP-1 sul telefono per 14 giorni, [HT-11](tasks/HT-11-tester-trial.md) è la prova di MVP-2 da parte di altre persone
 - [Installare Regìa su Android](install-android.md): guida per chi prova l'app
 - [Checklist pilota G3](g3/checklist.md): materiale per partecipanti; la parte sui dati reali è ancora da decidere
 
@@ -24,7 +24,7 @@ Il ruolo è **maintainer part-time** (2-4 ore a settimana). Le decisioni archite
 1. **Solo dati sintetici** finché il punto G3 non è deciso. Nessun dato personale in issue, PR, fixture, log o prompt.
 2. Ogni numero riportato deve avere un comando, le versioni degli strumenti e il RAW grezzo.
 3. Un errore di policy è `deny`: non trasformare un errore in un permissivo.
-4. Le scelte aperte (sync engine, MLS, Cedar (in prova, ADR-005), Temporal, client framework, provider AI) non si chiudono a voce: servono un esperimento e un ADR.
+4. Le scelte aperte (sync engine, MLS, Temporal, client framework, provider AI) non si chiudono a voce: servono un esperimento e un ADR.
 5. Ogni commit è firmato con GPG (configurazione di default della macchina) e porta `Signed-off-by` (`git commit -s`).
 
 ## Primo giorno

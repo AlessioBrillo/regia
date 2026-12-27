@@ -1,5 +1,7 @@
 # WFE-01 — Workflow runtime spike (state machine + outbox vs Temporal)
 
+> Code archived on 2026-12-27: the files named here are at the tag `archive/spikes-2026-12`.
+
 Status: **increment 1 withdrawn (2026-12-06), to be redone.** Report §4.7, §5.3. Feeds ADR-007. Owner: @AlessioBrillo ([#17](https://github.com/AlessioBrillo/regia/issues/17)).
 
 Naming: the report calls this spike "WF-01", which collides with workflow WF-01 of §5.1 (capture → proposal). This
@@ -35,10 +37,10 @@ outcome_unknown → reconciled → completed | compensated`. The external system
 time out, accept twice, fail permanently, or answer late. No real account is used.
 
 A reference implementation of that state machine lives in
-[`core/domain/src/workflow.rs`](../../core/domain/src/workflow.rs). It covers W-02, W-05 and W-06 at domain level and
+`core/domain/src/workflow.rs`. It covers W-02, W-05 and W-06 at domain level and
 is a specification only: it does not persist state, run workers or inject faults. W-03/W-04 (retry and double click)
 now have domain-level contract coverage in
-[`core/domain/tests/idempotency.rs`](../../core/domain/tests/idempotency.rs), under an in-memory compliant executor;
+`core/domain/tests/idempotency.rs`, under an in-memory compliant executor;
 this spike must still verify the external side effect with its simulator.
 
 ## Cases

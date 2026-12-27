@@ -5,8 +5,8 @@
 //! and only a confirmed, future due date yields a reminder (README principles 1 and 2). Every confirmation,
 //! cancellation and completion appends a content-free [`AuditEvent`].
 //!
-//! The domain [`regia_domain::Workflow`] is not used: it forbids a requester approving their own proposal, and here
-//! no agent acts on anyone's behalf; a person confirms facts about their own note. ADR-007 stays open.
+//! No policy engine runs here: no agent acts on anyone's behalf, a person confirms facts about their own notes
+//! (ADR-005 and ADR-007 stay deferred).
 //!
 //! MVP-2 adds shopping lists (owner decision 2026-12-11): items are tasks in a person-confirmed "Spesa" area, a
 //! purchase is a `Bought` audit record, and `habit-1` proposes putting an item back; nothing is added unasked.
