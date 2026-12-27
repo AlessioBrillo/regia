@@ -20,8 +20,8 @@ Regìa è un'app in prova. Questa pagina spiega come installarla e cosa aspettar
 2. Android chiede di consentire l'installazione da questa fonte (per esempio "File" o il browser): consenti solo per
    questa volta.
 3. Apri Regìa e leggi la pagina iniziale.
-4. Consenti le **notifiche**. Se Android chiede "Sveglie e promemoria", consenti anche quella: senza, i promemoria
-   arrivano in ritardo.
+4. Consenti le **notifiche**. Da Android 13 gli allarmi all'ora esatta sono già consentiti; se nella pagina principale
+   compare «I promemoria possono arrivare in ritardo», toccala e consenti «Sveglie e promemoria».
 5. Consigliato: Impostazioni → App → Regìa → Batteria → **Senza restrizioni**. Alcuni telefoni (Xiaomi, Huawei,
    Samsung) bloccano le notifiche delle app "ottimizzate".
 

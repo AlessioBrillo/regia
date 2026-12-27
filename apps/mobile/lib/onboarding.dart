@@ -37,8 +37,7 @@ class Onboarding extends StatelessWidget {
             ),
             (
               Icons.notifications_none,
-              'Consenti le notifiche (e, se Android lo chiede, «Sveglie e promemoria»): '
-                  'servono perché i promemoria arrivino in orario.',
+              'Consenti le notifiche: servono perché i promemoria arrivino.',
             ),
           ])
             ListTile(

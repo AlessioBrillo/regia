@@ -337,7 +337,6 @@ fn fail(e: &AppError) -> Failure {
     let kind = match e {
         AppError::Capture(CaptureError::CanaryInput) => "canary",
         AppError::Capture(CaptureError::BlankText) => "blank",
-        AppError::Capture(_) => "capture",
         AppError::Due(DueError::NotFuture) => "not_future",
         AppError::Due(_) => "due",
         AppError::NotFound => "not_found",

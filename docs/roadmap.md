@@ -30,7 +30,7 @@ spikes. The first real integration must be read-only or low-risk, with test acco
 
 ## G1 checklist
 
-- [x] Policy engine: POL-01 executed, ADR-005 accepted as a Cedar trial (2026-11-12)
+- [x] Policy engine: POL-01 executed; ADR-005 deferred on 2026-12-27, with Cedar to start from
 - [ ] Storage and sync: DAT-01 executed (increments 1-4, no alternative rejected) → ADR-002, ADR-003 still `proposed`. The owner recorded the S-08 interpretation on 2026-11-30 ([note](experiments/dat-01/decision-s08-byte-criterion.md)): the byte ratio is a reported metric with a known limit, not a gate on its own; the recorded misses stand. CL-01 is still a precondition (then ADR-001). Increment 4 removed the JSON measurement artefact for B.
 - [ ] Key management: CRY-01 → ADR-004 (reduced run, trial accepted 2026-12-14; a review by a cryptographer before outside families)
 - [ ] Client strategy: CL-01 → ADR-012 (Flutter + Rust core in trial for MVP-1 since 2026-12-10, reduced run pending)
@@ -266,6 +266,26 @@ app opening, the hourly job, a family sync) cancelled it for good. Who only rece
 permission: the home page now says it. Also fixed: the notification request came before the welcome page, a refused
 family form lost what was typed, a wrong key was called a removal, the code to compare was split over several lines.
 Not covered: two real phones, a public server, places, battery savers, iOS.
+
+## MVP-11 (2026-12-27): the family secretary
+
+The owner ended the rule that nothing new is built before 14 days of real use: the app did not yet do enough to be worth
+the trial, which now comes at the end. The goal is the main flow of report §6.2, whole, on Android: say, paste or
+photograph something; it becomes an appointment, a reminder or something to buy; the family sees what concerns it; "cosa
+ho giovedì?" answers with the notes themselves. One signed APK for each step:
+
+1. Fixes to the family sync, alarms at the exact minute, closed experiments archived.
+2. One SQLite store on the phone, one transaction for each change (ADR-002).
+3. Appointments for oneself or the family, an hour's notice, an agenda.
+4. Questions and search on the phone, answered by code with the notes found (ADR-011).
+5. Text read from a photo on the phone, with an open engine and no telemetry, if it reads 16 of 20 invented sheets.
+6. A model where the rules stop: it finds the words, code computes the date. Only if it beats the rules with no
+   confident wrong time; in the cloud only in the EU, through a proxy apart from the relay, for the owner's own texts, with
+   consent each time and at most 5 euro a month.
+7. A second person who manages the family, deletion that deletes after 30 days, the relay online.
+
+Then the trials HT-10, HT-11 and HT-13. No outside family before a review of the cryptography and of privacy. Not in this
+increment: iOS, PDF, email, other calendars, push services, accounts, payments, actions outside Regìa.
 
 ## Out of the first vertical slice (not out of the vision)
 

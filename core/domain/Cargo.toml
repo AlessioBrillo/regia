@@ -1,6 +1,6 @@
 [package]
 name = "regia-domain"
-description = "Regia domain core: typed IDs, confidentiality labels, server visibility, provenance, objects, workflow state machine, audit and reminders."
+description = "Regia domain core: typed IDs, confidentiality labels, server visibility, provenance, objects and content-free audit."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,8 +10,6 @@ publish.workspace = true
 
 [dependencies]
 serde.workspace = true
-serde_json = { workspace = true, optional = true }
-sha2 = { workspace = true, optional = true }
 thiserror.workspace = true
 time.workspace = true
 uuid.workspace = true
@@ -21,56 +19,11 @@ proptest.workspace = true
 serde_json.workspace = true
 
 [features]
-# Deterministic synthetic datasets and demo-only fingerprints. Off by default.
-synthetic = ["dep:sha2", "dep:serde_json"]
+# The deterministic synthetic dataset of DAT-01. Off by default.
+synthetic = []
 
 [[example]]
 name = "dat01"
-required-features = ["synthetic"]
-
-[[example]]
-name = "capture"
-required-features = ["synthetic"]
-test = true
-
-[[example]]
-name = "query"
-required-features = ["synthetic"]
-
-[[example]]
-name = "review"
-required-features = ["synthetic"]
-
-[[example]]
-name = "act"
-required-features = ["synthetic"]
-
-[[example]]
-name = "verify"
-required-features = ["synthetic"]
-
-[[example]]
-name = "audit"
-required-features = ["synthetic"]
-
-[[example]]
-name = "reminders"
-required-features = ["synthetic"]
-
-[[test]]
-name = "slice"
-required-features = ["synthetic"]
-
-[[test]]
-name = "reminder"
-required-features = ["synthetic"]
-
-[[test]]
-name = "fingerprint"
-required-features = ["synthetic"]
-
-[[test]]
-name = "slice_check"
 required-features = ["synthetic"]
 
 [lints]

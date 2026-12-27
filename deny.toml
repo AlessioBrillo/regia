@@ -3,11 +3,7 @@ all-features = true
 
 [advisories]
 version = 2
-# Unmaintained (not vulnerable) with no safe upgrade; reached only through cedar-policy (ADR-005 trial) and the
-# throwaway regorus spike. Revisit when cedar-policy or regorus drops chrono, or when a CVE is filed against it.
 ignore = [
-  "RUSTSEC-2026-0543", # chrono
-  "RUSTSEC-2026-0555", # chrono-tz
   # Unmaintained, not vulnerable: `age` (ADR-004 trial) -> i18n proc-macros -> basic-toml. It parses age's own
   # i18n.toml at compile time and is not in the shipped binary. Revisit when age or i18n-embed drops it.
   "RUSTSEC-2026-0374", # basic-toml
@@ -19,7 +15,7 @@ allow = [
   "Apache-2.0",
   "MIT",
   "Unicode-3.0",
-  # Permissive, added for the POL-01 spike dependencies (cedar-policy, regorus):
+  # Permissive:
   "Apache-2.0 WITH LLVM-exception",
   "BSD-3-Clause",
   "MIT-0",

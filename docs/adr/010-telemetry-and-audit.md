@@ -31,9 +31,8 @@ Constraint: audit access is itself authorized and auditable. On one phone the pe
 
 The minimal, content-free record shape is defined in
 [`core/domain/src/audit.rs`](../../core/domain/src/audit.rs): actor, action, target circle, decision, approver (when an
-approval was given), policy version, result and source references only. The demo verifier scopes audit and reminder
-records to the declared circle and re-applies the approver rule after deserialisation; the read-only
-[`inspect` views](../../core/domain/src/synthetic/inspect.rs) render identifiers, times and counts without content.
+approval was given), policy version, result and source references only. The demo that
+read and verified it is archived at the tag `archive/spikes-2026-12`; the app shows no content from it.
 This is evidence for AR-04, AR-07 and AR-12 at the domain/demo level only. No storage, retention, access-control or
 telemetry-backend claim follows from the shape or the views.
 

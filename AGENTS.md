@@ -18,7 +18,7 @@ doc changes, run `/graphify . --update`.
 
 ## Rules
 
-- Do not ratify an open decision in code. Sync engine, MLS, Temporal (Cedar is only a trial, ADR-005), client framework and AI providers
+- Do not ratify an open decision in code. Sync engine, MLS, Temporal, policy engine (ADR-005), client framework and AI providers
   are open (§14.2); they change only through an accepted ADR backed by an experiment (§7.3).
   Owner exception (2026-12-10, MVP-1 in [`docs/roadmap.md`](docs/roadmap.md)): the client in `apps/mobile` *is* the
   reduced CL-01 run of ADR-012 (Flutter trial). Flutter stays confined to `apps/mobile`; `core/` never depends on it.
@@ -47,5 +47,6 @@ gitleaks, markdownlint, typos).
 `core/app` (crate `regia-app`: the MVP-1 facade the phone app calls) · `core/share` (crate `regia-share`: the MVP-3 family
 protocol, sealed operations and relay client) · `backend/relay` (crate `regia-relay`: the blind relay, ciphertext only) ·
 `docs/adr` · `docs/requirements` · `docs/risk-register.md` · `docs/threat-model` · `docs/experiments` · `docs/handbook` ·
-`docs/roadmap.md` · `spikes/` (throwaway experiment code, never a dependency of `core/`). `apps/mobile` (the MVP-1
+`docs/roadmap.md` · `spikes/` (throwaway experiment code, never a dependency of `core/`; closed ones are at the tag
+`archive/spikes-2026-12`). `apps/mobile` (the MVP-1
 Flutter client, ADR-012 trial; `apps/mobile/rust` is the only crate allowed `unsafe`, on two FFI functions). `schemas/`, `evals/` do not exist yet by design.
