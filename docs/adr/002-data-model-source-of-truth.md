@@ -60,11 +60,20 @@ The file store of the first trial, measured on 2026-12-25 (release build in a Li
 | 1000 | 10.4 / 11.4 ms | 4.9 ms |
 | 2000 | 35.1 / 40.6 ms | 11.1 ms |
 
-@@BENCH@@
+The whole file was rewritten at every change, so the cost grew with the notes, closed ones too.
 
-The whole file is rewritten at every change, so the cost grows with the notes, closed ones too. It is enough for a trial of
-weeks. A phone is slower than this desktop, so the 50 ms target may be missed well before 2000 notes: measure on a phone in
-HT-10 or HT-11, and replace the store before a product that people keep for years.
+The database, measured on 2026-12-27 with [`store_bench`](../../core/app/examples/store_bench.rs) (release build in a Linux
+container on the same desktop, busy with other work; the last 100 changes at each size, one note in ten left open; no
+phone):
+
+| Notes | Capture p50 / p95 | Done p50 / p95 | Read the open notes |
+|---|---|---|---|
+| 100 | 3.8 / 7.7 ms | 3.8 / 6.8 ms | 0.3 ms |
+| 1000 | 3.3 / 5.7 ms | 3.3 / 8.3 ms | 2.0 ms |
+| 5000 | 3.2 / 9.2 ms | 3.2 / 7.3 ms | 26.6 ms (500 open) |
+
+The cost of a change no longer grows with the history. The target, 50 ms at p95 with 5000 notes, is still to be measured on
+a phone.
 
 ## Consequences
 
