@@ -11,18 +11,18 @@
 //! MVP-2 adds shopping lists (owner decision 2026-12-11): items are tasks in a person-confirmed "Spesa" area, a
 //! purchase is a `Bought` audit record, and `habit-1` proposes putting an item back; nothing is added unasked.
 //!
-//! Storage, in the app's private directory: `identity.json` (principal and circle, created on first open),
-//! `objects.jsonl` (one [`Envelope`] per line, rewritten atomically) and `audit.jsonl` (append-only).
-//! `ponytail:` the whole object file is rewritten on every change, fine for one person's notes; replace it with
-//! the store chosen in ADR-002 when DAT-01 closes. An unreadable line stops every write: it is never dropped.
+//! Storage: one `SQLite` database in the app's private directory ([`store`], ADR-002). A change, its audit record and
+//! what the family must receive are one transaction. An unreadable row is an error: it is never dropped.
 
 mod backup;
 mod family;
+mod legacy;
+mod store;
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     fs,
-    io::{self, Write},
+    io::Write,
     path::{Path, PathBuf},
 };
 
@@ -35,8 +35,8 @@ pub use regia_assist::{
 };
 use regia_assist::{habit, list::item_key};
 use regia_domain::{
-    Area, AreaId, Assertion, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId,
-    Envelope, Fact, Object, ObjectId, PolicyVersion, PrincipalId, Provenance, Task, TaskStatus,
+    AreaId, Assertion, AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId, Envelope,
+    Fact, Object, ObjectId, PolicyVersion, PrincipalId, Provenance, Task, TaskStatus,
     UnsourcedReason,
     capture::{
         CaptureError, DueError, capture_text_with_source, confirm_area, confirm_due, has_canary,
@@ -47,6 +47,7 @@ pub use regia_domain::{Repeat, RepeatUnit, Timestamp};
 pub use regia_share::ShareError;
 use regia_share::ShareEventKind;
 use serde::{Deserialize, Serialize};
+use store::{DB, Store, Tx, status};
 use time::{Date, Duration, OffsetDateTime};
 use uuid::Uuid;
 
@@ -98,9 +99,10 @@ impl Op {
     }
 }
 
-const IDENTITY: &str = "identity.json";
-const OBJECTS: &str = "objects.jsonl";
-const AUDIT: &str = "audit.jsonl";
+/// Keys of the store's `meta` table: who this is, the family, the backup.
+const IDENTITY: &str = "identity";
+const FAMILY: &str = "family";
+const BACKUP: &str = "backup";
 const LOCK: &str = ".lock";
 /// The one area MVP-2 uses: where shopping items are filed (owner decision 2026-12-11).
 const SPESA: &str = "Spesa";
@@ -115,12 +117,12 @@ pub enum AppError {
     /// The device storage failed. The message names the file, never its content.
     #[error("storage: {0}")]
     Storage(String),
-    /// A stored line cannot be read. Nothing is written until it is repaired: it is never dropped silently.
-    #[error("line {line} of {file} is unreadable; nothing is written until it is repaired")]
+    /// Something stored cannot be read: it is never dropped silently.
+    #[error("line {line} of {file} is unreadable")]
     Corrupt {
-        /// File name inside the app directory.
+        /// File name inside the app directory, or the key of a stored value.
         file: &'static str,
-        /// 1-based line number.
+        /// 1-based line or row number.
         line: usize,
     },
     /// The note cannot be captured (blank, or a canary marker).
@@ -202,10 +204,11 @@ struct Identity {
     circle: CircleId,
 }
 
-/// The application state on one device. A clone is the same store: every write takes the store's file lock.
+/// The application state on one device. A clone is the same store: writes take turns.
 #[derive(Debug, Clone)]
 pub struct App {
     dir: PathBuf,
+    store: Store,
     me: PrincipalId,
     circle: CircleId,
 }
@@ -219,37 +222,37 @@ impl App {
     /// unreadable.
     pub fn open(dir: &Path) -> Result<Self, AppError> {
         fs::create_dir_all(dir).map_err(|e| storage("app directory", &e))?;
-        let path = dir.join(IDENTITY);
-        let id = match fs::read_to_string(&path) {
-            Ok(s) => serde_json::from_str::<Identity>(&s).map_err(|_| AppError::Corrupt {
-                file: IDENTITY,
-                line: 1,
-            })?,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                if dir.join(OBJECTS).exists() || dir.join(AUDIT).exists() {
-                    return Err(AppError::Storage(
-                        "identity.json is missing but notes exist; restore it instead of starting over"
-                            .to_owned(),
-                    ));
-                }
+        let store = {
+            // The app and a background task may both be the first to open after an update.
+            let _lock = lock(&dir.join(LOCK))?;
+            legacy::move_in(dir)?;
+            Store::open(&dir.join(DB))?
+        };
+        let tx = store.write()?;
+        let id = match tx.meta::<Identity>(IDENTITY)? {
+            Some(id) => id,
+            None if tx.is_empty()? => {
                 let id = Identity {
                     principal: PrincipalId::new(),
                     circle: CircleId::new(),
                 };
-                let json = serde_json::to_string(&id).map_err(|e| storage(IDENTITY, &e))?;
-                write_atomic(&path, &json)?;
+                tx.set_meta(IDENTITY, &id)?;
                 id
             }
-            Err(e) => return Err(storage(IDENTITY, &e)),
+            None => {
+                return Err(AppError::Storage(
+                    "the identity is missing but notes exist; restore a backup instead of starting over"
+                        .to_owned(),
+                ));
+            }
         };
-        let app = Self {
+        tx.commit()?;
+        Ok(Self {
             dir: dir.to_owned(),
+            store,
             me: id.principal,
             circle: id.circle,
-        };
-        app.load()?;
-        app.audit()?;
-        Ok(app)
+        })
     }
 
     /// Captures a note and proposes its due date. The note is stored at once, so closing the app before
@@ -272,11 +275,11 @@ impl App {
             }
             _ => task,
         };
-        let _lock = self.lock()?;
-        let mut objects = self.load()?;
-        objects.push(envelope(Object::Source(source))?);
-        objects.push(envelope(Object::Task(task.clone()))?);
-        self.save(&objects)?;
+        let tx = self.store.write()?;
+        tx.put_original(&source.id.to_string(), text)?;
+        tx.put(Object::Source(source))?;
+        tx.put(Object::Task(task.clone()))?;
+        tx.commit()?;
         Ok(Captured {
             note: note(&task),
             proposal,
@@ -414,34 +417,30 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn done(&self) -> Result<Vec<(Note, OffsetDateTime)>, AppError> {
-        // A sync in another thread may be appending to the audit.
-        let _lock = self.lock()?;
-        let objects = self.load()?;
-        let spesa = spesa_area(&objects);
-        // Later records overwrite earlier ones: a note done twice counts from the last time.
-        let when: HashMap<ObjectId, OffsetDateTime> = self
-            .audit()?
-            .iter()
-            .filter(|a| a.policy_version().as_str() == Op::Complete.policy_version())
-            .map(|a| (*a.action(), a.at().0))
-            .collect();
-        let mut done: Vec<(&Task, OffsetDateTime)> = objects
-            .iter()
-            .filter_map(|e| match e.object() {
-                Object::Task(t) if t.status == TaskStatus::Done && !is_item(t, spesa) => {
-                    Some((t, *when.get(&t.header.id)?))
-                }
-                _ => None,
-            })
-            .collect();
-        done.sort_by_key(|(_, at)| std::cmp::Reverse(*at));
-        done.truncate(DONE_SHOWN);
-        let mut notes: Vec<Note> = done.iter().map(|(t, _)| note(t)).collect();
-        self.label(&objects, &mut notes)?;
+        let tx = self.store.read()?;
+        let (tasks, records): (Vec<_>, Vec<_>) = tx.done(DONE_SHOWN)?.into_iter().unzip();
+        let notes = Self::notes_of(&tx, &tasks)?;
         Ok(notes
             .into_iter()
-            .zip(done.iter().map(|(_, at)| *at))
+            .zip(records.iter().map(|r| r.at().0))
             .collect())
+    }
+
+    /// The words note `id` was first captured with, when they are not the ones it has now.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`] or a storage error.
+    pub fn original(&self, id: &str) -> Result<Option<String>, AppError> {
+        let tx = self.store.read()?;
+        let id: ObjectId = id.parse().map_err(|_| AppError::NotFound)?;
+        let task = tx.task(id)?.ok_or(AppError::NotFound)?;
+        let Some(source) = task.title.provenance.sources().next() else {
+            return Ok(None);
+        };
+        Ok(tx
+            .original(source.source)?
+            .filter(|said| said.trim() != task.title.value.trim()))
     }
 
     /// Open notes, the soonest due first, notes without a date last.
@@ -450,19 +449,11 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn notes(&self) -> Result<Vec<Note>, AppError> {
-        let objects = self.load()?;
-        let spesa = spesa_area(&objects);
-        let mut notes: Vec<Note> = objects
-            .iter()
-            .filter_map(|e| match e.object() {
-                Object::Task(t) if t.status == TaskStatus::Open && !is_item(t, spesa) => {
-                    Some(note(t))
-                }
-                _ => None,
-            })
-            .collect();
+        let tx = self.store.read()?;
+        let open = status(TaskStatus::Open);
+        let tasks = tx.tasks("status = ?1 AND item = 0", &[&open])?;
+        let mut notes = Self::notes_of(&tx, &tasks)?;
         notes.sort_by_key(|n| (n.due.is_none(), n.due));
-        self.label(&objects, &mut notes)?;
         Ok(notes)
     }
 
@@ -492,18 +483,12 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn list(&self) -> Result<Vec<Note>, AppError> {
-        let objects = self.load()?;
-        let spesa = spesa_area(&objects);
         // Two phones can add "latte" while apart: one row, and buying it closes both.
         let mut seen = HashSet::new();
-        Ok(objects
+        Ok(open_items(&self.store.read()?)?
             .iter()
-            .filter_map(|e| match e.object() {
-                Object::Task(t) if t.status == TaskStatus::Open && is_item(t, spesa) => {
-                    seen.insert(item_key(&t.title.value)).then(|| note(t))
-                }
-                _ => None,
-            })
+            .filter(|t| seen.insert(item_key(&t.title.value)))
+            .map(note)
             .collect())
     }
 
@@ -522,35 +507,25 @@ impl App {
     ) -> Result<Vec<Note>, AppError> {
         let items = usable(items)?;
         let id: ObjectId = id.parse().map_err(|_| AppError::NotFound)?;
-        let _lock = self.lock()?;
-        let mut objects = self.load()?;
-        let (i, base) = objects
-            .iter()
-            .enumerate()
-            .find_map(|(i, e)| match e.object() {
-                Object::Task(t) if t.status == TaskStatus::Open && t.header.id == id => {
-                    Some((i, t.clone()))
-                }
-                _ => None,
-            })
+        let tx = self.store.write()?;
+        let base = tx
+            .task(id)?
+            .filter(|t| t.status == TaskStatus::Open)
             .ok_or(AppError::NotFound)?;
-        let area = Self::area_in(&mut objects)?;
+        let area = tx.spesa_or_new()?;
+        let mut listed = keys(&open_items(&tx)?);
         let mut added = Vec::new();
-        let mut created = Vec::new();
         for text in items {
-            if !on_list(&objects, &text) {
+            if listed.insert(item_key(&text)) {
                 let item = new_item(&base, &text, area)?;
+                tx.put(Object::Task(item.clone()))?;
+                Self::share(&tx, &item, Some(ShareEventKind::Added), now, self.me)?;
                 added.push(note(&item));
-                objects.push(envelope(Object::Task(item.clone()))?);
-                created.push(item);
             }
         }
-        objects[i] = envelope(Object::Task(with_status(&base, TaskStatus::Cancelled)))?;
-        self.append_audit(&self.audit_line(&base, now, Op::File)?)?;
-        self.save(&objects)?;
-        for item in &created {
-            self.share(&objects, item, Some(ShareEventKind::Added), now)?;
-        }
+        tx.put(Object::Task(with_status(&base, TaskStatus::Cancelled)))?;
+        tx.add_audit(&self.record(&base, now, Op::File)?)?;
+        tx.commit()?;
         Ok(added)
     }
 
@@ -562,30 +537,27 @@ impl App {
     /// storage error.
     pub fn add_items(&self, items: &[String], now: OffsetDateTime) -> Result<Vec<Note>, AppError> {
         let items = usable(items)?;
-        let _lock = self.lock()?;
-        let mut objects = self.load()?;
-        let area = Self::area_in(&mut objects)?;
+        let tx = self.store.write()?;
+        let area = tx.spesa_or_new()?;
+        let mut listed = keys(&open_items(&tx)?);
         let mut added = Vec::new();
-        let mut created = Vec::new();
         for text in items {
-            if on_list(&objects, &text) {
+            if !listed.insert(item_key(&text)) {
                 continue;
             }
             let (source, task) =
                 capture_text_with_source(&text, self.circle, Timestamp(now), self.me)?;
             let item = new_item(&task, &text, area)?;
-            added.push(note(&item));
-            created.push(item.clone());
-            objects.push(envelope(Object::Source(source))?);
-            objects.push(envelope(Object::Task(item))?);
-        }
-        if let Some(first) = created.first() {
-            self.append_audit(&self.audit_line(first, now, Op::Add)?)?;
-            self.save(&objects)?;
-            for item in &created {
-                self.share(&objects, item, Some(ShareEventKind::Added), now)?;
+            tx.put_original(&source.id.to_string(), &text)?;
+            tx.put(Object::Source(source))?;
+            tx.put(Object::Task(item.clone()))?;
+            if added.is_empty() {
+                tx.add_audit(&self.record(&item, now, Op::Add)?)?;
             }
+            Self::share(&tx, &item, Some(ShareEventKind::Added), now, self.me)?;
+            added.push(note(&item));
         }
+        tx.commit()?;
         Ok(added)
     }
 
@@ -609,9 +581,7 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn suggestions(&self, now: OffsetDateTime) -> Result<Vec<Suggestion>, AppError> {
-        // A sync in another thread may be appending to the audit.
-        let _lock = self.lock()?;
-        Ok(suggestions_in(&self.load()?, &self.audit()?, now.date())
+        Ok(suggestions_in(&self.store.read()?, now.date())?
             .into_iter()
             .map(|(s, _)| s)
             .collect())
@@ -623,8 +593,7 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn next_suggestion(&self, now: OffsetDateTime) -> Result<Option<Date>, AppError> {
-        let _lock = self.lock()?;
-        Ok(suggestions_in(&self.load()?, &self.audit()?, Date::MAX)
+        Ok(suggestions_in(&self.store.read()?, Date::MAX)?
             .first()
             .map(|(s, _)| s.due_on.max(now.date())))
     }
@@ -635,9 +604,8 @@ impl App {
     ///
     /// [`AppError::NotFound`] when `key` is no longer proposed, or a storage error.
     pub fn accept_suggestion(&self, key: &str, now: OffsetDateTime) -> Result<Note, AppError> {
-        let _lock = self.lock()?;
-        let mut objects = self.load()?;
-        let (_, bought) = suggestions_in(&objects, &self.audit()?, now.date())
+        let tx = self.store.write()?;
+        let (_, bought) = suggestions_in(&tx, now.date())?
             .into_iter()
             .find(|(s, _)| s.key == key)
             .ok_or(AppError::NotFound)?;
@@ -652,12 +620,11 @@ impl App {
         let first = refs.remove(0);
         item.title.provenance = Provenance::Sourced { first, more: refs };
         item.header.provenance = item.title.provenance.clone();
-        self.append_audit(&self.audit_line(&item, now, Op::Accept)?)?;
-        let n = note(&item);
-        objects.push(envelope(Object::Task(item.clone()))?);
-        self.save(&objects)?;
-        self.share(&objects, &item, Some(ShareEventKind::Added), now)?;
-        Ok(n)
+        tx.put(Object::Task(item.clone()))?;
+        tx.add_audit(&self.record(&item, now, Op::Accept)?)?;
+        Self::share(&tx, &item, Some(ShareEventKind::Added), now, self.me)?;
+        tx.commit()?;
+        Ok(note(&item))
     }
 
     /// A person does not want a proposed item now: the next proposal is one usual interval after today.
@@ -666,28 +633,15 @@ impl App {
     ///
     /// [`AppError::NotFound`] when `key` is no longer proposed, or a storage error.
     pub fn skip_suggestion(&self, key: &str, now: OffsetDateTime) -> Result<(), AppError> {
-        let _lock = self.lock()?;
-        let objects = self.load()?;
-        let (_, bought) = suggestions_in(&objects, &self.audit()?, now.date())
+        let tx = self.store.write()?;
+        let (_, bought) = suggestions_in(&tx, now.date())?
             .into_iter()
             .find(|(s, _)| s.key == key)
             .ok_or(AppError::NotFound)?;
-        self.append_audit(&self.audit_line(&bought[0], now, Op::Skip)?)?;
-        self.share(&objects, &bought[0], Some(ShareEventKind::Skipped), now)
-    }
-
-    /// The "Spesa" area, created on first use inside the caller's write.
-    fn area_in(objects: &mut Vec<Envelope>) -> Result<AreaId, AppError> {
-        if let Some(a) = spesa_area(objects) {
-            return Ok(a);
-        }
-        let id = AreaId::new();
-        objects.push(envelope(Object::Area(Area {
-            id,
-            name: SPESA.to_owned(),
-            parent: None,
-        }))?);
-        Ok(id)
+        tx.add_audit(&self.record(&bought[0], now, Op::Skip)?)?;
+        let skipped = Some(ShareEventKind::Skipped);
+        Self::share(&tx, &bought[0], skipped, now, self.me)?;
+        tx.commit()
     }
 
     /// The content-free audit trail, oldest first.
@@ -696,19 +650,7 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn audit(&self) -> Result<Vec<AuditEvent>, AppError> {
-        read_jsonl(&self.dir.join(AUDIT), AUDIT)
-    }
-
-    /// One writer at a time per directory, across isolates and processes (std advisory lock).
-    fn lock(&self) -> Result<fs::File, AppError> {
-        let file = fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(self.dir.join(LOCK))
-            .map_err(|e| storage(LOCK, &e))?;
-        file.lock().map_err(|e| storage(LOCK, &e))?;
-        Ok(file)
+        self.store.read()?.audit()
     }
 
     /// Applies `change` to the open task `id` (for [`Op::Reopen`], the closed or repeating one) and, for a shopping item, to every other open item of the same name.
@@ -720,70 +662,37 @@ impl App {
         change: impl Fn(&Task) -> Result<Task, AppError>,
     ) -> Result<Note, AppError> {
         let id: ObjectId = id.parse().map_err(|_| AppError::NotFound)?;
-        let _lock = self.lock()?;
-        let mut objects = self.load()?;
-        let spesa = spesa_area(&objects);
+        let tx = self.store.write()?;
         let undo = op == Op::Reopen;
-        let open: Vec<(usize, &Task)> = objects
-            .iter()
-            .enumerate()
-            .filter_map(|(i, e)| match e.object() {
-                Object::Task(t)
-                    if (t.status == TaskStatus::Open) != undo || undo && t.repeat.is_some() =>
-                {
-                    Some((i, t))
-                }
-                _ => None,
-            })
-            .collect();
-        let task = open
-            .iter()
-            .find(|(_, t)| t.header.id == id)
-            .ok_or(AppError::NotFound)?
-            .1;
+        let may_change =
+            |t: &Task| (t.status == TaskStatus::Open) != undo || undo && t.repeat.is_some();
+        let task = tx.task(id)?.filter(may_change).ok_or(AppError::NotFound)?;
+        let updated = change(&task)?;
+        tx.put(Object::Task(updated.clone()))?;
+        tx.add_audit(&self.record(&updated, now, op)?)?;
+        Self::share(&tx, &updated, kind_of(op), now, self.me)?;
         // Undoing one purchase must not bring back every earlier one of the same name.
-        let same = (is_item(task, spesa) && !undo).then(|| item_key(&task.title.value));
-        let mut targets: Vec<(usize, Task)> = vec![];
-        for (i, t) in &open {
-            let twin = same
-                .as_ref()
-                .is_some_and(|k| is_item(t, spesa) && item_key(&t.title.value) == *k);
-            if t.header.id == id || twin {
-                targets.push((*i, change(t)?));
+        if is_item(&task, tx.spesa()?) && !undo {
+            let same = item_key(&task.title.value);
+            for twin in open_items(&tx)? {
+                if twin.header.id != id && item_key(&twin.title.value) == same {
+                    // Closed without a second purchase, here and for the others.
+                    let twin = change(&twin)?;
+                    tx.put(Object::Task(twin.clone()))?;
+                    tx.add_audit(&self.record(&twin, now, Op::Cancel)?)?;
+                    let closed = Some(ShareEventKind::Cancelled);
+                    Self::share(&tx, &twin, closed, now, self.me)?;
+                }
             }
         }
-        // The one asked for first: it is the note returned, and the purchase recorded once.
-        targets.sort_by_key(|(_, t)| t.header.id != id);
-        for (i, updated) in &targets {
-            objects[*i] = envelope(Object::Task(updated.clone()))?;
-        }
-        let updated = targets[0].1.clone();
-        let line = self.audit_line(&updated, now, op)?;
-        // The record goes first: a change never lands without its record. ponytail: if the save below fails,
-        // the audit holds a record of a change that did not land and a retry adds another; write both in one
-        // transaction when the ADR-002 store exists.
-        self.append_audit(&line)?;
-        for (_, twin) in &targets[1..] {
-            self.append_audit(&self.audit_line(twin, now, Op::Cancel)?)?;
-        }
-        self.save(&objects)?;
-        for (_, task) in &targets {
-            // Twins are closed for the others without a second purchase.
-            let kind = if task.header.id == id {
-                kind_of(op)
-            } else {
-                Some(ShareEventKind::Cancelled)
-            };
-            self.share(&objects, task, kind, now)?;
-        }
-        let mut notes = [note(&updated)];
-        self.label(&objects, &mut notes)?;
-        let [n] = notes;
+        let n = Self::notes_of(&tx, std::slice::from_ref(&updated))?.remove(0);
+        tx.commit()?;
         Ok(n)
     }
 
-    fn audit_line(&self, task: &Task, now: OffsetDateTime, op: Op) -> Result<String, AppError> {
-        let event = AuditEvent::new(AuditRecord {
+    /// The content-free record of what this person did.
+    fn record(&self, task: &Task, now: OffsetDateTime, op: Op) -> Result<AuditEvent, AppError> {
+        AuditEvent::new(AuditRecord {
             at: Timestamp(now),
             actor: self.me,
             action: task.header.id,
@@ -795,63 +704,31 @@ impl App {
             result: AuditResult::Succeeded,
             source_refs: task.title.provenance.sources().cloned().collect(),
         })
-        .map_err(|e| AppError::Storage(e.to_string()))?;
-        serde_json::to_string(&event).map_err(|e| storage(AUDIT, &e))
-    }
-
-    fn append_audit(&self, line: &str) -> Result<(), AppError> {
-        // A torn last line (a crash mid-append) must stop writes, not swallow the next record.
-        self.audit()?;
-        let path = self.dir.join(AUDIT);
-        if fs::read(&path).is_ok_and(|b| b.last().is_some_and(|&c| c != b'\n')) {
-            return Err(AppError::Corrupt {
-                file: AUDIT,
-                line: 0,
-            });
-        }
-        let mut file = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&path)
-            .map_err(|e| storage(AUDIT, &e))?;
-        writeln!(file, "{line}").map_err(|e| storage(AUDIT, &e))?;
-        file.sync_all().map_err(|e| storage(AUDIT, &e))
-    }
-
-    fn load(&self) -> Result<Vec<Envelope>, AppError> {
-        read_jsonl(&self.dir.join(OBJECTS), OBJECTS)
-    }
-
-    fn save(&self, objects: &[Envelope]) -> Result<(), AppError> {
-        let mut text = String::new();
-        for e in objects {
-            text.push_str(&serde_json::to_string(e).map_err(|e| storage(OBJECTS, &e))?);
-            text.push('\n');
-        }
-        write_atomic(&self.dir.join(OBJECTS), &text)
+        .map_err(|e| AppError::Storage(e.to_string()))
     }
 }
 
-fn read_jsonl<T: serde::de::DeserializeOwned>(
-    path: &Path,
-    file: &'static str,
-) -> Result<Vec<T>, AppError> {
-    match fs::read_to_string(path) {
-        Ok(text) => parse_jsonl(&text, file),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(vec![]),
-        Err(e) => Err(storage(file, &e)),
-    }
+/// One holder at a time for the file at `path`, across isolates and processes (std advisory lock).
+fn lock(path: &Path) -> Result<fs::File, AppError> {
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path)
+        .map_err(|e| storage("lock", &e))?;
+    file.lock().map_err(|e| storage("lock", &e))?;
+    Ok(file)
 }
 
-fn parse_jsonl<T: serde::de::DeserializeOwned>(
-    text: &str,
-    file: &'static str,
-) -> Result<Vec<T>, AppError> {
-    text.lines()
-        .enumerate()
-        .filter(|(_, l)| !l.trim().is_empty())
-        .map(|(i, l)| serde_json::from_str(l).map_err(|_| AppError::Corrupt { file, line: i + 1 }))
-        .collect()
+/// Open shopping items, in the order they were added.
+fn open_items(tx: &Tx<'_>) -> Result<Vec<Task>, AppError> {
+    let open = status(TaskStatus::Open);
+    tx.tasks("status = ?1 AND item = 1", &[&open])
+}
+
+/// What identifies each item.
+fn keys(items: &[Task]) -> HashSet<String> {
+    items.iter().map(|t| item_key(&t.title.value)).collect()
 }
 
 /// Temp file, sync, rename: a crash leaves the old file or the new one, never half of one.
@@ -899,13 +776,6 @@ fn chosen<T>(value: T) -> Result<Fact<T>, AppError> {
         assertion: Assertion::Confirmed,
         provenance: Provenance::Unsourced { reason },
         confidence: None,
-    })
-}
-
-fn spesa_area(objects: &[Envelope]) -> Option<AreaId> {
-    objects.iter().find_map(|e| match e.object() {
-        Object::Area(a) if a.name == SPESA => Some(a.id),
-        _ => None,
     })
 }
 
@@ -976,18 +846,6 @@ fn usable(items: &[String]) -> Result<Vec<String>, AppError> {
     Ok(items)
 }
 
-fn on_list(objects: &[Envelope], text: &str) -> bool {
-    let spesa = spesa_area(objects);
-    objects.iter().any(|e| match e.object() {
-        Object::Task(t) => {
-            t.status == TaskStatus::Open
-                && is_item(t, spesa)
-                && item_key(&t.title.value) == item_key(text)
-        }
-        _ => false,
-    })
-}
-
 /// An open, person-confirmed item in "Spesa" that keeps the provenance of `base`.
 fn new_item(base: &Task, text: &str, area: AreaId) -> Result<Task, AppError> {
     let mut t = base.clone();
@@ -1003,26 +861,17 @@ fn new_item(base: &Task, text: &str, area: AreaId) -> Result<Task, AppError> {
 
 /// Each item proposed on or before `until`, with the done items (newest first) it was read from. The audit says when each was bought and
 /// when a proposal was skipped; no item name is in it.
-fn suggestions_in(
-    objects: &[Envelope],
-    audit: &[AuditEvent],
-    until: Date,
-) -> Vec<(Suggestion, Vec<Task>)> {
+fn suggestions_in(tx: &Tx<'_>, until: Date) -> Result<Vec<(Suggestion, Vec<Task>)>, AppError> {
     #[derive(Default)]
     struct History<'a> {
         open: bool,
         bought: Vec<(OffsetDateTime, &'a Task)>,
         skips: Vec<OffsetDateTime>,
     }
-    let spesa = spesa_area(objects);
-    let items: HashMap<ObjectId, (&Task, String)> = objects
+    let tasks = tx.tasks("item = 1", &[])?;
+    let items: HashMap<ObjectId, (&Task, String)> = tasks
         .iter()
-        .filter_map(|e| match e.object() {
-            Object::Task(t) if is_item(t, spesa) => {
-                Some((t.header.id, (t, item_key(&t.title.value))))
-            }
-            _ => None,
-        })
+        .map(|t| (t.header.id, (t, item_key(&t.title.value))))
         .collect();
     // One pass over the items and one over the audit: this runs on every refresh of the app.
     let mut keys: BTreeMap<&str, History> = BTreeMap::new();
@@ -1031,7 +880,7 @@ fn suggestions_in(
             keys.entry(key).or_default().open = true;
         }
     }
-    for e in audit {
+    for e in &tx.audit_with(Op::Bought, Op::Skip)? {
         let Some((t, key)) = items.get(e.action()) else {
             continue;
         };
@@ -1072,7 +921,7 @@ fn suggestions_in(
         ));
     }
     result.sort_by_key(|(s, _)| s.due_on);
-    result
+    Ok(result)
 }
 
 fn note(t: &Task) -> Note {
@@ -1180,30 +1029,42 @@ mod tests {
     }
 
     #[test]
-    fn a_torn_audit_line_stops_writes_and_changes_nothing() {
-        let d = dir("torn");
-        let app = App::open(&d).unwrap();
-        let c = app.capture("Comprare latte", now()).unwrap();
-        let path = d.join(AUDIT);
-        fs::write(&path, "{\"id\":").unwrap();
-        assert!(matches!(
-            app.complete(&c.note.id, now()),
-            Err(AppError::Corrupt { file: AUDIT, .. })
-        ));
-        assert_eq!(app.notes().unwrap().len(), 1, "the change did not land");
-        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"id\":");
+    fn a_change_that_fails_half_way_changes_nothing() {
+        let app = App::open(&dir("half")).unwrap();
+        let c = app.capture("Chiamare il dentista", now()).unwrap();
+        app.add_items(&["Pane".to_owned()], now()).unwrap();
+        // The last step of every change is queueing it for the family: with an unreadable one, it fails there.
+        let tx = app.store.write().unwrap();
+        tx.set_meta(FAMILY, &"damaged").unwrap();
+        tx.commit().unwrap();
+        let state = || {
+            let tx = app.store.read().unwrap();
+            (tx.objects().unwrap(), tx.audit().unwrap())
+        };
+        let before = state();
+        let id = &c.note.id;
+        let due = now() + Duration::days(1);
+        assert!(app.complete(id, now()).is_err());
+        assert!(app.confirm(id, due, now()).is_err());
+        assert!(app.add_items(&["Latte".to_owned()], now()).is_err());
+        assert!(app.file_to_list(id, &["Uova".to_owned()], now()).is_err());
+        assert_eq!(state(), before);
+        app.leave_family().unwrap();
+        assert!(app.complete(id, now()).is_ok());
     }
 
     #[test]
     fn a_lost_identity_is_not_silently_replaced() {
         let d = dir("identity");
-        App::open(&d)
-            .unwrap()
-            .capture("Comprare latte", now())
-            .unwrap();
-        fs::remove_file(d.join(IDENTITY)).unwrap();
-        assert!(matches!(App::open(&d), Err(AppError::Storage(_))));
-        assert!(!d.join(IDENTITY).exists());
+        let app = App::open(&d).unwrap();
+        app.capture("Comprare latte", now()).unwrap();
+        let tx = app.store.write().unwrap();
+        tx.set_meta(IDENTITY, &"damaged").unwrap();
+        tx.commit().unwrap();
+        assert!(matches!(
+            App::open(&d),
+            Err(AppError::Corrupt { file: IDENTITY, .. })
+        ));
     }
 
     #[test]
@@ -1248,23 +1109,26 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_line_stops_every_write_and_is_kept() {
+    fn an_unreadable_note_is_an_error_and_never_left_out() {
         let d = dir("corrupt");
         let app = App::open(&d).unwrap();
         app.capture("Comprare latte", now()).unwrap();
-        let path = d.join(OBJECTS);
-        let mut text = fs::read_to_string(&path).unwrap();
-        text.push_str("{not json\n");
-        fs::write(&path, &text).unwrap();
+        let raw = rusqlite::Connection::open(d.join(DB)).unwrap();
+        raw.execute("UPDATE object SET json = '{' WHERE kind = 'task'", [])
+            .unwrap();
         assert!(matches!(
-            App::open(&d),
-            Err(AppError::Corrupt { line: 3, .. })
+            app.notes(),
+            Err(AppError::Corrupt { file: DB, line: 2 })
         ));
-        assert!(matches!(
-            app.capture("Comprare pane", now()),
-            Err(AppError::Corrupt { .. })
-        ));
-        assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    }
+
+    #[test]
+    fn a_store_made_by_a_newer_app_is_refused() {
+        let d = dir("newer");
+        App::open(&d).unwrap();
+        let raw = rusqlite::Connection::open(d.join(DB)).unwrap();
+        raw.pragma_update(None, "user_version", 99).unwrap();
+        assert!(matches!(App::open(&d), Err(AppError::Storage(_))));
     }
 
     #[test]
@@ -1305,11 +1169,16 @@ mod tests {
         let n = app.edit(&id, " Chiamare il dentista ", now()).unwrap();
         assert_eq!(n.text, "Chiamare il dentista");
         assert_eq!((n.due, n.due_confirmed), (Some(due), true));
-        let objects = app.load().unwrap();
+        let objects = app.store.read().unwrap().objects().unwrap();
         let sourced = objects.iter().any(
             |e| matches!(e.object(), Object::Task(t) if t.title.provenance.sources().count() == 1),
         );
         assert!(sourced);
+        assert_eq!(
+            app.original(&id).unwrap().as_deref(),
+            Some("Chiamare il dentsta"),
+            "what was said is kept"
+        );
         for bad in ["  ", "CANARY-1-2"] {
             assert!(matches!(
                 app.edit(&id, bad, now()),
@@ -1437,7 +1306,7 @@ mod tests {
         let item = app.accept_suggestion("latte", at).unwrap();
         assert_eq!(app.list().unwrap(), vec![item]);
         assert!(app.suggestions(at).unwrap().is_empty(), "on the list now");
-        let objects = app.load().unwrap();
+        let objects = app.store.read().unwrap().objects().unwrap();
         let open = objects
             .iter()
             .find_map(|e| match e.object() {
@@ -1525,7 +1394,7 @@ mod tests {
         );
         assert_eq!(app.list().unwrap().len(), 3);
 
-        let objects = app.load().unwrap();
+        let objects = app.store.read().unwrap().objects().unwrap();
         let sources: Vec<_> = objects
             .iter()
             .filter_map(|e| match e.object() {
@@ -1561,7 +1430,7 @@ mod tests {
                 Err(AppError::Capture(_))
             ));
         }
-        assert!(!d.join(OBJECTS).exists());
+        assert!(app.store.read().unwrap().is_empty().unwrap());
         let note = app.capture("Chiamare il dentista", now()).unwrap().note;
         assert!(matches!(
             app.bought(&note.id, now()),

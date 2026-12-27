@@ -34,7 +34,8 @@ fn phone_with_backup(name: &str) -> (App, String, PathBuf, PathBuf) {
     if let regia_app::Due::At { at, .. } = c.proposal {
         app.confirm(&c.note.id, at, now()).unwrap();
     }
-    app.capture("Comprare latte e pane", now()).unwrap();
+    let id = app.capture("Comprare late e pane", now()).unwrap().note.id;
+    app.edit(&id, "Comprare latte e pane", now()).unwrap();
     let code = app.backup_setup().unwrap();
     app.backup_confirm(&code).unwrap();
     let file = d.join("regia.backup");
@@ -59,6 +60,11 @@ fn a_backup_restores_on_a_fresh_phone_and_the_same_code_keeps_working() {
     let restored = fresh.restore(&sealed, &typed).unwrap();
     assert_eq!(restored.notes().unwrap(), before);
     assert_eq!(restored.audit().unwrap(), audit);
+    let edited = before.iter().find(|n| n.text.contains("latte")).unwrap();
+    assert_eq!(
+        restored.original(&edited.id).unwrap().as_deref(),
+        Some("Comprare late e pane")
+    );
     assert_eq!(
         restored.reminders(now()).unwrap(),
         app.reminders(now()).unwrap()
@@ -77,6 +83,21 @@ fn a_backup_restores_on_a_fresh_phone_and_the_same_code_keeps_working() {
             .unwrap(),
         before
     );
+}
+
+#[test]
+fn a_backup_made_before_the_database_still_restores() {
+    let (app, code, file, d) = phone_with_backup("format-1");
+    let plain = regia_share::recovery::open(&fs::read(&file).unwrap(), &code).unwrap();
+    let mut old: serde_json::Value = serde_json::from_slice(&plain).unwrap();
+    old["format"] = "regia-backup-1".into();
+    old.as_object_mut().unwrap().remove("originals");
+    let recipient = old["recipient"].as_str().unwrap();
+    let sealed = regia_share::recovery::seal(old.to_string().as_bytes(), recipient).unwrap();
+    let fresh = App::open(&d.join("new-phone")).unwrap();
+    let restored = fresh.restore(&sealed, &code).unwrap();
+    assert_eq!(restored.notes().unwrap(), app.notes().unwrap());
+    assert_eq!(restored.audit().unwrap(), app.audit().unwrap());
 }
 
 #[test]
@@ -150,13 +171,15 @@ fn a_new_code_replaces_the_old_one_only_when_confirmed() {
 fn restore_refuses_a_phone_that_is_already_in_a_family() {
     let (_, code, file, d) = phone_with_backup("family");
     let fresh = App::open(&d.join("in-family")).unwrap();
-    fs::write(d.join("in-family/family.json"), "{}").unwrap();
+    let raw = rusqlite::Connection::open(d.join("in-family/regia.db")).unwrap();
+    raw.execute("INSERT INTO meta VALUES ('family', '{}')", [])
+        .unwrap();
     let sealed = fs::read(&file).unwrap();
     assert_eq!(
         kind(fresh.restore(&sealed, &code).unwrap_err()),
         BackupError::NotEmpty
     );
-    assert!(!d.join("in-family/objects.jsonl").exists());
+    assert!(fresh.audit().unwrap().is_empty());
 }
 
 #[test]
@@ -164,7 +187,15 @@ fn a_wrong_code_or_a_damaged_file_restores_nothing_and_writes_nothing() {
     let (_, code, file, d) = phone_with_backup("refuse");
     let sealed = fs::read(&file).unwrap();
     let fresh = App::open(&d.join("fresh")).unwrap();
-    let identity_before = fs::read_to_string(d.join("fresh/identity.json")).unwrap();
+    let identity = || -> String {
+        rusqlite::Connection::open(d.join("fresh/regia.db"))
+            .unwrap()
+            .query_row("SELECT value FROM meta WHERE key = 'identity'", [], |r| {
+                r.get(0)
+            })
+            .unwrap()
+    };
+    let identity_before = identity();
     let other = App::open(&d.join("o")).unwrap().backup_setup().unwrap();
     assert_eq!(
         kind(fresh.restore(&sealed, &other).unwrap_err()),
@@ -185,12 +216,8 @@ fn a_wrong_code_or_a_damaged_file_restores_nothing_and_writes_nothing() {
         kind(fresh.restore(b"", &code).unwrap_err()),
         BackupError::Unreadable
     );
-    assert_eq!(
-        fs::read_to_string(d.join("fresh/identity.json")).unwrap(),
-        identity_before
-    );
+    assert_eq!(identity(), identity_before);
     assert!(fresh.notes().unwrap().is_empty());
-    assert!(!d.join("fresh/objects.jsonl").exists());
 }
 
 #[test]
@@ -207,7 +234,9 @@ fn restore_never_overwrites_a_phone_that_has_notes() {
 #[test]
 fn a_damaged_store_is_not_backed_up() {
     let (app, _, _, d) = phone_with_backup("corrupt");
-    fs::write(d.join("store/objects.jsonl"), "not json\n").unwrap();
+    let raw = rusqlite::Connection::open(d.join("store/regia.db")).unwrap();
+    raw.execute("UPDATE object SET json = 'not json' WHERE seq = 1", [])
+        .unwrap();
     let file = d.join("bad.backup");
     assert!(matches!(
         app.backup_to(&file),

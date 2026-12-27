@@ -1,6 +1,6 @@
 [package]
 name = "regia-app"
-description = "Regia MVP-1 application facade: capture a note, propose its due date, let a person confirm, cancel or complete it, list reminders. On-device JSONL store, content-free audit."
+description = "Regia MVP-1 application facade: capture a note, propose its due date, let a person confirm, cancel or complete it, list reminders. On-device SQLite store, content-free audit."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,6 +12,7 @@ publish.workspace = true
 regia-assist = { path = "../assist", version = "0.0.0" }
 regia-domain = { path = "../domain", version = "0.0.0" }
 regia-share = { path = "../share", version = "0.0.0" }
+rusqlite = { version = "=0.44.0", features = ["bundled"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

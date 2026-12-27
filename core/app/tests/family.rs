@@ -438,7 +438,13 @@ fn without_a_family_the_app_works_as_before_and_bad_input_is_refused() {
 
 /// What a member's phone stores about the family, to act as the relay or as a modified client would.
 fn stored(dir: &std::path::Path) -> serde_json::Value {
-    serde_json::from_str(&fs::read_to_string(dir.join("family.json")).unwrap()).unwrap()
+    let text: String = rusqlite::Connection::open(dir.join("regia.db"))
+        .unwrap()
+        .query_row("SELECT value FROM meta WHERE key = 'family'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    serde_json::from_str(&text).unwrap()
 }
 
 fn raw_relay(state: &serde_json::Value) -> Relay {
@@ -566,6 +572,71 @@ fn a_change_from_a_newer_app_waits_for_the_update_instead_of_being_lost() {
         assert_eq!(status(&papa).unsent, 1, "and nothing is sent blindly");
         assert!(stored(&papa_dir)["cursor"].as_u64().unwrap() < newer);
     }
+}
+
+/// Writes the store in `dir` back as the files of 0.10, and removes the database.
+fn as_old_files(dir: &Path) {
+    let db = dir.join("regia.db");
+    let raw = rusqlite::Connection::open(&db).unwrap();
+    let column = |query: &str| -> Vec<String> {
+        let mut s = raw.prepare(query).unwrap();
+        let rows = s.query_map([], |r| r.get(0)).unwrap();
+        rows.map(Result::unwrap).collect()
+    };
+    let lines = |query: &str| {
+        let all = column(query);
+        all.iter().fold(String::new(), |t, l| t + l + "\n")
+    };
+    let mut family = stored(dir);
+    let revs: serde_json::Map<String, serde_json::Value> =
+        column("SELECT json_object('id', object, 'seq', seq, 'author', author) FROM rev")
+            .iter()
+            .map(|r| {
+                let r: serde_json::Value = serde_json::from_str(r).unwrap();
+                let rev = serde_json::json!({ "seq": r["seq"], "author": r["author"] });
+                (r["id"].as_str().unwrap().to_owned(), rev)
+            })
+            .collect();
+    assert!(!revs.is_empty());
+    family["revs"] = revs.into();
+    family["seen"] = column("SELECT op FROM seen").into();
+    family.as_object_mut().unwrap().remove("sending");
+    fs::write(dir.join("family.json"), family.to_string()).unwrap();
+    let identity = lines("SELECT value FROM meta WHERE key = 'identity'");
+    fs::write(dir.join("identity.json"), identity).unwrap();
+    let objects = lines("SELECT json FROM object ORDER BY seq");
+    fs::write(dir.join("objects.jsonl"), objects).unwrap();
+    let audit = lines("SELECT json FROM audit ORDER BY seq");
+    fs::write(dir.join("audit.jsonl"), audit).unwrap();
+    drop(raw);
+    fs::remove_file(db).unwrap();
+}
+
+#[test]
+fn a_family_goes_on_after_a_phone_moves_from_the_old_files() {
+    let (url, _) = relay("old");
+    let papa_dir = dir("old-papa");
+    let papa = App::open(&papa_dir).unwrap();
+    let mamma = App::open(&dir("old-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    add(&papa, "latte");
+    papa.sync(now()).unwrap();
+    mamma.sync(now()).unwrap();
+    // Not sent yet when the app is updated.
+    add(&papa, "pane");
+    drop(papa);
+    as_old_files(&papa_dir);
+
+    let papa = App::open(&papa_dir).unwrap();
+    assert_eq!(status(&papa).unsent, 1);
+    mamma.bought(&id_of(&mamma, "latte"), now()).unwrap();
+    mamma.sync(now()).unwrap();
+    let report = papa.sync(now()).unwrap();
+    assert!(report.conflicts.is_empty() && report.added.is_empty());
+    mamma.sync(now()).unwrap();
+    assert_eq!(texts(&papa), ["pane"]);
+    assert_eq!(texts(&mamma), ["pane"]);
 }
 
 #[test]
@@ -731,9 +802,13 @@ fn a_restored_relay_loses_no_change_and_readmits_nobody() {
     regia_relay::restore(&copy, &restored).unwrap();
     let new_url = serve(&restored);
     for d in [&papa_dir, &mamma_dir, &figlio_dir] {
-        let file = d.join("family.json");
-        let text = fs::read_to_string(&file).unwrap().replace(&url, &new_url);
-        fs::write(file, text).unwrap();
+        rusqlite::Connection::open(d.join("regia.db"))
+            .unwrap()
+            .execute(
+                "UPDATE meta SET value = replace(value, ?1, ?2) WHERE key = 'family'",
+                [&url, &new_url],
+            )
+            .unwrap();
     }
     add(&mamma, "pane");
     // The admin's phone first removes Figlio again, then publishes the state; then mamma can send.

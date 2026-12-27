@@ -1767,6 +1767,7 @@ dependencies = [
  "regia-domain",
  "regia-relay",
  "regia-share",
+ "rusqlite",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
