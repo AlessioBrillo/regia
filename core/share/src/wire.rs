@@ -13,7 +13,7 @@ use crate::{DeviceKeys, ShareError};
 
 /// The format of an [`Op`]. Raise it with every change an older app cannot read: older apps then stop and ask for an
 /// update instead of losing the operation.
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 
 /// Largest plaintext an operation may expand to (a snapshot chunk is far below this).
 const MAX_PLAIN: u64 = 4 * 1024 * 1024;

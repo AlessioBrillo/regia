@@ -13,7 +13,7 @@ use std::{
 };
 
 use axum::response::IntoResponse;
-use regia_app::{App, AppError, FamilyStatus, Repeat, RepeatUnit, Timestamp};
+use regia_app::{App, AppError, FamilyStatus, Repeat, RepeatUnit, Timestamp, Who};
 use regia_share::{Body, Change, DeviceKeys, Op, PROTOCOL, Relay};
 use time::{Duration, OffsetDateTime, UtcOffset};
 
@@ -637,6 +637,79 @@ fn a_family_goes_on_after_a_phone_moves_from_the_old_files() {
     mamma.sync(now()).unwrap();
     assert_eq!(texts(&papa), ["pane"]);
     assert_eq!(texts(&mamma), ["pane"]);
+}
+
+#[test]
+fn an_appointment_is_seen_by_whom_it_concerns_and_a_private_one_by_nobody() {
+    let (url, db) = relay("plan");
+    let papa = App::open(&dir("plan-papa")).unwrap();
+    let mamma = App::open(&dir("plan-mamma")).unwrap();
+    let figlio = App::open(&dir("plan-figlio")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    join(&papa, &figlio, "Figlio");
+    let sync = || {
+        papa.sync(now()).unwrap();
+        (mamma.sync(now()).unwrap(), figlio.sync(now()).unwrap())
+    };
+    sync();
+    let starts = now() + Duration::hours(20);
+    let ends = Some(starts + Duration::hours(2));
+    let plan = |text: &str, who: &Who| {
+        let id = papa.capture(text, now()).unwrap().note.id;
+        papa.plan(&id, starts, ends, who, &[60], now()).unwrap()
+    };
+
+    let secret = plan("Visita zanzibar", &Who::Me);
+    let dinner = plan("Cena dai nonni", &Who::Everyone);
+    let mammas = Who::Member(person(&papa, "Mamma"));
+    let dentist = plan("Dentista", &mammas);
+    assert!(secret.mine && dinner.mine && !dentist.mine);
+    let (m, f) = sync();
+    assert_eq!((m.planned.len(), f.planned.len()), (2, 2), "{f:?}");
+    assert_eq!(m.planned[0].by, "Papa");
+    assert!(!m.planned[0].moved && m.assigned.is_empty());
+    let seen = |app: &App| {
+        let mut t: Vec<_> = app.notes().unwrap().into_iter().map(|n| n.text).collect();
+        t.sort();
+        t
+    };
+    assert_eq!(seen(&mamma), ["Cena dai nonni", "Dentista"]);
+    assert_eq!(seen(&figlio), ["Cena dai nonni", "Dentista"]);
+    // Everyone is reminded of the dinner, only mamma of the dentist.
+    assert_eq!(mamma.reminders(now()).unwrap().len(), 2);
+    let figlios = figlio.reminders(now()).unwrap();
+    assert_eq!(figlios.len(), 1);
+    assert_eq!(figlios[0].notices, [60]);
+    let planned = figlios[0].appointment.unwrap();
+    assert_eq!((planned.ends, planned.family), (ends, true));
+    let mut stored = fs::read(&db).unwrap();
+    stored.extend(fs::read(db.with_extension("db-wal")).unwrap_or_default());
+    assert!(!stored.windows(8).any(|w| w == b"zanzibar"));
+
+    // Moved: it keeps its length, and the others are told.
+    let later = starts + Duration::hours(1);
+    let moved = papa.confirm(&dinner.id, later, now()).unwrap();
+    assert_eq!(
+        moved.appointment.unwrap().ends,
+        Some(later + Duration::hours(2))
+    );
+    let (m, _) = sync();
+    assert!(m.planned.len() == 1 && m.planned[0].moved, "{m:?}");
+
+    // Made private, it leaves the other phones and stays here as another note.
+    let mine = papa
+        .plan(&dinner.id, later, None, &Who::Me, &[], now())
+        .unwrap();
+    assert_ne!(mine.id, dinner.id);
+    let (m, _) = sync();
+    assert_eq!(m.closed.len(), 1, "{m:?}");
+    assert_eq!(seen(&mamma), ["Dentista"]);
+    papa.sync(now()).unwrap();
+    assert_eq!(
+        seen(&papa),
+        ["Cena dai nonni", "Dentista", "Visita zanzibar"]
+    );
 }
 
 #[test]

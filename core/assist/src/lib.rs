@@ -5,6 +5,7 @@
 //! Everything here proposes; nothing authorises or executes (README principle 1). No model runtime is chosen
 //! (ADR-008/009 stay proposed): R0 is the offline path.
 
+pub mod appointment;
 pub mod contract;
 pub mod due;
 pub mod habit;

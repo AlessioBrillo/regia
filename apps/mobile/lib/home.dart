@@ -1,14 +1,16 @@
-// The home page: the Oggi, Spesa and Famiglia tabs, capture and review, and the sync that keeps them current.
+// The home page: the Oggi, Agenda, Spesa and Famiglia tabs, capture and review, and the sync that keeps them current.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'agenda.dart';
 import 'backup.dart';
 import 'done.dart';
 import 'family.dart';
 import 'format.dart';
 import 'places.dart';
+import 'plan.dart';
 import 'regia.dart';
 import 'reminders.dart';
 import 'share.dart';
@@ -47,7 +49,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage>
     with SingleTickerProviderStateMixin {
   final _input = TextEditingController();
-  late final _tabs = TabController(length: 3, vsync: this)
+  late final _tabs = TabController(length: 4, vsync: this)
     ..addListener(() => setState(() {}));
   List<Note> _notes = [];
   List<Note> _items = [];
@@ -421,6 +423,21 @@ class _HomePageState extends State<HomePage>
     return 'Promemoria $how${when(due)}${chosen == null ? '' : ' ($chosen)'}$who';
   }
 
+  String _describePlan(Draft d, Captured c) {
+    final repeat = c.proposal.repeatFrom(d.starts!);
+    final chosen = c.proposal.chosen;
+    return [
+      'Impegno ${repeat == null ? '' : '${repeat.label}, dal '}${day(d.starts!)}, ${span(d.starts!, d.ends)}'
+          '${chosen == null ? '' : ' ($chosen)'}'
+          '${d.who == everyone
+              ? ' per tutti'
+              : d.who == null
+              ? ''
+              : _forWhom(d.who!)}',
+      noticesLabel(d.notices, d.starts!),
+    ].join('\n');
+  }
+
   /// " per Marco", or nothing for this phone's person.
   String _forWhom(String person) {
     for (final m in _family?.others ?? const <Member>[]) {
@@ -442,6 +459,12 @@ class _HomePageState extends State<HomePage>
     final due = [for (final (_, c) in shown) c.proposal.moment(_regia.now)];
     final chosen = [for (final (_, c) in shown) c.proposal.chosen];
     final person = [for (final (p, _) in shown) p.person ?? ''];
+    final plans = [
+      for (final (p, c) in shown)
+        c.appointment == null || c.proposal.moment(_regia.now) == null
+            ? null
+            : _draft(c, p.person),
+    ];
     // Something to buy by a day is proposed as a reminder: the list would drop the day.
     final list = [
       for (var i = 0; i < shown.length; i++)
@@ -475,13 +498,15 @@ class _HomePageState extends State<HomePage>
                           ),
                           title: Text(shown[i].$1.text),
                           subtitle: Text(
-                            _describe(
-                              shown[i].$2,
-                              due[i],
-                              chosen[i],
-                              person[i],
-                              list[i],
-                            ),
+                            plans[i] != null && !list[i]
+                                ? _describePlan(plans[i]!, shown[i].$2)
+                                : _describe(
+                                    shown[i].$2,
+                                    due[i],
+                                    chosen[i],
+                                    person[i],
+                                    list[i],
+                                  ),
                           ),
                           trailing: shown[i].$2.items == null
                               ? const Icon(
@@ -499,6 +524,26 @@ class _HomePageState extends State<HomePage>
                               : null,
                           onTap: list[i]
                               ? null
+                              : plans[i] != null
+                              ? () async {
+                                  final choice = await _showPlan(
+                                    shown[i].$1.text,
+                                    plans[i]!,
+                                  );
+                                  if (!context.mounted) return;
+                                  set(() {
+                                    switch (choice) {
+                                      case PlanChoice.reminder:
+                                        plans[i] = null;
+                                      case PlanChoice.note:
+                                        plans[i] = null;
+                                        due[i] = null;
+                                      case PlanChoice.discard:
+                                        on[i] = false;
+                                      case PlanChoice.confirmed || null:
+                                    }
+                                  });
+                                }
                               : () async {
                                   final at = await _pickDateTime(
                                     due[i] ?? shown[i].$2.proposal.hint,
@@ -543,6 +588,10 @@ class _HomePageState extends State<HomePage>
         await _guard(() => _regia.cancel(c.note.id));
       } else if (list[i]) {
         await _guard(() => _regia.fileToList(c.note.id, c.items!));
+      } else if (plans[i] != null) {
+        final plan = plans[i]!;
+        final repeat = c.proposal.repeatFrom(plan.starts!);
+        await _plan(c.note.id, plan, repeat: repeat, ask: false);
       } else if (due[i] != null) {
         await _confirm(
           c.note.id,
@@ -635,7 +684,7 @@ class _HomePageState extends State<HomePage>
     final added = await _guard(() => _regia.fileToList(c.note.id, items));
     if (added == null) return false;
     await _changed();
-    _tabs.animateTo(1);
+    _tabs.animateTo(2);
     _say(
       added.isEmpty
           ? 'Erano già in lista.'
@@ -677,6 +726,20 @@ class _HomePageState extends State<HomePage>
     final p = c.proposal;
     final at = p.moment(_regia.now);
     final read = ['Ho letto: «${p.evidence}»', ?p.chosen].join(', ');
+    if (c.appointment != null) {
+      final draft = _draft(c, part?.person);
+      final said = p.evidence == null ? null : read;
+      switch (await _showPlan(c.note.text, draft, read: said)) {
+        case PlanChoice.confirmed:
+          return _plan(c.note.id, draft, repeat: p.repeatFrom(draft.starts!));
+        case PlanChoice.discard:
+          return _close(c.note, 'Eliminata', _regia.cancel);
+        case PlanChoice.note || null:
+          return;
+        case PlanChoice.reminder:
+      }
+      if (!mounted) return;
+    }
     final repeat = at == null ? null : p.repeatFrom(at);
     final (String title, String detail) = switch (p.kind) {
       _ when repeat != null => (
@@ -731,6 +794,11 @@ class _HomePageState extends State<HomePage>
                     onPressed: () => Navigator.pop(context, 'keep'),
                     child: const Text('Solo nota'),
                   ),
+                  if (p.dated && c.appointment == null)
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, 'plan'),
+                      child: const Text('È un impegno'),
+                    ),
                   if (at != null)
                     OutlinedButton(
                       onPressed: () => Navigator.pop(context, 'pick'),
@@ -751,6 +819,12 @@ class _HomePageState extends State<HomePage>
     switch (choice) {
       case 'confirm':
         await _confirm(c.note.id, at!, person: part?.person, repeat: repeat);
+      case 'plan':
+        final draft = _draft(c, part?.person);
+        final done = await _showPlan(c.note.text, draft, fresh: false);
+        if (done == PlanChoice.confirmed) {
+          await _plan(c.note.id, draft, repeat: p.repeatFrom(draft.starts!));
+        }
       case 'pick':
         final due = await _pickDateTime(at ?? p.hint);
         // With a proposal on screen, "Cambia" also means someone else may do it.
@@ -766,6 +840,68 @@ class _HomePageState extends State<HomePage>
       case 'discard':
         await _close(c.note, 'Eliminata', _regia.cancel);
     }
+  }
+
+  /// The appointment the rules read in [c], for [person] when the note names one.
+  Draft _draft(Captured c, String? person) {
+    final starts = c.proposal.moment(_regia.now);
+    final shared = _family?.others.isNotEmpty ?? false;
+    return Draft(
+      starts: starts,
+      ends: starts == null ? null : c.appointment?.ends,
+      // Nothing is shared unless the words say so.
+      who:
+          person ??
+          (shared && (c.appointment?.everyone ?? false) ? everyone : null),
+      now: _regia.now,
+    );
+  }
+
+  Future<PlanChoice?> _showPlan(
+    String text,
+    Draft draft, {
+    String? read,
+    String? except,
+    bool fresh = true,
+  }) => showPlan(
+    context,
+    text: text,
+    draft: draft,
+    read: read,
+    except: except,
+    fresh: fresh,
+    now: _regia.now,
+    members: _family?.members ?? const [],
+    notes: _notes,
+    pick: _pickDateTime,
+  );
+
+  /// Stores what the person confirmed on the sheet, then tells the family.
+  Future<void> _plan(
+    String id,
+    Draft d, {
+    Repeat? repeat,
+    bool ask = true,
+  }) async {
+    final note = await _guard(
+      () => _regia.plan(
+        id,
+        d.starts!,
+        ends: d.ends,
+        who: d.who,
+        notices: d.notices,
+      ),
+    );
+    if (note != null && repeat != null) {
+      await _guard(() => _regia.repeat(note.id, repeat));
+    }
+    if (!ask) return;
+    if (note != null && mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+      _say('In agenda: ${when(d.starts!)}');
+    }
+    await _changed();
+    if (note != null) await _askExact();
   }
 
   Future<void> _confirm(
@@ -845,17 +981,31 @@ class _HomePageState extends State<HomePage>
           children: [
             if (said != null)
               ListTile(title: Text('Avevi scritto: «$said»'), dense: true),
-            ListTile(
-              leading: const Icon(Icons.alarm),
-              title: Text(
-                n.repeat != null
-                    ? 'Sposta solo questa volta'
-                    : n.dueConfirmed
-                    ? 'Cambia promemoria'
-                    : 'Imposta promemoria',
+            if (n.appointment != null)
+              ListTile(
+                leading: const Icon(Icons.event),
+                title: const Text('Modifica impegno'),
+                subtitle: const Text('Quando, di chi è e quando ti avviso'),
+                onTap: () => Navigator.pop(context, 'plan'),
+              )
+            else
+              ListTile(
+                leading: const Icon(Icons.alarm),
+                title: Text(
+                  n.repeat != null
+                      ? 'Sposta solo questa volta'
+                      : n.dueConfirmed
+                      ? 'Cambia promemoria'
+                      : 'Imposta promemoria',
+                ),
+                onTap: () => Navigator.pop(context, 'pick'),
               ),
-              onTap: () => Navigator.pop(context, 'pick'),
-            ),
+            if (n.dueConfirmed && n.mine && n.appointment == null)
+              ListTile(
+                leading: const Icon(Icons.notifications_none),
+                title: Text(noticesLabel(n.notices, n.due!)),
+                onTap: () => Navigator.pop(context, 'notices'),
+              ),
             if (n.dueConfirmed)
               ListTile(
                 leading: const Icon(Icons.repeat),
@@ -877,11 +1027,12 @@ class _HomePageState extends State<HomePage>
                 ),
                 onTap: () => Navigator.pop(context, 'send'),
               ),
-            ListTile(
-              leading: const Icon(Icons.check),
-              title: const Text('Fatto'),
-              onTap: () => Navigator.pop(context, 'done'),
-            ),
+            if (n.appointment == null)
+              ListTile(
+                leading: const Icon(Icons.check),
+                title: const Text('Fatto'),
+                onTap: () => Navigator.pop(context, 'done'),
+              ),
             ListTile(
               leading: const Icon(Icons.delete_outline),
               title: Text(
@@ -897,6 +1048,27 @@ class _HomePageState extends State<HomePage>
       case 'pick':
         final due = await _pickDateTime(n.due);
         if (due != null) await _confirm(n.id, due);
+      case 'plan':
+        final me = _family?.members.where((m) => m.me).firstOrNull;
+        final draft = Draft(
+          starts: n.due!.toLocal(),
+          ends: n.appointment!.ends?.toLocal(),
+          who: switch (whose(n)) {
+            null => everyone,
+            '' => n.assignedTo == null ? null : me?.person,
+            final name =>
+              _family?.others.where((m) => m.name == name).firstOrNull?.person,
+          },
+          notices: n.notices,
+        );
+        final done = await _showPlan(n.text, draft, except: n.id, fresh: false);
+        if (done == PlanChoice.confirmed) await _plan(n.id, draft);
+      case 'notices':
+        if (!mounted) return;
+        final chosen = await chooseNotices(context, n.notices, n.due!);
+        if (chosen == null) return;
+        await _guard(() => _regia.setNotices(n.id, chosen));
+        await _changed();
       case 'repeat':
         await _repeat(n);
       case 'edit':
@@ -1030,14 +1202,31 @@ class _HomePageState extends State<HomePage>
     ),
   );
 
+  String _describeTurn(Note n) {
+    final at = currentOf(n, _regia.now)!;
+    final end = n.appointment!.ends == null ? null : at.add(lengthOf(n));
+    return [
+      '${day(at)}, ${span(at, end)}',
+      if (n.repeat != null) n.repeat!.label,
+      ?people(n),
+    ].join(' · ');
+  }
+
   Widget _noteTile(Note n, {required bool late}) => ListTile(
-    leading: Checkbox(
-      value: false,
-      semanticLabel: 'Segna come fatto',
-      onChanged: (_) => _close(n, 'Fatto', _regia.complete),
-    ),
+    leading: n.appointment != null
+        ? const Padding(
+            padding: EdgeInsets.all(12),
+            child: Icon(Icons.event, semanticLabel: 'Impegno'),
+          )
+        : Checkbox(
+            value: false,
+            semanticLabel: 'Segna come fatto',
+            onChanged: (_) => _close(n, 'Fatto', _regia.complete),
+          ),
     title: Text(n.text),
-    subtitle: n.due == null
+    subtitle: n.appointment != null
+        ? Text(_describeTurn(n))
+        : n.due == null
         ? null
         : Text(
             [
@@ -1084,6 +1273,7 @@ class _HomePageState extends State<HomePage>
         controller: _tabs,
         tabs: const [
           Tab(text: 'Oggi'),
+          Tab(text: 'Agenda'),
           Tab(text: 'Spesa'),
           Tab(text: 'Famiglia'),
         ],
@@ -1093,6 +1283,12 @@ class _HomePageState extends State<HomePage>
       controller: _tabs,
       children: [
         _pullable(_notesList()),
+        AgendaTab(
+          notes: _notes,
+          members: _family?.others ?? const [],
+          now: _regia.now,
+          onTap: _actions,
+        ),
         _pullable(_spesa()),
         FamilyTab(
           regia: _regia,
@@ -1105,7 +1301,7 @@ class _HomePageState extends State<HomePage>
       ],
     ),
     // In the bottom bar, so a message appears above the field instead of covering it; lifted above the keyboard.
-    bottomNavigationBar: _tabs.index == 2
+    bottomNavigationBar: _tabs.index == 3
         ? null
         : Padding(
             padding: EdgeInsets.only(
@@ -1123,11 +1319,11 @@ class _HomePageState extends State<HomePage>
                         maxLines: 4,
                         textCapitalization: TextCapitalization.sentences,
                         decoration: InputDecoration(
-                          hintText: _tabs.index == 0
+                          hintText: _tabs.index != 2
                               ? 'Scrivi o detta col microfono della tastiera…'
                               : 'Aggiungi alla spesa: latte, pane e uova',
                           border: const OutlineInputBorder(),
-                          suffixIcon: _tabs.index == 0
+                          suffixIcon: _tabs.index != 2
                               ? IconButton(
                                   icon: const Icon(Icons.content_paste),
                                   tooltip: 'Incolla un messaggio',
@@ -1139,10 +1335,10 @@ class _HomePageState extends State<HomePage>
                     ),
                     IconButton(
                       icon: const Icon(Icons.send),
-                      tooltip: _tabs.index == 0
+                      tooltip: _tabs.index != 2
                           ? 'Salva nota'
                           : 'Aggiungi alla spesa',
-                      onPressed: _tabs.index == 0 ? _capture : _addItems,
+                      onPressed: _tabs.index != 2 ? _capture : _addItems,
                     ),
                   ],
                 ),

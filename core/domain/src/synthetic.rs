@@ -385,6 +385,8 @@ fn task(g: &mut Gen, circle: &CircleInfo, header: ObjectHeader, title: String) -
         assignees: people(g, circle),
         status,
         repeat: None,
+        appointment: None,
+        notices: vec![],
         header,
     })
 }

@@ -146,7 +146,7 @@ fn tasks(text: &str, start: usize, end: usize) -> Vec<(usize, usize)> {
 }
 
 /// An infinitive, with or without a pronoun ("chiamare", "portarlo"), or a known order. Lower-case word.
-fn is_verb(w: &str) -> bool {
+pub(crate) fn is_verb(w: &str) -> bool {
     let infinitive = |w: &str, ends: [&str; 3]| ends.iter().any(|e| w.ends_with(e));
     ORDERS.contains(&w)
         || w.len() > 4 && infinitive(w, ["are", "ere", "ire"]) && !NOT_VERBS.contains(&w)

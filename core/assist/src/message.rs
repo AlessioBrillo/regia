@@ -48,6 +48,8 @@ struct Scan {
     tk: Vec<Tok>,
     days: Vec<DayAt>,
     times: Vec<TimeAt>,
+    /// The time a range ends ("dalle 16 alle 19", "fino alle 19"), when one is said.
+    end: Option<TimeAt>,
 }
 
 fn word(tk: &[Tok], i: usize) -> &str {
@@ -63,6 +65,21 @@ fn before(tk: &[Tok], i: usize, back: usize) -> &str {
 pub(crate) fn says(text: &str, now: OffsetDateTime) -> (bool, bool) {
     scan(text, now).map_or((false, false), |s| {
         (!s.days.is_empty(), !s.times.is_empty())
+    })
+}
+
+/// When what `text` (after `norm-1`) says at `start` ends, if it says so: the first such time after the start.
+pub(crate) fn end(
+    text: &str,
+    now: OffsetDateTime,
+    start: OffsetDateTime,
+) -> Option<OffsetDateTime> {
+    let t = scan(text, now).ok()?.end?;
+    // "dalle 3 alle 5 del pomeriggio": an end before the start is the afternoon's.
+    [t.hour, t.hour + 12].into_iter().find_map(|hour| {
+        let hm = |n: u32| u8::try_from(n).ok();
+        let time = Time::from_hms(hm(hour)?, hm(t.minute)?, 0).ok()?;
+        Some(start.replace_time(time)).filter(|end| *end > start)
     })
 }
 
@@ -183,6 +200,7 @@ fn scan(text: &str, now: OffsetDateTime) -> Result<Scan, String> {
             tk,
             days: vec![],
             times: vec![],
+            end: None,
         });
     }
     // R0's reasons to ask still hold, except the two this pass answers.
@@ -193,7 +211,7 @@ fn scan(text: &str, now: OffsetDateTime) -> Result<Scan, String> {
     if let (Some(why), false) = (&why, bare_day) {
         return Err(why.clone());
     }
-    let times = times(&tk)?;
+    let (times, end) = times(&tk)?;
     let days = days(&tk, &times, now)?;
     if days.is_empty() {
         // "on the 15th at 10", "ai primi di dicembre alle 9", "la prossima settimana alle 9": a day is said and not
@@ -205,13 +223,19 @@ fn scan(text: &str, now: OffsetDateTime) -> Result<Scan, String> {
             return Err("no resolvable date".to_owned());
         }
     }
-    Ok(Scan { tk, days, times })
+    Ok(Scan {
+        tk,
+        days,
+        times,
+        end,
+    })
 }
 
-/// Every start time in the text; the end of a range ("dalle 16 alle 19", "fino alle 19") is not one.
-fn times(tk: &[Tok]) -> Result<Vec<TimeAt>, String> {
+/// Every start time in the text, and the end of a range ("dalle 16 alle 19", "fino alle 19") apart.
+fn times(tk: &[Tok]) -> Result<(Vec<TimeAt>, Option<TimeAt>), String> {
     let w = |i: usize| word(tk, i);
     let mut out: Vec<TimeAt> = Vec::new();
+    let mut end = None;
     let mut range = false;
     let mut i = 0;
     while i < tk.len() {
@@ -227,11 +251,13 @@ fn times(tk: &[Tok]) -> Result<Vec<TimeAt>, String> {
             )
         }) || range && w(t.from) == "alle";
         range = !closes && w(t.from) == "dalle";
-        if !closes {
+        if closes {
+            end = Some(t);
+        } else {
             out.push(t);
         }
     }
-    Ok(out)
+    Ok((out, end))
 }
 
 /// A time whose first word is at `i`: "alle 17", "alle ore 17.30", "ore 17", "h 18", "verso le 18", "mezzogiorno".

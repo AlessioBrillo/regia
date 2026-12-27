@@ -5,7 +5,7 @@
 //! the two symbols with `dart:ffi`.
 //!
 //! Request: `{"op": "open" | "capture" | "confirm" | "cancel" | "complete" | "notes" | "reminders" | "list" |
-//! "original" | "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
+//! "original" | "plan" | "notices" | "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
 //! "accept_suggestion" | "skip_suggestion" | "backup_status" | "backup_setup" | "backup_confirm" | "backup_to" |
 //! "backup_saved" | "restore" | "family" | "create_family" | "invite" | "join_family" |
 //! "pending_members" | "approve_member" | "remove_member" | "leave_family" | "delete_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
@@ -19,7 +19,7 @@ use std::{
 
 use regia_app::{
     App, AppError, BackupError, Captured, Chosen, Due, FamilyStatus, Note, Repeat, ShareError,
-    SplitPart, Suggestion, SyncReport, split_items,
+    SplitPart, Suggestion, SyncReport, Who, split_items,
 };
 use regia_domain::capture::{CaptureError, DueError};
 use serde::Deserialize;
@@ -69,6 +69,20 @@ enum Request {
     Edit {
         id: String,
         text: String,
+        now: String,
+    },
+    Plan {
+        id: String,
+        starts: String,
+        ends: Option<String>,
+        /// Null: this person's alone. `"family"`: everyone's. Otherwise a person id.
+        who: Option<String>,
+        notices: Vec<u32>,
+        now: String,
+    },
+    Notices {
+        id: String,
+        notices: Vec<u32>,
         now: String,
     },
     Original {
@@ -231,6 +245,29 @@ fn run(req: Request) -> Result<Value, Failure> {
         Request::Edit { id, text, now } => {
             note(&app.edit(&id, &text, at(&now)?).map_err(|e| fail(&e))?)
         }
+        Request::Plan {
+            id,
+            starts,
+            ends,
+            who,
+            notices,
+            now,
+        } => {
+            let who = match who {
+                None => Who::Me,
+                Some(all) if all == "family" => Who::Everyone,
+                Some(person) => Who::Member(person),
+            };
+            let ends = maybe(ends.as_deref())?;
+            note(
+                &app.plan(&id, at(&starts)?, ends, &who, &notices, at(&now)?)
+                    .map_err(|e| fail(&e))?,
+            )
+        }
+        Request::Notices { id, notices, now } => note(
+            &app.notices(&id, &notices, at(&now)?)
+                .map_err(|e| fail(&e))?,
+        ),
         Request::Original { id } => json!(app.original(&id).map_err(|e| fail(&e))?),
         Request::Done => done(&app.done().map_err(|e| fail(&e))?),
         Request::Notes => notes(&app.notes().map_err(|e| fail(&e))?),
@@ -395,6 +432,8 @@ fn note(n: &Note) -> Value {
         "assigned_to": n.assigned_to,
         "mine": n.mine,
         "repeat": n.repeat,
+        "appointment": n.appointment.map(|a| json!({ "ends": a.ends.map(rfc), "family": a.family })),
+        "notices": n.notices,
     })
 }
 
@@ -446,6 +485,11 @@ fn report(r: &SyncReport) -> Value {
         .iter()
         .map(|a| json!({ "text": a.text, "by": a.by }))
         .collect();
+    let planned: Vec<Value> = r
+        .planned
+        .iter()
+        .map(|p| json!({ "note": note(&p.note), "by": p.by, "moved": p.moved }))
+        .collect();
     let closed: Vec<Value> = r
         .closed
         .iter()
@@ -455,6 +499,7 @@ fn report(r: &SyncReport) -> Value {
         "added": added,
         "closed": closed,
         "assigned": notes(&r.assigned),
+        "planned": planned,
         "conflicts": r.conflicts,
         "waiting": r.waiting,
         "removed": r.removed,
@@ -495,6 +540,10 @@ fn captured(c: &Captured) -> Value {
         Due::Nothing => json!({ "kind": "nothing" }),
     };
     let items = c.items.as_ref().map(|i| &i.items);
+    let appointment = c
+        .appointment
+        .as_ref()
+        .map(|a| json!({ "ends": a.ends.map(rfc), "everyone": a.everyone }));
     let repeat = c
         .repeat
         .as_ref()
@@ -505,6 +554,7 @@ fn captured(c: &Captured) -> Value {
         "repeat": repeat,
         "pipeline": c.pipeline,
         "items": items,
+        "appointment": appointment,
     })
 }
 

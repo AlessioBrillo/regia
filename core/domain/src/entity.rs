@@ -187,9 +187,26 @@ pub struct Task {
     /// How it comes back, for a recurring task. Absent from the payload otherwise, which stays as it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat: Option<Fact<Repeat>>,
+    /// Present when it happens at `due` instead of being due by then: a visit, a dinner. The app's appointments are
+    /// tasks, so that confirming, sharing, repeating and undoing are written once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appointment: Option<Fact<Appointment>>,
+    /// When to remind, in minutes before `due`; none means at `due`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notices: Vec<u32>,
 }
 
-/// A calendar commitment (M1).
+/// What an appointment says beyond its start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Appointment {
+    /// When it ends, if known; never before it starts (checked by the envelope).
+    pub ends_at: Option<Timestamp>,
+    /// Everyone in the family sees it. Without assignees, it is everyone's.
+    pub family: bool,
+}
+
+/// A calendar commitment (M1), as a calendar outside Regìa has it; the app's own are [`Task`]s with an [`Appointment`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Event {

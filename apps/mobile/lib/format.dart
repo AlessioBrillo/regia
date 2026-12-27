@@ -1,4 +1,5 @@
 // Words and dates the screens share: the core's refusals in Italian, and a day or a moment as people say it.
+import 'agenda.dart';
 import 'regia.dart';
 
 /// Italian words for the core's refusals.
@@ -51,13 +52,43 @@ String day(DateTime t) {
   return '${_days[l.weekday - 1]} ${l.day} ${_months[l.month - 1]}';
 }
 
-String when(DateTime t) {
+String hour(DateTime t) {
   final l = t.toLocal();
-  return '${day(l)}, ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+  return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+}
+
+String when(DateTime t) => '${day(t)}, ${hour(t)}';
+
+/// "1 ora prima", "la sera prima alle 20:00", for something that starts at [start].
+String noticeLabel(int minutes, DateTime start) {
+  if (minutes == 0) return "all'ora esatta";
+  final at = start.toLocal().subtract(Duration(minutes: minutes));
+  if (at.hour == 20 && at.minute == 0 && minutes > 180) {
+    return 'la sera prima alle 20:00';
+  }
+  return switch (minutes) {
+    60 => '1 ora prima',
+    1440 => 'il giorno prima',
+    _ when minutes % 1440 == 0 => '${minutes ~/ 1440} giorni prima',
+    _ when minutes % 60 == 0 => '${minutes ~/ 60} ore prima',
+    _ => '$minutes minuti prima',
+  };
+}
+
+/// When to announce an appointment at [start], as proposed: an hour before, and the evening before when it is before
+/// nine. What has already passed at [now] is left out: then it is announced when it starts.
+List<int> usualNotices(DateTime start, DateTime now) {
+  final s = start.toLocal();
+  final evening = DateTime(s.year, s.month, s.day - 1, 20);
+  return [
+    if (s.hour < 9) s.difference(evening).inMinutes,
+    60,
+  ].where((m) => s.subtract(Duration(minutes: m)).isAfter(now)).toList();
 }
 
 /// The home page's groups, in the order shown. Notes come from the core with the soonest first, and stay so.
-/// What others have to do is apart: it is not this person's to do.
+/// What others have to do is apart: it is not this person's to do. An appointment stays with its day, whoever goes, and
+/// leaves the page once it is over.
 Map<String, List<Note>> agenda(List<Note> notes, DateTime now) {
   final groups = {
     for (final t in const [
@@ -72,13 +103,29 @@ Map<String, List<Note>> agenda(List<Note> notes, DateTime now) {
   };
   final tomorrow = DateTime(now.year, now.month, now.day + 1);
   final after = DateTime(now.year, now.month, now.day + 2);
-  for (final n in notes) {
-    final due = n.due?.toLocal();
-    final group = !n.mine
+  final left = [
+    for (final n in notes)
+      if (!isOver(n, now)) (n, currentOf(n, now)),
+  ];
+  // The soonest first also among those that repeat; what has no date stays last.
+  final order = {for (final (i, (n, _)) in left.indexed) n: i};
+  left.sort((a, b) {
+    final (x, y) = (a.$2, b.$2);
+    if (x == null || y == null || x == y) {
+      return x == null && y != null
+          ? 1
+          : y == null && x != null
+          ? -1
+          : order[a.$1]!.compareTo(order[b.$1]!);
+    }
+    return x.compareTo(y);
+  });
+  for (final (n, due) in left) {
+    final group = !n.mine && n.appointment == null
         ? 'Affidati ad altri'
         : due == null
         ? 'Senza data'
-        : due.isBefore(now)
+        : due.isBefore(now) && n.appointment == null
         ? 'In ritardo'
         : due.isBefore(tomorrow)
         ? 'Oggi'
