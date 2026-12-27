@@ -30,6 +30,9 @@ class FakeCore {
   var added = <Map<String, Object?>>[];
   var closed = <Map<String, Object?>>[];
   bool outdated = false;
+
+  /// The first words of the notes that were corrected.
+  final original = <String, String>{};
   final assigned = <String>[];
 
   Map<String, Object?> _item(String text) => {
@@ -187,8 +190,11 @@ class FakeCore {
         ok = back;
       case 'edit':
         final note = notes.firstWhere((n) => n['id'] == r['id']);
+        original[r['id'] as String] = note['text'] as String;
         note['text'] = r['text'];
         ok = note;
+      case 'original':
+        ok = original[r['id']];
       case 'done':
         ok = [
           for (final n in gone) {...n, 'done_at': rfc3339(now)},
@@ -972,6 +978,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chiamare il dentista'), findsOneWidget);
     expect(core.notes.single['due_confirmed'], true);
+
+    await tester.tap(find.text('Chiamare il dentista'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Avevi scritto: «Chiamare il dentsta domani alle 10»'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('what was done is listed and can be opened again', (

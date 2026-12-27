@@ -1,18 +1,13 @@
 //! MVP-3: the family circle (owner decision 2026-12-14, ADR-003 and ADR-004 trials).
 //!
 //! Shared: open shopping items, and tasks assigned to a member. Personal notes never leave the device. The device
-//! store stays the truth; a shared change is also queued in `family.json` and sent by [`App::sync`], which applies
-//! everything in relay order. A change made on top of a state someone else has replaced is applied and reported.
-//! The network is never used while the store lock is held.
-
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs, io,
-};
+//! store stays the truth; a shared change is also queued, in the same transaction, and sent by [`App::sync`], which
+//! applies everything in relay order. A change made on top of a state someone else has replaced is applied and reported.
+//! The network is never used inside a transaction.
 
 use regia_domain::{
-    AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId, DeviceId, Envelope, Object,
-    ObjectId, PersonId, PolicyVersion, Source, Task, TaskStatus, Timestamp,
+    AuditDecision, AuditEvent, AuditRecord, AuditResult, CircleId, DeviceId, Object, ObjectId,
+    PersonId, PolicyVersion, PrincipalId, Source, Task, TaskStatus, Timestamp,
     capture::{confirm_due, reminder_due},
 };
 use regia_share::{
@@ -23,11 +18,8 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::{
-    App, AppError, Note, Op, chosen, envelope, is_item, note, spesa_area, storage, write_atomic,
-};
+use crate::{App, AppError, FAMILY, Note, Op, chosen, envelope, is_item, lock, note, store::Tx};
 
-pub(crate) const FAMILY: &str = "family.json";
 const SYNC_LOCK: &str = ".sync-lock";
 /// Changes per operation, so that a snapshot stays well under the relay's request limit.
 const CHUNK: usize = 50;
@@ -130,14 +122,7 @@ struct Sending {
     count: usize,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Rev {
-    seq: u64,
-    author: DeviceId,
-}
-
-/// Everything about the family, in the app's private directory. It holds this device's private keys.
+/// Everything about the family but what was seen of its objects. It holds this device's private keys.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
@@ -151,9 +136,6 @@ struct State {
     invites: Vec<String>,
     roster: Roster,
     cursor: u64,
-    revs: BTreeMap<ObjectId, Rev>,
-    /// Operations already applied. `ponytail:` grows with every operation; prune by cursor age if it matters.
-    seen: BTreeSet<Uuid>,
     outbox: Vec<Change>,
     #[serde(default)]
     sending: Option<Sending>,
@@ -206,7 +188,7 @@ impl App {
     ///
     /// A storage or corruption error.
     pub fn family(&self) -> Result<Option<FamilyStatus>, AppError> {
-        let Some(state) = self.state()? else {
+        let Some(state) = state(&self.store.read()?)? else {
             return Ok(None);
         };
         let waiting = state.me().is_none() && !state.removed;
@@ -273,8 +255,6 @@ impl App {
                 members: vec![me],
             },
             cursor: 0,
-            revs: BTreeMap::new(),
-            seen: BTreeSet::new(),
             outbox: vec![],
             sending: None,
             publish_roster: false,
@@ -282,8 +262,7 @@ impl App {
             removed: false,
             last_sync: None,
         };
-        let _lock = self.lock()?;
-        self.put_state(&state)
+        self.found(&state)
     }
 
     /// Admin: a single-use invite code to send to one person.
@@ -346,8 +325,6 @@ impl App {
             invites: vec![],
             roster: Roster::default(),
             cursor: 0,
-            revs: BTreeMap::new(),
-            seen: BTreeSet::new(),
             outbox: vec![],
             sending: None,
             publish_roster: false,
@@ -355,8 +332,7 @@ impl App {
             removed: false,
             last_sync: None,
         };
-        let _lock = self.lock()?;
-        self.put_state(&state)?;
+        self.found(&state)?;
         Ok(shown)
     }
 
@@ -492,12 +468,9 @@ impl App {
     ///
     /// A storage error.
     pub fn leave_family(&self) -> Result<(), AppError> {
-        let _lock = self.lock()?;
-        match fs::remove_file(self.dir.join(FAMILY)) {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(storage(FAMILY, &e)),
-        }
+        let tx = self.store.write()?;
+        tx.forget_family()?;
+        tx.commit()
     }
 
     /// A person assigns an open note to a member and confirms its due date: it is shared, and only that member is
@@ -513,7 +486,7 @@ impl App {
         due: OffsetDateTime,
         now: OffsetDateTime,
     ) -> Result<Note, AppError> {
-        let state = self.state()?.ok_or_else(no_family)?;
+        let state = self.current()?;
         let person: PersonId = state
             .roster
             .members
@@ -536,17 +509,11 @@ impl App {
     /// [`AppError::Family`] when the relay cannot be reached; nothing queued is lost.
     pub fn sync(&self, now: OffsetDateTime) -> Result<SyncReport, AppError> {
         let mut report = SyncReport::default();
-        if self.state()?.is_none() {
+        if state(&self.store.read()?)?.is_none() {
             return Ok(report);
         }
-        // One sync at a time, across the app and its background task; the store lock is not held on the network.
-        let lock = fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(self.dir.join(SYNC_LOCK))
-            .map_err(|e| storage(SYNC_LOCK, &e))?;
-        lock.lock().map_err(|e| storage(SYNC_LOCK, &e))?;
+        // One sync at a time, across the app and its background task; no transaction is open on the network.
+        let _lock = lock(&self.dir.join(SYNC_LOCK))?;
         match self.exchange(&mut report) {
             Ok(()) => self.edit_state(|s| s.last_sync = Some(now))?,
             Err(AppError::Family(ShareError::NotApproved)) => report.waiting = true,
@@ -573,7 +540,7 @@ impl App {
     /// Applies every operation after the cursor. Returns the relay's membership epoch.
     fn pull(&self, report: &mut SyncReport) -> Result<u64, AppError> {
         loop {
-            let state = self.state()?.ok_or_else(no_family)?;
+            let state = self.current()?;
             let page = state
                 .relay()?
                 .pull(state.cursor)
@@ -582,11 +549,8 @@ impl App {
                 return Ok(page.epoch);
             }
             let keys = state.keys()?;
-            let _lock = self.lock()?;
-            let mut state = self.state()?.ok_or_else(no_family)?;
-            let mut objects = self.load()?;
-            let mut audit = self.audit()?;
-            let known = audit.len();
+            let tx = self.store.write()?;
+            let mut state = stored(&tx)?;
             let before = state.cursor;
             let mut newer = false;
             for sealed in &page.ops {
@@ -615,7 +579,7 @@ impl App {
                 // Sealed before we joined, or not from a member: refused, nothing applied.
                 let Ok(op) = opened else { continue };
                 // The relay says whose token sent it; it must be who signed it. A known id is a replay.
-                if op.author != sealed.sender || !state.seen.insert(op.id) {
+                if op.author != sealed.sender || !tx.first_seen(op.id)? {
                     continue;
                 }
                 if op.author == state.device {
@@ -637,16 +601,11 @@ impl App {
                     snapshot,
                 };
                 for change in changes {
-                    Self::apply(&mut state, &mut objects, &mut audit, report, change, &from)?;
+                    Self::apply(&tx, &state, report, change, &from)?;
                 }
             }
-            // Records first, as for local changes.
-            for record in &audit[known..] {
-                let line = serde_json::to_string(record).map_err(|e| storage("audit.jsonl", &e))?;
-                self.append_audit(&line)?;
-            }
-            self.save(&objects)?;
-            self.put_state(&state)?;
+            tx.set_meta(FAMILY, &state)?;
+            tx.commit()?;
             if newer {
                 return Err(AppError::Family(ShareError::Newer));
             }
@@ -658,9 +617,8 @@ impl App {
     }
 
     fn apply(
-        state: &mut State,
-        objects: &mut Vec<Envelope>,
-        audit: &mut Vec<AuditEvent>,
+        tx: &Tx<'_>,
+        state: &State,
         report: &mut SyncReport,
         change: Change,
         from: &Origin,
@@ -674,40 +632,32 @@ impl App {
             return Ok(());
         };
         let id = task.header.id;
-        let before = objects.iter().find_map(|e| match e.object() {
-            Object::Task(t) if t.header.id == id => Some(t.clone()),
-            _ => None,
-        });
+        let before = tx.task(id)?;
+        let rev = tx.rev(id)?;
         // The log is newer than a snapshot; a copy left over from before this phone came back is not.
-        if snapshot && state.revs.contains_key(&id) {
+        if snapshot && rev.is_some() {
             return Ok(());
         }
         // Only what is shared can be changed by others: never a personal note, whatever id a change carries.
-        let shared = |t: &Task| is_item(t, spesa_area(objects)) || !t.assignees.is_empty();
+        let spesa = tx.spesa()?;
+        let shared = |t: &Task| is_item(t, spesa) || !t.assignees.is_empty();
         if task.header.circle != state.circle
             || !change.list_item && task.assignees.is_empty()
-            || before
-                .as_ref()
-                .is_some_and(|t| !state.revs.contains_key(&id) && !shared(t))
+            || before.as_ref().is_some_and(|t| rev.is_none() && !shared(t))
         {
             return Ok(());
         }
         let mine = author == state.device;
-        if !snapshot
-            && state
-                .revs
-                .get(&id)
-                .is_some_and(|r| r.author != author && change.base < r.seq)
-        {
+        if !snapshot && rev.is_some_and(|(seen, by)| by != author && change.base < seen) {
             report.conflicts.push(task.title.value.clone());
         }
         // A snapshot carries the state the admin had seen, not a new one.
         let seq = if snapshot { change.base } else { seq };
-        state.revs.insert(id, Rev { seq, author });
+        tx.set_rev(&id.to_string(), seq, &author.to_string())?;
         // An echo of our own change that we have already changed again: the newer state is still queued.
         let superseded = state.outbox.iter().any(|c| task_id(c) == Some(id));
         if change.list_item {
-            let area = Self::area_in(objects)?;
+            let area = tx.spesa_or_new()?;
             if let Some(filed) = task.header.area.as_mut() {
                 filed.value = area;
             }
@@ -725,28 +675,18 @@ impl App {
                 snapshot,
                 closed: !snapshot && !superseded && (task.status != TaskStatus::Open || done_once),
             };
-            tell(state, audit, report, &task, author, &news);
+            tell(tx, state, report, &task, author, &news)?;
         }
         for source in change.sources {
             let Object::Source(s) = source.object() else {
                 continue;
             };
-            let known = objects
-                .iter()
-                .any(|e| matches!(e.object(), Object::Source(o) if o.id == s.id));
-            if !known {
-                objects.push(source);
+            if tx.source(s.id)?.is_none() {
+                tx.put_envelope(&source)?;
             }
         }
         if !superseded {
-            let stored = envelope(Object::Task(task.clone()))?;
-            match objects
-                .iter()
-                .position(|e| matches!(e.object(), Object::Task(t) if t.header.id == id))
-            {
-                Some(i) => objects[i] = stored,
-                None => objects.push(stored),
-            }
+            tx.put(Object::Task(task.clone()))?;
         }
         // Who did it is who signed it; only the admin's snapshot speaks for others.
         let signer = state
@@ -760,11 +700,12 @@ impl App {
                 event.actor = principal;
             }
             let version = op_of(event.kind).policy_version();
-            let recorded = audit.iter().any(|a| {
-                *a.action() == id && a.at() == event.at && a.policy_version().as_str() == version
-            });
+            let recorded = tx
+                .audit_of(id)?
+                .iter()
+                .any(|a| a.at() == event.at && a.policy_version().as_str() == version);
             if !recorded {
-                audit.push(shared_record(&task, &event)?);
+                tx.add_audit(&shared_record(&task, &event)?)?;
             }
         }
         Ok(())
@@ -774,7 +715,7 @@ impl App {
     fn push(&self, epoch: u64) -> Result<bool, AppError> {
         self.queue_existing()?;
         self.reconcile(epoch)?;
-        let state = self.state()?.ok_or_else(no_family)?;
+        let state = self.current()?;
         // Sealing needs the membership the relay enforces; if the admin has not published it yet, wait.
         if state.me().is_none() || state.roster.version != epoch {
             return Ok(false);
@@ -796,10 +737,7 @@ impl App {
         let mut sent = false;
         if state.publish_roster {
             seal_and_push(Uuid::now_v7(), Body::Roster(state.roster.clone()))?;
-            let snapshot = {
-                let _lock = self.lock()?;
-                self.snapshot(&state)?
-            };
+            let snapshot = snapshot(&self.store.read()?, &state)?;
             for chunk in snapshot.chunks(CHUNK) {
                 let changes = chunk.to_vec();
                 seal_and_push(Uuid::now_v7(), Body::Snapshot { changes })?;
@@ -817,8 +755,8 @@ impl App {
 
     /// The changes to send next and the id they travel with, the same at every attempt.
     fn next_to_send(&self) -> Result<Option<(Uuid, Vec<Change>)>, AppError> {
-        let _lock = self.lock()?;
-        let mut state = self.state()?.ok_or_else(no_family)?;
+        let tx = self.store.write()?;
+        let mut state = stored(&tx)?;
         if state.outbox.is_empty() {
             return Ok(None);
         }
@@ -830,7 +768,8 @@ impl App {
                 count: state.outbox.len().min(CHUNK),
             };
             state.sending = Some(s);
-            self.put_state(&state)?;
+            tx.set_meta(FAMILY, &state)?;
+            tx.commit()?;
             s
         };
         state.outbox.truncate(sending.count);
@@ -840,7 +779,7 @@ impl App {
     /// The relay did something whose answer the admin never got: the member list is brought back in line with it.
     /// A device approved but unknown here is removed, and joins again with a new invite.
     fn reconcile(&self, epoch: u64) -> Result<(), AppError> {
-        let state = self.state()?.ok_or_else(no_family)?;
+        let state = self.current()?;
         if !state.is_admin() || state.roster.version == epoch {
             return Ok(());
         }
@@ -859,32 +798,10 @@ impl App {
         })
     }
 
-    /// The shared state: every list item and assigned task, closed ones too, so that a phone coming back learns
-    /// what happened while it was away. `ponytail:` grows with the history; drop old cancelled items if it matters.
-    fn snapshot(&self, state: &State) -> Result<Vec<Change>, AppError> {
-        let objects = self.load()?;
-        let audit = self.audit()?;
-        let spesa = spesa_area(&objects);
-        objects
-            .iter()
-            .filter_map(|e| match e.object() {
-                Object::Task(t) => Some(t),
-                _ => None,
-            })
-            .filter_map(|t| {
-                let list_item = is_item(t, spesa);
-                (list_item || !t.assignees.is_empty()).then(|| {
-                    let events = events_of(&audit, t.header.id);
-                    change_of(state, &objects, t, list_item, events)
-                })
-            })
-            .collect()
-    }
-
     /// A newcomer's own list and purchase history, queued once the admin has approved the device.
     fn queue_existing(&self) -> Result<(), AppError> {
-        let _lock = self.lock()?;
-        let Some(mut state) = self.state()? else {
+        let tx = self.store.write()?;
+        let Some(mut state) = state(&tx)? else {
             return Ok(());
         };
         if !state.publish_existing || state.me().is_none() {
@@ -892,39 +809,30 @@ impl App {
         }
         // What already belongs to this family came from it: a phone that left and came back must not send its old
         // copies over what happened meanwhile.
-        let shared_before: BTreeSet<ObjectId> = self
-            .load()?
-            .iter()
-            .filter_map(|e| match e.object() {
-                Object::Task(t) if t.header.circle == state.circle => Some(t.header.id),
-                _ => None,
-            })
-            .collect();
-        let mine: Vec<Change> = self
-            .snapshot(&state)?
-            .into_iter()
-            .filter(|c| {
-                task_id(c)
-                    .is_some_and(|id| !state.revs.contains_key(&id) && !shared_before.contains(&id))
-            })
-            .collect();
+        let mut mine = Vec::new();
+        for task in tx.tasks("shared = 1", &[])? {
+            if task.header.circle != state.circle && tx.rev(task.header.id)?.is_none() {
+                mine.push(whole(&tx, &state, &task)?);
+            }
+        }
         state.outbox.extend(mine);
         state.publish_existing = false;
-        self.put_state(&state)
+        tx.set_meta(FAMILY, &state)?;
+        tx.commit()
     }
 
-    /// Queues a change of a shared task. Called under the store lock, by every local mutation.
+    /// Queues a change of a shared task by `me`, in the transaction that makes it.
     pub(crate) fn share(
-        &self,
-        objects: &[Envelope],
+        tx: &Tx<'_>,
         task: &Task,
         kind: Option<ShareEventKind>,
         at: OffsetDateTime,
+        me: PrincipalId,
     ) -> Result<(), AppError> {
-        let Some(mut state) = self.state()? else {
+        let Some(mut state) = state(tx)? else {
             return Ok(());
         };
-        let list_item = is_item(task, spesa_area(objects));
+        let list_item = is_item(task, tx.spesa()?);
         let shared = list_item || !task.assignees.is_empty();
         // Before approval nothing is queued: `queue_existing` sends the state as it is by then.
         if !shared || state.publish_existing {
@@ -934,66 +842,55 @@ impl App {
             .map(|kind| ShareEvent {
                 kind,
                 at: Timestamp(at),
-                actor: self.me,
+                actor: me,
             })
             .into_iter()
             .collect();
-        let change = change_of(&state, objects, task, list_item, events)?;
+        let change = change_of(tx, &state, task, list_item, events)?;
         state.outbox.push(change);
-        self.put_state(&state)
+        tx.set_meta(FAMILY, &state)
     }
 
-    /// Names on assigned notes, and whether each is this person's.
-    pub(crate) fn label(&self, objects: &[Envelope], notes: &mut [Note]) -> Result<(), AppError> {
-        let Some(state) = self.state()? else {
-            return Ok(());
+    /// Tasks as the app shows them, with the name of who has each and whether it is this person.
+    pub(crate) fn notes_of(tx: &Tx<'_>, tasks: &[Task]) -> Result<Vec<Note>, AppError> {
+        let mut notes: Vec<Note> = tasks.iter().map(note).collect();
+        let Some(state) = state(tx)? else {
+            return Ok(notes);
         };
         let me = state.me().map(|m| m.person);
-        for n in notes {
-            let assignee = objects.iter().find_map(|e| match e.object() {
-                Object::Task(t) if t.header.id.to_string() == n.id => t.assignees.first(),
-                _ => None,
-            });
-            if let Some(a) = assignee {
+        for (n, t) in notes.iter_mut().zip(tasks) {
+            if let Some(a) = t.assignees.first() {
                 n.mine = Some(a.value) == me;
-                n.assigned_to = state
-                    .roster
-                    .members
-                    .iter()
-                    .find(|m| m.person == a.value)
-                    .map(|m| m.name.clone());
+                let who = state.roster.members.iter().find(|m| m.person == a.value);
+                n.assigned_to = who.map(|m| m.name.clone());
             }
         }
-        Ok(())
+        Ok(notes)
     }
 
-    fn state(&self) -> Result<Option<State>, AppError> {
-        match fs::read_to_string(self.dir.join(FAMILY)) {
-            Ok(s) => serde_json::from_str(&s)
-                .map(Some)
-                .map_err(|_| AppError::Corrupt {
-                    file: FAMILY,
-                    line: 1,
-                }),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(storage(FAMILY, &e)),
-        }
+    /// Stores a family just created or joined.
+    fn found(&self, state: &State) -> Result<(), AppError> {
+        let tx = self.store.write()?;
+        tx.forget_family()?;
+        tx.set_meta(FAMILY, state)?;
+        tx.commit()
     }
 
-    fn put_state(&self, state: &State) -> Result<(), AppError> {
-        let json = serde_json::to_string(state).map_err(|e| storage(FAMILY, &e))?;
-        write_atomic(&self.dir.join(FAMILY), &json)
+    /// The family as it is now, for a phone that has one.
+    fn current(&self) -> Result<State, AppError> {
+        stored(&self.store.read()?)
     }
 
     fn edit_state(&self, change: impl FnOnce(&mut State)) -> Result<(), AppError> {
-        let _lock = self.lock()?;
-        let mut state = self.state()?.ok_or_else(no_family)?;
+        let tx = self.store.write()?;
+        let mut state = stored(&tx)?;
         change(&mut state);
-        self.put_state(&state)
+        tx.set_meta(FAMILY, &state)?;
+        tx.commit()
     }
 
     fn admin_state(&self) -> Result<State, AppError> {
-        let state = self.state()?.ok_or_else(no_family)?;
+        let state = self.current()?;
         if state.is_admin() {
             Ok(state)
         } else {
@@ -1004,13 +901,40 @@ impl App {
     }
 
     fn require_no_family(&self) -> Result<(), AppError> {
-        if self.state()?.is_some() {
+        if state(&self.store.read()?)?.is_some() {
             return Err(AppError::Family(ShareError::Invalid(
                 "request: this phone already has a family",
             )));
         }
         Ok(())
     }
+}
+
+fn state(tx: &Tx<'_>) -> Result<Option<State>, AppError> {
+    tx.meta(FAMILY)
+}
+
+/// The family of a phone that has one.
+fn stored(tx: &Tx<'_>) -> Result<State, AppError> {
+    state(tx)?.ok_or_else(no_family)
+}
+
+/// Whether the stored family can be read.
+pub(crate) fn check(tx: &Tx<'_>) -> Result<(), AppError> {
+    state(tx).map(|_| ())
+}
+
+/// The shared state: every list item and assigned task, closed ones too, so that a phone coming back learns what
+/// happened while it was away. `ponytail:` grows with the history; drop old cancelled items if it matters.
+fn snapshot(tx: &Tx<'_>, state: &State) -> Result<Vec<Change>, AppError> {
+    let tasks = tx.tasks("shared = 1", &[])?;
+    tasks.iter().map(|t| whole(tx, state, t)).collect()
+}
+
+/// A shared task with its history, for a device that does not have it.
+fn whole(tx: &Tx<'_>, state: &State, task: &Task) -> Result<Change, AppError> {
+    let events = events_of(&tx.audit_of(task.header.id)?);
+    change_of(tx, state, task, is_item(task, tx.spesa()?), events)
 }
 
 /// How a change from another member meets what this phone had.
@@ -1023,14 +947,14 @@ struct News<'a> {
 
 /// What another member's change is worth telling this phone's person.
 fn tell(
+    tx: &Tx<'_>,
     state: &State,
-    audit: &[AuditEvent],
     report: &mut SyncReport,
     task: &Task,
     author: DeviceId,
     news: &News<'_>,
-) {
-    let Some(me) = state.me() else { return };
+) -> Result<(), AppError> {
+    let Some(me) = state.me() else { return Ok(()) };
     let is_mine = |t: &Task| t.assignees.iter().any(|a| a.value == me.person);
     if task.status == TaskStatus::Open {
         if news.list_item && news.before.is_none() && !news.snapshot {
@@ -1044,15 +968,13 @@ fn tell(
         }
     }
     if !news.closed {
-        return;
+        return Ok(());
     }
     // The first confirmation is the request; a later one only moves its time.
-    let asked_by_me = audit
+    let asked_by_me = tx
+        .audit_of(task.header.id)?
         .iter()
-        .find(|a| {
-            *a.action() == task.header.id
-                && a.policy_version().as_str() == Op::Confirm.policy_version()
-        })
+        .find(|a| a.policy_version().as_str() == Op::Confirm.policy_version())
         .is_some_and(|a| *a.actor() == me.principal);
     let was_open = news.before.is_some_and(|t| t.status == TaskStatus::Open);
     if was_open && asked_by_me && !is_mine(task) && !news.list_item {
@@ -1062,6 +984,7 @@ fn tell(
             done: task.status != TaskStatus::Cancelled,
         });
     }
+    Ok(())
 }
 
 fn no_family() -> AppError {
@@ -1087,8 +1010,8 @@ fn task_id(change: &Change) -> Option<ObjectId> {
 
 /// The shared copy: family circle, end-to-end encrypted, with its sources.
 fn change_of(
+    tx: &Tx<'_>,
     state: &State,
-    objects: &[Envelope],
     task: &Task,
     list_item: bool,
     events: Vec<ShareEvent>,
@@ -1097,11 +1020,7 @@ fn change_of(
     shared.header.circle = state.circle;
     let mut sources = vec![];
     for r in task.header.provenance.sources() {
-        let source = objects.iter().find_map(|e| match e.object() {
-            Object::Source(s) if s.id == r.source => Some(s.clone()),
-            _ => None,
-        });
-        if let Some(source) = source {
+        if let Some(source) = tx.source(r.source)? {
             sources.push(envelope(Object::Source(Source {
                 circle: state.circle,
                 ..source
@@ -1109,7 +1028,7 @@ fn change_of(
         }
     }
     Ok(Change {
-        base: state.revs.get(&task.header.id).map_or(0, |r| r.seq),
+        base: tx.rev(task.header.id)?.map_or(0, |(seq, _)| seq),
         task: envelope(Object::Task(shared))?,
         sources,
         list_item,
@@ -1142,11 +1061,10 @@ const fn op_of(kind: ShareEventKind) -> Op {
     }
 }
 
-/// The history of one task, for a device that does not have it.
-fn events_of(audit: &[AuditEvent], id: ObjectId) -> Vec<ShareEvent> {
+/// The history in the audit of one task, for a device that does not have it.
+fn events_of(audit: &[AuditEvent]) -> Vec<ShareEvent> {
     audit
         .iter()
-        .filter(|a| *a.action() == id)
         .filter_map(|a| {
             let kind = [
                 Op::Confirm,

@@ -610,6 +610,9 @@ class Regia {
         as Map<String, dynamic>,
   );
 
+  /// What the person first wrote, when the note was corrected since; null otherwise.
+  String? original(String id) => _send({'op': 'original', 'id': id}) as String?;
+
   /// The last notes done, newest first.
   List<Note> done() => _list(_send({'op': 'done'}));
 
