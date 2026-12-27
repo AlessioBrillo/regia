@@ -844,10 +844,7 @@ class _HomePageState extends State<HomePage>
           shrinkWrap: true,
           children: [
             if (said != null)
-              ListTile(
-                title: Text('Avevi scritto: «$said»'),
-                dense: true,
-              ),
+              ListTile(title: Text('Avevi scritto: «$said»'), dense: true),
             ListTile(
               leading: const Icon(Icons.alarm),
               title: Text(
