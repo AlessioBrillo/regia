@@ -11,7 +11,7 @@
 //! MVP-2 adds shopping lists (owner decision 2026-12-11): items are tasks in a person-confirmed "Spesa" area, a
 //! purchase is a `Bought` audit record, and `habit-1` proposes putting an item back; nothing is added unasked.
 //!
-//! Storage: one `SQLite` database in the app's private directory ([`store`], ADR-002). A change, its audit record and
+//! Storage: one `SQLite` database in the app's private directory (`store.rs`, ADR-002). A change, its audit record and
 //! what the family must receive are one transaction. An unreadable row is an error: it is never dropped.
 
 mod backup;
