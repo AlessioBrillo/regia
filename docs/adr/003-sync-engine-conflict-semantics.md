@@ -21,7 +21,7 @@ Benchmark DAT-01 and workflow WF-04 scenarios (offline reorder, revocation while
 
 ## Decision
 
-**Trial, for the shared shopping list and assigned reminders** (owner decision 2026-12-14): alternative B. A shared
+**Trial, for the shared shopping list, assigned reminders** (owner decision 2026-12-14) **and appointments** (2026-12-27): alternative B. A shared
 change is an operation carrying the whole object and the last version the author had seen; the relay gives the order.
 A change made on top of an older version still applies, in relay order, and the app says whose change it replaced.
 Operations of a removed device are refused and stay on it. CRDT (A) and hybrid (C) are not rejected.

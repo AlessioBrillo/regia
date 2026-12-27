@@ -192,6 +192,8 @@ pub fn handle(request: &str) -> String {
     .to_string()
 }
 
+// One arm for each request.
+#[allow(clippy::too_many_lines)]
 fn run(req: Request) -> Result<Value, Failure> {
     // A panic answered by `regia_call` poisons the lock; the store on disk is still consistent (atomic writes), so
     // keep serving instead of failing every later call.
