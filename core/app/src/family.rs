@@ -822,17 +822,16 @@ impl App {
         if state.outbox.is_empty() {
             return Ok(None);
         }
-        let sending = match state.sending {
-            Some(s) => s,
-            None => {
-                let s = Sending {
-                    id: Uuid::now_v7(),
-                    count: state.outbox.len().min(CHUNK),
-                };
-                state.sending = Some(s);
-                self.put_state(&state)?;
-                s
-            }
+        let sending = if let Some(s) = state.sending {
+            s
+        } else {
+            let s = Sending {
+                id: Uuid::now_v7(),
+                count: state.outbox.len().min(CHUNK),
+            };
+            state.sending = Some(s);
+            self.put_state(&state)?;
+            s
         };
         state.outbox.truncate(sending.count);
         Ok(Some((sending.id, state.outbox)))
