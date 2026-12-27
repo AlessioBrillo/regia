@@ -5,11 +5,16 @@ use std::{
     fs,
     net::TcpListener,
     path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
 };
 
+use axum::response::IntoResponse;
 use regia_app::{App, AppError, FamilyStatus, Repeat, RepeatUnit, Timestamp};
-use regia_share::{Body, Change, DeviceKeys, Op, Relay};
+use regia_share::{Body, Change, DeviceKeys, Op, PROTOCOL, Relay};
 use time::{Duration, OffsetDateTime, UtcOffset};
 
 const KEY: &str = "test-create-key-0123456789";
@@ -29,10 +34,13 @@ fn relay(name: &str) -> (String, PathBuf) {
 
 /// Starts a relay over the database at `db`; returns its URL.
 fn serve(db: &Path) -> String {
+    serve_app(regia_relay::app(db, KEY).unwrap())
+}
+
+fn serve_app(app: axum::Router) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
-    let app = regia_relay::app(db, KEY).unwrap();
     thread::spawn(move || {
         tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -230,6 +238,28 @@ fn who_assigned_a_reminder_is_told_once_when_it_is_closed_and_nobody_else_is() {
     assert!(papa.sync(now()).unwrap().closed.is_empty(), "told once");
     assert!(mamma.sync(now()).unwrap().closed.is_empty());
     assert!(marco.sync(now()).unwrap().closed.is_empty());
+}
+
+#[test]
+fn a_reminder_taken_back_stops_ringing_on_the_other_phone() {
+    let (url, _) = relay("back");
+    let papa = App::open(&dir("back-papa")).unwrap();
+    let mamma = App::open(&dir("back-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    let id = give(&papa, "Ritirare il pacco", "Mamma");
+    mamma.sync(now()).unwrap();
+    assert_eq!(mamma.reminders(now()).unwrap().len(), 1);
+
+    let due = now() + Duration::hours(21);
+    let mine = papa
+        .assign(&id, &person(&papa, "Papa"), due, now())
+        .unwrap();
+    assert!(mine.mine);
+    papa.sync(now()).unwrap();
+    mamma.sync(now()).unwrap();
+    assert_eq!(papa.reminders(now()).unwrap().len(), 1);
+    assert!(mamma.reminders(now()).unwrap().is_empty());
 }
 
 #[test]
@@ -449,6 +479,95 @@ fn a_lost_answer_to_a_removal_does_not_block_the_family() {
     assert_eq!(texts(&mamma), ["riso"]);
 }
 
+/// A relay that does what it is asked but, while the flag is up, loses its answers to what is sent to it.
+fn deaf_relay(name: &str) -> (String, Arc<AtomicBool>) {
+    let deaf = Arc::new(AtomicBool::new(false));
+    let flag = deaf.clone();
+    let lose = move |req: axum::extract::Request, next: axum::middleware::Next| {
+        let flag = flag.clone();
+        async move {
+            let push = req.method() == "POST" && req.uri().path().ends_with("/ops");
+            let answer = next.run(req).await;
+            if push && flag.load(Ordering::SeqCst) {
+                return axum::http::StatusCode::BAD_GATEWAY.into_response();
+            }
+            answer
+        }
+    };
+    let app = regia_relay::app(&dir(name).join("relay.db"), KEY)
+        .unwrap()
+        .layer(axum::middleware::from_fn(lose));
+    (serve_app(app), deaf)
+}
+
+#[test]
+fn a_change_whose_answer_was_lost_is_not_sent_twice_over_a_newer_one() {
+    let (url, deaf) = deaf_relay("deaf");
+    let papa = App::open(&dir("deaf-papa")).unwrap();
+    let mamma = App::open(&dir("deaf-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+
+    // The relay has the item, papa's phone thinks it has not, and then he loses the network again.
+    add(&papa, "latte");
+    deaf.store(true, Ordering::SeqCst);
+    assert!(papa.sync(now()).is_err());
+    assert_eq!(status(&papa).unsent, 1);
+    add(&papa, "pane");
+    deaf.store(false, Ordering::SeqCst);
+
+    // Mamma buys it meanwhile.
+    mamma.sync(now()).unwrap();
+    mamma.bought(&id_of(&mamma, "latte"), now()).unwrap();
+    mamma.sync(now()).unwrap();
+
+    papa.sync(now()).unwrap();
+    assert_eq!(status(&papa).unsent, 0);
+    let report = mamma.sync(now()).unwrap();
+    assert!(report.conflicts.is_empty(), "{report:?}");
+    assert_eq!(texts(&mamma), ["pane"], "the milk stays bought");
+    assert_eq!(texts(&papa), ["pane"]);
+}
+
+#[test]
+fn a_change_from_a_newer_app_waits_for_the_update_instead_of_being_lost() {
+    let (url, _) = relay("newer");
+    let papa_dir = dir("newer-papa");
+    let papa = App::open(&papa_dir).unwrap();
+    let mamma_dir = dir("newer-mamma");
+    let mamma = App::open(&mamma_dir).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    papa.sync(now()).unwrap();
+    let send = |version: u32| {
+        let state = stored(&mamma_dir);
+        let roster: regia_share::Roster = serde_json::from_value(state["roster"].clone()).unwrap();
+        let op = Op {
+            version,
+            id: uuid::Uuid::now_v7(),
+            circle: serde_json::from_value(state["circle"].clone()).unwrap(),
+            author: serde_json::from_value(state["device"].clone()).unwrap(),
+            body: Body::Changes { changes: vec![] },
+        };
+        let keys = DeviceKeys::from_secret(state["keys"].as_str().unwrap()).unwrap();
+        let sealed = regia_share::seal(&keys, &op, &roster.members).unwrap();
+        raw_relay(&state).push(roster.version, &sealed).unwrap()
+    };
+
+    add(&mamma, "latte");
+    mamma.sync(now()).unwrap();
+    let newer = send(PROTOCOL + 1);
+    add(&papa, "pane");
+
+    for _ in 0..2 {
+        let report = papa.sync(now()).unwrap();
+        assert!(report.outdated, "{report:?}");
+        assert_eq!(texts(&papa), ["latte", "pane"], "what came before is kept");
+        assert_eq!(status(&papa).unsent, 1, "and nothing is sent blindly");
+        assert!(stored(&papa_dir)["cursor"].as_u64().unwrap() < newer);
+    }
+}
+
 #[test]
 fn a_snapshot_does_not_invent_conflicts() {
     let (url, _) = relay("nofalse");
@@ -489,6 +608,7 @@ fn a_member_cannot_overwrite_what_was_never_shared_nor_sign_for_others() {
     change.task = serde_json::from_value(task).unwrap();
     let roster: regia_share::Roster = serde_json::from_value(state["roster"].clone()).unwrap();
     let op = Op {
+        version: PROTOCOL,
         id: uuid::Uuid::now_v7(),
         circle: serde_json::from_value(state["circle"].clone()).unwrap(),
         author: serde_json::from_value(state["device"].clone()).unwrap(),

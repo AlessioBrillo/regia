@@ -15,7 +15,9 @@ mod wire;
 pub use client::{Pending, Pulled, Relay, Sealed};
 pub use invite::{Invite, JoinRequest, random_secret, secret_hash, verification_code};
 pub use keys::DeviceKeys;
-pub use wire::{Body, Change, Member, Op, Roster, ShareEvent, ShareEventKind, open, seal};
+pub use wire::{
+    Body, Change, Member, Op, PROTOCOL, Roster, ShareEvent, ShareEventKind, open, seal,
+};
 
 /// Why the protocol refused something. Every refusal is a deny: nothing is applied.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -26,6 +28,9 @@ pub enum ShareError {
     /// An operation is not for this device, not from a member, or its signature does not verify.
     #[error("operation refused")]
     Refused,
+    /// A member's newer app wrote this operation: it must wait for an update of this one, never be skipped.
+    #[error("written by a newer version of the app")]
+    Newer,
     /// The relay no longer knows this device.
     #[error("this device is not a member of the family anymore")]
     Removed,
