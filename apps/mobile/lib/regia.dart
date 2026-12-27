@@ -758,8 +758,7 @@ class Regia {
 
   /// Answers a question with the notes of this phone.
   Answer ask(String text) => Answer.fromJson(
-    _send({'op': 'ask', 'text': text, 'now': _nowText})
-        as Map<String, dynamic>,
+    _send({'op': 'ask', 'text': text, 'now': _nowText}) as Map<String, dynamic>,
   );
 
   /// What the person first wrote, when the note was corrected since; null otherwise.

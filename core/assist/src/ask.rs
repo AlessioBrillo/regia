@@ -57,15 +57,16 @@ pub struct Question {
 }
 
 /// Words that only make the question.
-const ASKING: [&str; 111] = [
-    "cosa", "che", "cos", "c", "è", "e", "ed", "il", "lo", "la", "i", "gli", "le", "l", "un", "una", "uno", "di", "del",
-    "dello", "della", "dei", "degli", "delle", "dell", "d", "da", "dal", "dai", "dalla", "dall", "in", "nel", "nella",
-    "nell", "a", "al", "alla", "ai", "all", "per", "con", "su", "sul", "mi", "ti", "si", "ci", "io", "noi", "ho", "hai",
-    "ha", "abbiamo", "hanno", "devo", "deve", "dobbiamo", "devono", "fare", "fa", "fai", "faccio", "fanno", "sono",
-    "siamo", "libero", "libera", "liberi", "qualcosa", "quando", "ora", "ore", "chi", "dove", "quale", "quali",
-    "questo", "questa", "questi", "queste", "vedo", "vedi", "vediamo", "stato", "stata", "mio", "mia", "miei", "mie",
-    "note", "nota", "tutto", "tutti", "what", "whats", "s", "do", "does", "have", "on", "the", "is", "are", "when", "my",
-    "we", "to", "for", "at", "did", "me",
+const ASKING: &[&str] = &[
+    "cosa", "che", "cos", "c", "è", "e", "ed", "il", "lo", "la", "i", "gli", "le", "l", "un",
+    "una", "uno", "di", "del", "dello", "della", "dei", "degli", "delle", "dell", "d", "da", "dal",
+    "dai", "dalla", "dall", "in", "nel", "nella", "nell", "a", "al", "alla", "ai", "all", "per",
+    "con", "su", "sul", "mi", "ti", "si", "ci", "io", "noi", "ho", "hai", "ha", "abbiamo", "hanno",
+    "devo", "deve", "dobbiamo", "devono", "fare", "fa", "fai", "faccio", "fanno", "sono", "siamo",
+    "libero", "libera", "liberi", "qualcosa", "quando", "ora", "ore", "chi", "dove", "quale",
+    "quali", "questo", "questa", "questi", "queste", "vedo", "vedi", "vediamo", "stato", "stata",
+    "mio", "mia", "miei", "mie", "note", "nota", "tutto", "tutti", "what", "whats", "s", "do",
+    "does", "have", "on", "the", "is", "are", "when", "my", "we", "to", "for", "at", "did", "me",
 ];
 
 /// Reads `text`. `names` are the other members of the family.
@@ -101,9 +102,33 @@ pub fn read(text: &str, names: &[String], now: OffsetDateTime) -> Question {
     for (i, t) in tk.iter().enumerate() {
         used[i] |= matches!(
             t.w.as_str(),
-            "comprato" | "comprata" | "comprati" | "comprate" | "bought" | "spesa" | "shopping" | "comprare" | "buy"
-                | "lista" | "list" | "fatto" | "fatta" | "fatte" | "fatti" | "done" | "ritardo" | "scaduto" | "scaduti"
-                | "late" | "overdue" | "impegni" | "impegno" | "appuntamenti" | "appointments" | "senza" | "data"
+            "comprato"
+                | "comprata"
+                | "comprati"
+                | "comprate"
+                | "bought"
+                | "spesa"
+                | "shopping"
+                | "comprare"
+                | "buy"
+                | "lista"
+                | "list"
+                | "fatto"
+                | "fatta"
+                | "fatte"
+                | "fatti"
+                | "done"
+                | "ritardo"
+                | "scaduto"
+                | "scaduti"
+                | "late"
+                | "overdue"
+                | "impegni"
+                | "impegno"
+                | "appuntamenti"
+                | "appointments"
+                | "senza"
+                | "data"
         );
     }
 
@@ -123,9 +148,13 @@ pub fn read(text: &str, names: &[String], now: OffsetDateTime) -> Question {
     }
 
     let past = matches!(what, What::Done | What::Bought);
-    let (range, whole_today) = match period(&tk.iter().map(|t| t.w.as_str()).collect::<Vec<_>>(), past, now, &mut used)
-    {
-        Some((from, to, whole)) => (Some((from, to)), whole && from.date() == now.date()),
+    let (range, whole_today) = match period(
+        &tk.iter().map(|t| t.w.as_str()).collect::<Vec<_>>(),
+        past,
+        now,
+        &mut used,
+    ) {
+        Some((from, to, all_day)) => (Some((from, to)), all_day && from.date() == now.date()),
         None => (None, false),
     };
 
@@ -146,15 +175,20 @@ pub fn read(text: &str, names: &[String], now: OffsetDateTime) -> Question {
     }
 }
 
-/// "chiamato", "venduto", "finito": what was done.
+/// "chiamato", "venduto", "finito": what was done. "sabato" is a day.
 fn is_past(w: &str) -> bool {
-    w.len() > 5 && ["ato", "uto", "ito"].iter().any(|e| w.ends_with(e))
-        || matches!(w, "preso" | "messo" | "scritto" | "chiuso" | "aperto" | "visto" | "letto" | "speso")
+    w.len() > 5 && !is_weekday(w) && ["ato", "uto", "ito"].iter().any(|e| w.ends_with(e))
+        || matches!(
+            w,
+            "preso" | "messo" | "scritto" | "chiuso" | "aperto" | "visto" | "letto" | "speso"
+        )
 }
 
 /// The beginning a word shares with its other forms: "chiamato" and "chiamare", "tessera" and "tessere".
 fn stem(w: &str) -> String {
-    const VERB: [&str; 9] = ["are", "ere", "ire", "ato", "uto", "ito", "ata", "ando", "endo"];
+    const VERB: [&str; 9] = [
+        "are", "ere", "ire", "ato", "uto", "ito", "ata", "ando", "endo",
+    ];
     let cut = VERB
         .iter()
         .find_map(|e| w.strip_suffix(e))
@@ -181,21 +215,23 @@ fn period(
     };
     // "prossima settimana", "settimana scorsa": how many away, and the words that say it.
     let away = |i: usize| {
-        let near = [i.checked_sub(1), Some(i + 1)].into_iter().flatten();
-        near.filter_map(|j| match at(j) {
+        let mut near = [i.checked_sub(1), Some(i + 1)].into_iter().flatten();
+        near.find_map(|j| match at(j) {
             "prossimo" | "prossima" | "next" => Some((1, j)),
             "scorso" | "scorsa" | "passato" | "passata" | "last" => Some((-1, j)),
             "questo" | "questa" | "this" => Some((0, j)),
             _ => None,
         })
-        .next()
     };
     for i in 0..w.len() {
         let monday = today - Duration::days(i64::from(today.weekday().number_days_from_monday()));
         let weekend = at(i) == "weekend" || at(i) == "fine" && at(i + 1) == "settimana";
         if weekend || matches!(at(i), "settimana" | "week") {
             let long = at(i) == "fine";
-            let n = [away(i), long.then(|| away(i + 1)).flatten()].into_iter().flatten().next();
+            let n = [away(i), long.then(|| away(i + 1)).flatten()]
+                .into_iter()
+                .flatten()
+                .next();
             used[i] = true;
             if long {
                 used[i + 1] = true;
@@ -204,7 +240,11 @@ fn period(
                 used[j] = true;
             }
             let from = monday + Duration::weeks(n.map_or(0, |n| n.0));
-            let (from, to) = if weekend { days(from + Duration::days(5), 2) } else { days(from, 7) };
+            let (from, to) = if weekend {
+                days(from + Duration::days(5), 2)
+            } else {
+                days(from, 7)
+            };
             return Some((from, to, false));
         }
         if matches!(at(i), "mese" | "month") {
@@ -223,7 +263,7 @@ fn period(
         }
     }
 
-    let part = (0..w.len()).find_map(|i| {
+    let hours_said = (0..w.len()).find_map(|i| {
         let hours = match at(i) {
             "mattina" | "stamattina" | "morning" => (0, 13),
             "pomeriggio" | "afternoon" => (12, 18),
@@ -232,7 +272,8 @@ fn period(
         };
         used[i] = true;
         let this = matches!(at(i), "stamattina" | "stasera" | "tonight")
-            || i.checked_sub(1).is_some_and(|j| matches!(at(j), "questa" | "questo" | "this"));
+            || i.checked_sub(1)
+                .is_some_and(|j| matches!(at(j), "questa" | "questo" | "this"));
         Some((hours, this))
     });
     let said = if let Some(i) = w.iter().position(|w| matches!(*w, "ieri" | "yesterday")) {
@@ -244,11 +285,11 @@ fn period(
         let back = past && day > today && w[from..to.min(w.len())].iter().any(|w| is_weekday(w));
         Some(if back { day - Duration::days(7) } else { day })
     } else {
-        part.and_then(|(_, this)| this.then_some(today))
+        hours_said.and_then(|(_, this)| this.then_some(today))
     };
     if let Some(day) = said {
         let (from, to) = days(day, 1);
-        return Some(match part {
+        return Some(match hours_said {
             Some(((a, b), _)) => (from + Duration::hours(a), from + Duration::hours(b), false),
             None => (from, to, true),
         });

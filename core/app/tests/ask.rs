@@ -50,12 +50,28 @@ fn store() -> (App, BTreeMap<String, &'static str>) {
         app.plan(id, starts, None, who, &[60], long_ago).unwrap();
     };
     plan(&note("dentista", "Dentista"), nov(19, 10, 0), &Who::Me);
-    plan(&note("nonni", "Cena dai nonni"), nov(21, 20, 0), &Who::Everyone);
-    plan(&note("pediatra", "Pediatra per Sofia"), nov(17, 16, 30), &member("Mamma"));
-    plan(&note("maestra", "Colloquio con la maestra"), nov(16, 17, 0), &Who::Me);
+    plan(
+        &note("nonni", "Cena dai nonni"),
+        nov(21, 20, 0),
+        &Who::Everyone,
+    );
+    plan(
+        &note("pediatra", "Pediatra per Sofia"),
+        nov(17, 16, 30),
+        &member("Mamma"),
+    );
+    plan(
+        &note("maestra", "Colloquio con la maestra"),
+        nov(16, 17, 0),
+        &Who::Me,
+    );
     plan(&note("marco", "Pranzo con Marco"), nov(22, 13, 0), &Who::Me);
     let birthday = at(Month::December, 20, 9, 0);
-    plan(&note("compleanno", "Compleanno di Anna"), birthday, &Who::Me);
+    plan(
+        &note("compleanno", "Compleanno di Anna"),
+        birthday,
+        &Who::Me,
+    );
     let swim = note("piscina", "Piscina");
     plan(&swim, nov(9, 18, 0), &Who::Me);
     let weekly = Repeat {
@@ -76,7 +92,11 @@ fn store() -> (App, BTreeMap<String, &'static str>) {
     app.complete(&plumber, nov(10, 11, 0)).unwrap();
     let card = note("tessera", "Rinnovare la tessera della biblioteca");
     app.complete(&card, nov(14, 11, 0)).unwrap();
-    for (key, text) in [("latte", "Latte"), ("pane", "Pane"), ("detersivo", "Detersivo")] {
+    for (key, text) in [
+        ("latte", "Latte"),
+        ("pane", "Pane"),
+        ("detersivo", "Detersivo"),
+    ] {
         let items = app.add_items(&[text.to_owned()], long_ago).unwrap();
         names.insert(items[0].id.clone(), key);
     }
@@ -107,7 +127,10 @@ fn the_questions_are_answered_with_the_right_notes() {
         wrong += usize::from(!answer.loose && asked && !got.is_subset(&case.want));
         missed.push(format!("{}: {got:?}, not {:?}", case.q, case.want));
     }
-    println!("{passed}/40, {wrong} wrong attributions\n{}", missed.join("\n"));
+    println!(
+        "{passed}/40, {wrong} wrong attributions\n{}",
+        missed.join("\n")
+    );
     assert!(passed >= 34 && wrong == 0, "{passed}/40, {wrong} wrong");
 }
 

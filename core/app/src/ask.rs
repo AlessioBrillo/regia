@@ -203,7 +203,7 @@ fn nth(r: Repeat, k: i32) -> Option<PrimitiveDateTime> {
         RepeatUnit::Day => return first.checked_add(Duration::days(n.into())),
         RepeatUnit::Week => return first.checked_add(Duration::weeks(n.into())),
         RepeatUnit::Month => n,
-        _ => n.checked_mul(12)?,
+        RepeatUnit::Year => n.checked_mul(12)?,
     };
     let month = i32::from(u8::from(first.month())) - 1 + months;
     let (year, month) = (first.year() + month.div_euclid(12), month.rem_euclid(12));

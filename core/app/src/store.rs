@@ -41,11 +41,9 @@ CREATE TABLE seen (op TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT, WITHOUT ROWID;
 ";
 
-/// Version 2: the words of each task, by the `seq` of its object. It keeps the index alone, not the text, and what is
-/// deleted from it is overwritten.
+/// Version 2: the words of each task, by the `seq` of its object. `secure-delete`: a deleted word leaves the index at once.
 const WORDS: &str = "
-CREATE VIRTUAL TABLE words USING fts5 (
-    text, content = '', contentless_delete = 1, tokenize = 'unicode61 remove_diacritics 2');
+CREATE VIRTUAL TABLE words USING fts5 (text, tokenize = 'unicode61 remove_diacritics 2');
 INSERT INTO words (words, rank) VALUES ('secure-delete', 1);
 ";
 

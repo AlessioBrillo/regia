@@ -18,8 +18,8 @@ use std::{
 };
 
 use regia_app::{
-    Answer, App, AppError, BackupError, Captured, Chosen, Due, FamilyStatus, Note, Repeat, ShareError,
-    SplitPart, Suggestion, SyncReport, What, Who, Whose, split_items,
+    Answer, App, AppError, BackupError, Captured, Chosen, Due, FamilyStatus, Note, Repeat,
+    ShareError, SplitPart, Suggestion, SyncReport, What, Who, Whose, split_items,
 };
 use regia_domain::capture::{CaptureError, DueError};
 use serde::Deserialize;

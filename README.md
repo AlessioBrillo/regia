@@ -31,7 +31,7 @@ These are decided; everything else is a hypothesis to be proven by a reproducibl
 | [`core/app`](core/app) | `regia-app`: MVP-1 facade (capture, confirm, cancel, complete, reminders, content-free audit) over an on-device store |
 | [`spikes`](spikes) | Throwaway experiment code (DAT-01, AI-01, VOX-01, CRY-01); never a dependency of `core/`. Closed ones are at the tag `archive/spikes-2026-12` |
 | [`docs/handbook`](docs/handbook) | Collaborator onboarding, handoff protocol, human-eval rubric, ready-to-run task cards |
-| [`docs/adr`](docs/adr) | Architecture Decision Records (ADR-001..012; ADR-002, 003, 004, 008 and 010 accepted as trials; 001 and 012 in trial but not ratified; 005, 006, 007 and 011 deferred; 009 waits for AI-01) |
+| [`docs/adr`](docs/adr) | Architecture Decision Records (ADR-001..012; ADR-002, 003, 004, 008, 010 and 011 accepted as trials; 001 and 012 in trial but not ratified; 005, 006 and 007 deferred; 009 waits for AI-01) |
 | [`docs/requirements`](docs/requirements/architecture-requirements.md) | Architecture requirements AR-01..AR-18 |
 | [`docs/risk-register.md`](docs/risk-register.md) | Risks R-01..R-30 |
 | [`docs/threat-model`](docs/threat-model/README.md) | Threat model baseline |

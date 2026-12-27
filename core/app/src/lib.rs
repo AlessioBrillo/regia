@@ -520,7 +520,8 @@ impl App {
         let tx = self.store.read()?;
         let (tasks, records): (Vec<_>, Vec<_>) = tx
             .closed(Op::Complete, i64::MIN, i64::MAX, DONE_SHOWN)?
-            .into_iter().unzip();
+            .into_iter()
+            .unzip();
         let notes = Self::notes_of(&tx, &tasks)?;
         Ok(notes
             .into_iter()

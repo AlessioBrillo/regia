@@ -28,3 +28,12 @@ What the set decides about words that can be read in two ways:
 
 One author wrote the questions, the store and the rules. The number compares versions; it does not say how often the app
 is right in a real home.
+
+## Results
+
+| Date | Rules | Pass | Wrong attributions |
+|---|---|---|---|
+| 2026-12-27, first run | `ask-1` | 39/40 | 1: "sabato" ends like a past participle, so "Cosa abbiamo sabato?" listed what was done |
+| 2026-12-27 | `ask-1`, a weekday is never a verb | 40/40 | 0 |
+
+The exit is met. After the first run the set is no longer blind: a later change needs new questions.
