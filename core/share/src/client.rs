@@ -38,6 +38,18 @@ pub struct Pulled {
     pub epoch: u64,
     /// Operations after the cursor, oldest first; empty when there are no more.
     pub ops: Vec<Sealed>,
+    /// The device that last changed the membership.
+    #[serde(default)]
+    pub changed_by: Option<DeviceId>,
+}
+
+/// An approved device, as the relay knows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Active {
+    /// The device.
+    pub device: DeviceId,
+    /// It may change the membership.
+    pub admin: bool,
 }
 
 /// A device waiting for approval.
@@ -154,29 +166,56 @@ impl Relay {
     /// # Errors
     ///
     /// [`ShareError`] when the relay refuses or cannot be reached.
-    pub fn devices(&self) -> Result<Vec<DeviceId>, ShareError> {
+    pub fn devices(&self) -> Result<Vec<Active>, ShareError> {
         self.get("devices")
     }
 
-    /// Admin: approves a pending device. Returns the new membership epoch.
+    /// Admin: approves a pending device, if the membership is still that of `epoch`. Returns the new epoch.
     ///
     /// # Errors
     ///
     /// [`ShareError`] when the relay refuses or cannot be reached.
-    pub fn activate(&self, device: DeviceId) -> Result<u64, ShareError> {
-        self.post::<Epoch>(&format!("devices/{device}/activate"), &json!({}))
-            .map(|e| e.epoch)
+    pub fn activate(&self, device: DeviceId, epoch: u64) -> Result<u64, ShareError> {
+        self.post::<Epoch>(
+            &format!("devices/{device}/activate?epoch={epoch}"),
+            &json!({}),
+        )
+        .map(|e| e.epoch)
     }
 
-    /// Admin: removes a device. Its token stops working. Returns the new membership epoch.
+    /// Admin: lets another device manage the circle, or no longer. Returns the new epoch.
+    ///
+    /// # Errors
+    ///
+    /// [`ShareError::Stale`] when the membership changed, or another [`ShareError`].
+    pub fn manage(&self, device: DeviceId, admin: bool, epoch: u64) -> Result<u64, ShareError> {
+        self.post::<Epoch>(
+            &format!("devices/{device}/admin?epoch={epoch}"),
+            &json!({ "admin": admin }),
+        )
+        .map(|e| e.epoch)
+    }
+
+    /// Admin: what came before `seq` is in the snapshot after it, and is deleted once everyone has read past it.
     ///
     /// # Errors
     ///
     /// [`ShareError`] when the relay refuses or cannot be reached.
-    pub fn remove(&self, device: DeviceId) -> Result<u64, ShareError> {
+    pub fn prune(&self, seq: u64) -> Result<(), ShareError> {
+        self.post::<Value>("prune", &json!({ "before": seq }))
+            .map(|_| ())
+    }
+
+    /// Admin: removes another device, if the membership is still that of `epoch`. Its token stops working. Returns the
+    /// new epoch.
+    ///
+    /// # Errors
+    ///
+    /// [`ShareError`] when the relay refuses or cannot be reached.
+    pub fn remove(&self, device: DeviceId, epoch: u64) -> Result<u64, ShareError> {
         let res = self
             .agent
-            .delete(self.url(&format!("devices/{device}")))
+            .delete(self.url(&format!("devices/{device}?epoch={epoch}")))
             .header("authorization", self.bearer())
             .call();
         read::<Epoch>(res).map(|e| e.epoch)

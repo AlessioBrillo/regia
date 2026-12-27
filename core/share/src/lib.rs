@@ -12,7 +12,7 @@ mod keys;
 pub mod recovery;
 mod wire;
 
-pub use client::{Pending, Pulled, Relay, Sealed};
+pub use client::{Active, Pending, Pulled, Relay, Sealed};
 pub use invite::{Invite, JoinRequest, random_secret, secret_hash, verification_code};
 pub use keys::DeviceKeys;
 pub use wire::{

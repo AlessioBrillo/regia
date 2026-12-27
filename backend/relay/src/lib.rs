@@ -21,7 +21,7 @@ use axum::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use regia_domain::{CircleId, DeviceId};
-use regia_share::{JoinRequest, Pending, Pulled, Sealed, random_secret, secret_hash};
+use regia_share::{Active, JoinRequest, Pending, Pulled, Sealed, random_secret, secret_hash};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -46,6 +46,10 @@ const INVITE_SECONDS: i64 = 48 * 3600;
 const MAX_PENDING: u32 = 5;
 /// Approved devices of a circle (the trial bound of ADR-004).
 const MAX_DEVICES: u32 = 5;
+/// Devices that manage a circle.
+const MAX_ADMINS: u32 = 2;
+/// How long operations wait for a device that does not come back, once a snapshot replaces them.
+const WAIT_DAYS: i64 = 60;
 
 struct Inner {
     db: Mutex<Connection>,
@@ -97,14 +101,22 @@ pub fn app(db: &Path, create_key: &str) -> rusqlite::Result<Router> {
              sender TEXT NOT NULL, blob BLOB NOT NULL);
          CREATE INDEX IF NOT EXISTS op_circle ON op (circle, seq);",
     )?;
-    // A database made before `seen` existed: its circles count as used today.
-    let dated: bool = db.query_row(
-        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('circle') WHERE name = 'seen')",
-        [],
-        |r| r.get(0),
-    )?;
-    if !dated {
-        db.execute_batch("ALTER TABLE circle ADD COLUMN seen INTEGER NOT NULL DEFAULT 0")?;
+    // What a database made by an earlier version lacks. Without `seen`, its circles count as used today.
+    for (table, column, kind) in [
+        ("circle", "seen", "INTEGER NOT NULL DEFAULT 0"),
+        ("circle", "changed_by", "TEXT"),
+        ("circle", "keep_from", "INTEGER NOT NULL DEFAULT 0"),
+        ("circle", "keep_day", "INTEGER NOT NULL DEFAULT 0"),
+        ("device", "cursor", "INTEGER NOT NULL DEFAULT 0"),
+    ] {
+        let there: bool = db.query_row(
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+            [table, column],
+            |r| r.get(0),
+        )?;
+        if !there {
+            db.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"))?;
+        }
     }
     db.execute("UPDATE circle SET seen = ?1 WHERE seen = 0", [today()])?;
     let state = Arc::new(Inner {
@@ -130,6 +142,8 @@ pub fn app(db: &Path, create_key: &str) -> rusqlite::Result<Router> {
             post(activate),
         )
         .route("/v1/circles/{circle}/devices/{device}", delete(remove))
+        .route("/v1/circles/{circle}/devices/{device}/admin", post(manage))
+        .route("/v1/circles/{circle}/prune", post(prune))
         .route("/v1/circles/{circle}/ops", get(pull).post(push))
         .layer(DefaultBodyLimit::max(MAX_BODY))
         .layer(middleware::from_fn_with_state(state.clone(), limit))
@@ -217,6 +231,14 @@ fn daily(db: &Connection, path: &Path, today: i64) -> Result<(), Box<dyn std::er
         .collect::<Result<_, _>>()?;
     for id in unused {
         erase(db, &id)?;
+    }
+    // A phone nobody opens any more must not keep the old operations for ever.
+    let circles: Vec<String> = db
+        .prepare("SELECT id FROM circle")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in circles {
+        sweep(db, &id)?;
     }
     Ok(())
 }
@@ -322,9 +344,10 @@ fn member(db: &Connection, circle: CircleId, headers: &HeaderMap) -> Result<Call
     })
 }
 
-fn admin(db: &Connection, circle: CircleId, headers: &HeaderMap) -> Result<(), StatusCode> {
-    if member(db, circle, headers)?.admin {
-        Ok(())
+fn admin(db: &Connection, circle: CircleId, headers: &HeaderMap) -> Result<Caller, StatusCode> {
+    let caller = member(db, circle, headers)?;
+    if caller.admin {
+        Ok(caller)
     } else {
         Err(StatusCode::FORBIDDEN)
     }
@@ -340,10 +363,25 @@ fn epoch(db: &Connection, circle: CircleId) -> Result<u64, StatusCode> {
     .map(i64::cast_unsigned)
 }
 
-fn bump(db: &Connection, circle: CircleId) -> Result<u64, StatusCode> {
+/// The epoch a change of membership was decided on.
+#[derive(Deserialize)]
+struct At {
+    epoch: u64,
+}
+
+/// Refuses a change decided on a membership that has moved since: another admin was faster.
+fn still(db: &Connection, circle: CircleId, at: &At) -> Result<(), StatusCode> {
+    if epoch(db, circle)? == at.epoch {
+        Ok(())
+    } else {
+        Err(StatusCode::CONFLICT)
+    }
+}
+
+fn bump(db: &Connection, circle: CircleId, by: &Caller) -> Result<u64, StatusCode> {
     db.execute(
-        "UPDATE circle SET epoch = epoch + 1 WHERE id = ?1",
-        [circle.to_string()],
+        "UPDATE circle SET epoch = epoch + 1, changed_by = ?2 WHERE id = ?1",
+        params![circle.to_string(), by.device.to_string()],
     )
     .map_err(internal)?;
     epoch(db, circle)
@@ -512,19 +550,26 @@ async fn devices(
     State(s): State<Shared>,
     UrlPath(circle): UrlPath<CircleId>,
     headers: HeaderMap,
-) -> Result<Json<Vec<DeviceId>>, StatusCode> {
+) -> Result<Json<Vec<Active>>, StatusCode> {
     let db = s.db();
     admin(&db, circle, &headers)?;
     let mut statement = db
-        .prepare("SELECT id FROM device WHERE circle = ?1 AND active = 1")
+        .prepare("SELECT id, admin FROM device WHERE circle = ?1 AND active = 1")
         .map_err(internal)?;
     let rows = statement
-        .query_map([circle.to_string()], |r| r.get::<_, String>(0))
+        .query_map([circle.to_string()], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?))
+        })
         .map_err(internal)?
         .collect::<Result<Vec<_>, _>>()
         .map_err(internal)?;
     rows.iter()
-        .map(|id| id.parse().map_err(internal))
+        .map(|(id, admin)| {
+            Ok(Active {
+                device: id.parse().map_err(internal)?,
+                admin: *admin,
+            })
+        })
         .collect::<Result<_, _>>()
         .map(Json)
 }
@@ -532,10 +577,12 @@ async fn devices(
 async fn activate(
     State(s): State<Shared>,
     UrlPath((circle, device)): UrlPath<(CircleId, DeviceId)>,
+    Query(at): Query<At>,
     headers: HeaderMap,
 ) -> Reply {
     let db = s.db();
-    admin(&db, circle, &headers)?;
+    let caller = admin(&db, circle, &headers)?;
+    still(&db, circle, &at)?;
     if count(&db, circle, true)? >= MAX_DEVICES {
         return Err(StatusCode::TOO_MANY_REQUESTS);
     }
@@ -548,27 +595,111 @@ async fn activate(
     if changed == 0 {
         return Err(StatusCode::NOT_FOUND);
     }
-    Ok(Json(json!({ "epoch": bump(&db, circle)? })))
+    Ok(Json(json!({ "epoch": bump(&db, circle, &caller)? })))
 }
 
 async fn remove(
     State(s): State<Shared>,
     UrlPath((circle, device)): UrlPath<(CircleId, DeviceId)>,
+    Query(at): Query<At>,
     headers: HeaderMap,
 ) -> Reply {
     let db = s.db();
-    admin(&db, circle, &headers)?;
-    // The admin's own device cannot be removed: the circle would have no one to manage it.
+    let caller = admin(&db, circle, &headers)?;
+    still(&db, circle, &at)?;
+    // Nobody removes the device they do it from: the circle always keeps someone who manages it.
     let changed = db
         .execute(
-            "DELETE FROM device WHERE circle = ?1 AND id = ?2 AND admin = 0",
-            params![circle.to_string(), device.to_string()],
+            "DELETE FROM device WHERE circle = ?1 AND id = ?2 AND id <> ?3",
+            params![
+                circle.to_string(),
+                device.to_string(),
+                caller.device.to_string()
+            ],
         )
         .map_err(internal)?;
     if changed == 0 {
         return Err(StatusCode::NOT_FOUND);
     }
-    Ok(Json(json!({ "epoch": bump(&db, circle)? })))
+    Ok(Json(json!({ "epoch": bump(&db, circle, &caller)? })))
+}
+
+#[derive(Deserialize)]
+struct Manage {
+    admin: bool,
+}
+
+/// Admin: makes another approved device an admin, or takes it back.
+async fn manage(
+    State(s): State<Shared>,
+    UrlPath((circle, device)): UrlPath<(CircleId, DeviceId)>,
+    Query(at): Query<At>,
+    headers: HeaderMap,
+    Json(b): Json<Manage>,
+) -> Reply {
+    let db = s.db();
+    let caller = admin(&db, circle, &headers)?;
+    still(&db, circle, &at)?;
+    let admins: u32 = db
+        .query_row(
+            "SELECT COUNT(*) FROM device WHERE circle = ?1 AND admin = 1",
+            [circle.to_string()],
+            |r| r.get(0),
+        )
+        .map_err(internal)?;
+    if b.admin && admins >= MAX_ADMINS {
+        return Err(StatusCode::TOO_MANY_REQUESTS);
+    }
+    let changed = db
+        .execute(
+            "UPDATE device SET admin = ?4
+             WHERE circle = ?1 AND id = ?2 AND id <> ?3 AND active = 1 AND admin <> ?4",
+            params![
+                circle.to_string(),
+                device.to_string(),
+                caller.device.to_string(),
+                b.admin
+            ],
+        )
+        .map_err(internal)?;
+    if changed == 0 {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    Ok(Json(json!({ "epoch": bump(&db, circle, &caller)? })))
+}
+
+#[derive(Deserialize)]
+struct Prune {
+    before: u64,
+}
+
+/// Admin: a snapshot follows `before`, so what came earlier is no longer needed.
+async fn prune(
+    State(s): State<Shared>,
+    UrlPath(circle): UrlPath<CircleId>,
+    headers: HeaderMap,
+    Json(b): Json<Prune>,
+) -> Reply {
+    let db = s.db();
+    admin(&db, circle, &headers)?;
+    db.execute(
+        "UPDATE circle SET keep_from = ?2, keep_day = ?3 WHERE id = ?1 AND keep_from < ?2",
+        params![circle.to_string(), b.before.cast_signed(), today()],
+    )
+    .map_err(internal)?;
+    sweep(&db, &circle.to_string()).map_err(internal)?;
+    Ok(Json(json!({})))
+}
+
+/// Deletes the operations a snapshot replaced, once every approved device has read past them or has had time to.
+fn sweep(db: &Connection, circle: &str) -> rusqlite::Result<usize> {
+    db.execute(
+        "DELETE FROM op WHERE circle = ?1 AND seq < (
+             SELECT keep_from FROM circle WHERE id = ?1 AND (
+                 keep_day <= ?2 OR keep_from <= (
+                     SELECT MIN(cursor) FROM device WHERE circle = ?1 AND active = 1)))",
+        params![circle, today() - WAIT_DAYS],
+    )
 }
 
 #[derive(Deserialize)]
@@ -584,7 +715,28 @@ async fn pull(
     headers: HeaderMap,
 ) -> Result<Json<Pulled>, StatusCode> {
     let db = s.db();
-    member(&db, circle, &headers)?;
+    let caller = member(&db, circle, &headers)?;
+    // How far this device has read: a number the relay could count itself.
+    let moved = db
+        .execute(
+            "UPDATE device SET cursor = ?3 WHERE circle = ?1 AND id = ?2 AND cursor < ?3",
+            params![
+                circle.to_string(),
+                caller.device.to_string(),
+                q.after.cast_signed()
+            ],
+        )
+        .map_err(internal)?;
+    if moved > 0 {
+        sweep(&db, &circle.to_string()).map_err(internal)?;
+    }
+    let changed_by: Option<String> = db
+        .query_row(
+            "SELECT changed_by FROM circle WHERE id = ?1",
+            [circle.to_string()],
+            |r| r.get(0),
+        )
+        .map_err(internal)?;
     let mut statement = db
         .prepare(
             "SELECT seq, sender, blob FROM op WHERE circle = ?1 AND seq > ?2 ORDER BY seq LIMIT ?3",
@@ -617,6 +769,7 @@ async fn pull(
     Ok(Json(Pulled {
         epoch: epoch(&db, circle)?,
         ops,
+        changed_by: changed_by.and_then(|d| d.parse().ok()),
     }))
 }
 

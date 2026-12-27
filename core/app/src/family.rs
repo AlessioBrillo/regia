@@ -11,11 +11,11 @@ use regia_domain::{
     capture::reminder_due,
 };
 use regia_share::{
-    Body, Change, DeviceKeys, Invite, JoinRequest, Member, Op as SharedOp, PROTOCOL, Relay, Roster,
+    Active, Body, Change, DeviceKeys, Invite, JoinRequest, Member, Op as SharedOp, PROTOCOL, Relay, Roster,
     ShareError, ShareEvent, ShareEventKind, random_secret, secret_hash, verification_code,
 };
 use serde::{Deserialize, Serialize};
-use time::OffsetDateTime;
+use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::{
@@ -26,6 +26,10 @@ use crate::{
 const SYNC_LOCK: &str = ".sync-lock";
 /// Changes per operation, so that a snapshot stays well under the relay's request limit.
 const CHUNK: usize = 50;
+/// How often a manager publishes the whole state, so that the relay can forget the old operations.
+const REPUBLISH: Duration = Duration::days(30);
+/// How long a manager waits for the other to publish a change of membership before repairing it.
+const PATIENCE: Duration = Duration::hours(1);
 /// Invites the admin still expects an answer to.
 const MAX_INVITES: usize = 5;
 
@@ -40,6 +44,8 @@ pub struct FamilyMember {
     pub name: String,
     /// Whether it is this phone.
     pub me: bool,
+    /// Whether it manages the family.
+    pub admin: bool,
 }
 
 /// The family as this phone knows it.
@@ -147,6 +153,7 @@ struct State {
     token: String,
     device: DeviceId,
     keys: String,
+    /// The key in the invite, or this phone's own: believed until a member list says who manages the family.
     admin_key: String,
     /// Pairing secrets of the invites not yet used (admin only).
     invites: Vec<String>,
@@ -157,6 +164,12 @@ struct State {
     sending: Option<Sending>,
     /// The admin changed the membership and has not sent roster and snapshot yet.
     publish_roster: bool,
+    /// When this phone last published the whole state.
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    published: Option<OffsetDateTime>,
+    /// Since when the relay's membership is not the one of the member list, changed by the other manager.
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    unsettled: Option<OffsetDateTime>,
     /// A newcomer's own items have not been queued yet.
     publish_existing: bool,
     removed: bool,
@@ -173,8 +186,50 @@ impl State {
         Relay::new(&self.relay, self.circle, &self.token).map_err(AppError::Family)
     }
 
+    /// The keys of who manages the family, as the last accepted member list says; before any, the one in the invite.
+    fn admins(&self) -> Vec<&str> {
+        let listed: Vec<&str> = self
+            .roster
+            .members
+            .iter()
+            .filter(|m| m.admin)
+            .map(|m| m.verifier.as_str())
+            .collect();
+        if listed.is_empty() {
+            vec![&self.admin_key]
+        } else {
+            listed
+        }
+    }
+
     fn is_admin(&self) -> bool {
-        self.keys().is_ok_and(|k| k.verifier() == self.admin_key)
+        self.keys()
+            .is_ok_and(|k| self.admins().contains(&k.verifier().as_str()))
+    }
+
+    /// The key a member list or a snapshot by `author` must be signed with, or None for who does not manage the family.
+    fn admin_key_of(&self, author: DeviceId) -> Option<String> {
+        let known = self.roster.members.iter().find(|m| m.device == author);
+        match known {
+            Some(m) => self
+                .admins()
+                .contains(&m.verifier.as_str())
+                .then(|| m.verifier.clone()),
+            // A phone that has just joined knows nobody yet.
+            None => self
+                .roster
+                .members
+                .is_empty()
+                .then(|| self.admin_key.clone()),
+        }
+    }
+
+    /// Writes the managers in the member list, which did not say them before there could be two.
+    fn name_admins(&mut self) {
+        let admins: Vec<String> = self.admins().into_iter().map(str::to_owned).collect();
+        for m in &mut self.roster.members {
+            m.admin = admins.contains(&m.verifier);
+        }
     }
 
     fn me(&self) -> Option<&Member> {
@@ -186,6 +241,16 @@ impl State {
         if let Some(s) = self.sending.take_if(|s| s.id == id) {
             self.outbox.drain(..s.count.min(self.outbox.len()));
         }
+    }
+
+    /// The device of another member, by id.
+    fn other(&self, device: &str) -> Result<DeviceId, AppError> {
+        self.roster
+            .members
+            .iter()
+            .find(|m| m.device.to_string() == device && m.device != self.device)
+            .map(|m| m.device)
+            .ok_or(AppError::NotFound)
     }
 
     fn name_of(&self, device: DeviceId) -> String {
@@ -223,6 +288,7 @@ impl App {
                     person: m.person.to_string(),
                     name: m.name.clone(),
                     me: m.device == state.device,
+                    admin: state.admins().contains(&m.verifier.as_str()),
                 })
                 .collect(),
             unsent: state.outbox.len(),
@@ -257,6 +323,7 @@ impl App {
             name,
             recipient: keys.recipient(),
             verifier: keys.verifier(),
+            admin: true,
         };
         let state = State {
             relay: relay_url.trim().to_owned(),
@@ -274,6 +341,8 @@ impl App {
             outbox: vec![],
             sending: None,
             publish_roster: false,
+            published: None,
+            unsettled: None,
             publish_existing: false,
             removed: false,
             last_sync: None,
@@ -344,6 +413,8 @@ impl App {
             outbox: vec![],
             sending: None,
             publish_roster: false,
+            published: None,
+            unsettled: None,
             publish_existing: true,
             removed: false,
             last_sync: None,
@@ -386,7 +457,7 @@ impl App {
         now: OffsetDateTime,
     ) -> Result<(), AppError> {
         let name = member_name(name)?;
-        let state = self.admin_state()?;
+        let state = self.latest(now)?;
         let relay = state.relay()?;
         let (request, used) = relay
             .pending()
@@ -413,10 +484,13 @@ impl App {
                 "name: it is already yours",
             )));
         }
+        let mut epoch = state.roster.version;
         if let Some(old) = &replaced {
-            relay.remove(old.device).map_err(AppError::Family)?;
+            epoch = relay.remove(old.device, epoch).map_err(AppError::Family)?;
         }
-        let epoch = relay.activate(request.device).map_err(AppError::Family)?;
+        let epoch = relay
+            .activate(request.device, epoch)
+            .map_err(AppError::Family)?;
         let member = Member {
             device: request.device,
             principal: request.principal,
@@ -424,8 +498,10 @@ impl App {
             name,
             recipient: request.recipient,
             verifier: request.verifier,
+            admin: false,
         };
         self.edit_state(|s| {
+            s.name_admins();
             s.invites.retain(|i| *i != used);
             s.roster
                 .members
@@ -445,17 +521,45 @@ impl App {
     ///
     /// [`AppError::NotFound`] or [`AppError::Family`].
     pub fn remove_member(&self, device: &str, now: OffsetDateTime) -> Result<(), AppError> {
-        let state = self.admin_state()?;
-        let id = state
-            .roster
-            .members
-            .iter()
-            .find(|m| m.device.to_string() == device && m.device != state.device)
-            .map(|m| m.device)
-            .ok_or(AppError::NotFound)?;
-        let epoch = state.relay()?.remove(id).map_err(AppError::Family)?;
+        let state = self.latest(now)?;
+        let id = state.other(device)?;
+        let epoch = state
+            .relay()?
+            .remove(id, state.roster.version)
+            .map_err(AppError::Family)?;
         self.edit_state(|s| {
+            s.name_admins();
             s.roster.members.retain(|m| m.device != id);
+            s.roster.version = epoch;
+            s.publish_roster = true;
+        })?;
+        let _ = self.sync(now);
+        Ok(())
+    }
+
+    /// Admin: lets another member manage the family too, or no longer. At most two do.
+    ///
+    /// # Errors
+    ///
+    /// [`AppError::NotFound`], or [`AppError::Family`]: this phone does not manage the family, two already do, or the
+    /// other manager changed something meanwhile.
+    pub fn manage_member(
+        &self,
+        device: &str,
+        admin: bool,
+        now: OffsetDateTime,
+    ) -> Result<(), AppError> {
+        let state = self.latest(now)?;
+        let id = state.other(device)?;
+        let epoch = state
+            .relay()?
+            .manage(id, admin, state.roster.version)
+            .map_err(AppError::Family)?;
+        self.edit_state(|s| {
+            s.name_admins();
+            for m in s.roster.members.iter_mut().filter(|m| m.device == id) {
+                m.admin = admin;
+            }
             s.roster.version = epoch;
             s.publish_roster = true;
         })?;
@@ -536,7 +640,7 @@ impl App {
         }
         // One sync at a time, across the app and its background task; no transaction is open on the network.
         let _lock = lock(&self.dir.join(SYNC_LOCK))?;
-        match self.exchange(&mut report) {
+        match self.exchange(&mut report, now) {
             Ok(()) => self.edit_state(|s| s.last_sync = Some(now))?,
             Err(AppError::Family(ShareError::NotApproved)) => report.waiting = true,
             Err(AppError::Family(ShareError::Removed)) => {
@@ -551,16 +655,16 @@ impl App {
         Ok(report)
     }
 
-    fn exchange(&self, report: &mut SyncReport) -> Result<(), AppError> {
-        let epoch = self.pull(report)?;
-        if self.push(epoch)? {
+    fn exchange(&self, report: &mut SyncReport, now: OffsetDateTime) -> Result<(), AppError> {
+        let membership = self.pull(report)?;
+        if self.push(membership, now)? {
             self.pull(report)?;
         }
         Ok(())
     }
 
-    /// Applies every operation after the cursor. Returns the relay's membership epoch.
-    fn pull(&self, report: &mut SyncReport) -> Result<u64, AppError> {
+    /// Applies every operation after the cursor. Returns the relay's membership epoch and who changed it last.
+    fn pull(&self, report: &mut SyncReport) -> Result<(u64, Option<DeviceId>), AppError> {
         loop {
             let state = self.current()?;
             let page = state
@@ -568,7 +672,7 @@ impl App {
                 .pull(state.cursor)
                 .map_err(AppError::Family)?;
             if page.ops.is_empty() {
-                return Ok(page.epoch);
+                return Ok((page.epoch, page.changed_by));
             }
             let keys = state.keys()?;
             let tx = self.store.write()?;
@@ -584,11 +688,10 @@ impl App {
                         };
                         match body {
                             Some(Body::Roster(_) | Body::Snapshot { .. }) => {
-                                Some(state.admin_key.clone())
+                                state.admin_key_of(author)
                             }
                             Some(Body::Changes { .. }) => member(),
-                            // A phone that has just joined knows only the admin.
-                            None => member().or_else(|| Some(state.admin_key.clone())),
+                            None => member().or_else(|| state.admin_key_of(author)),
                         }
                     })
                 });
@@ -615,7 +718,19 @@ impl App {
                         continue;
                     }
                     Body::Changes { changes } => (changes, false),
-                    Body::Snapshot { changes } => (changes, true),
+                    Body::Snapshot { changes, gone } => {
+                        for id in gone {
+                            // Only what was shared: never a personal note, whatever id is named.
+                            if let Some(t) = tx.task(id)?
+                                && is_shared(&t, tx.spesa()?)
+                                && t.header.circle == state.circle
+                            {
+                                tx.forget(&t)?;
+                            }
+                            tx.set_gone(id)?;
+                        }
+                        (changes, true)
+                    }
                 };
                 let from = Origin {
                     author: op.author,
@@ -633,7 +748,7 @@ impl App {
             }
             // A relay that repeats itself must not keep the phone busy forever.
             if state.cursor == before {
-                return Ok(page.epoch);
+                return Ok((page.epoch, page.changed_by));
             }
         }
     }
@@ -656,8 +771,8 @@ impl App {
         let id = task.header.id;
         let before = tx.task(id)?;
         let rev = tx.rev(id)?;
-        // The log is newer than a snapshot; a copy left over from before this phone came back is not.
-        if snapshot && rev.is_some() {
+        // A snapshot replaces the operations before it, for a phone that was away: only where it is newer.
+        if snapshot && rev.is_some_and(|(seen, _)| seen >= change.base) || tx.is_gone(id)? {
             return Ok(());
         }
         // Only what is shared can be changed by others: never a personal note, whatever id a change carries.
@@ -735,9 +850,13 @@ impl App {
     }
 
     /// Sends roster, snapshot and queued changes. Returns whether anything was sent.
-    fn push(&self, epoch: u64) -> Result<bool, AppError> {
+    fn push(
+        &self,
+        (epoch, by): (u64, Option<DeviceId>),
+        now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
         self.queue_existing()?;
-        self.reconcile(epoch)?;
+        self.reconcile(epoch, by, now)?;
         let state = self.current()?;
         // Sealing needs the membership the relay enforces; if the admin has not published it yet, wait.
         if state.me().is_none() || state.roster.version != epoch {
@@ -758,14 +877,29 @@ impl App {
                 .map_err(AppError::Family)
         };
         let mut sent = false;
-        if state.publish_roster {
-            seal_and_push(Uuid::now_v7(), Body::Roster(state.roster.clone()))?;
-            let snapshot = snapshot(&self.store.read()?, &state)?;
+        let old = state.published.is_some_and(|at| now - at > REPUBLISH);
+        if state.publish_roster || state.is_admin() && old {
+            let first = seal_and_push(Uuid::now_v7(), Body::Roster(state.roster.clone()))?;
+            let (snapshot, gone) = {
+                let tx = self.store.read()?;
+                (snapshot(&tx, &state)?, tx.gone()?)
+            };
+            for ids in gone.chunks(CHUNK * CHUNK) {
+                let gone = ids.to_vec();
+                let changes = vec![];
+                seal_and_push(Uuid::now_v7(), Body::Snapshot { changes, gone })?;
+            }
             for chunk in snapshot.chunks(CHUNK) {
                 let changes = chunk.to_vec();
-                seal_and_push(Uuid::now_v7(), Body::Snapshot { changes })?;
+                let gone = vec![];
+                seal_and_push(Uuid::now_v7(), Body::Snapshot { changes, gone })?;
             }
-            self.edit_state(|s| s.publish_roster = s.roster.version != epoch)?;
+            // Everything before is in what was just sent. If this is lost, the next publication says it again.
+            let _ = relay.prune(first);
+            self.edit_state(|s| {
+                s.publish_roster = s.roster.version != epoch;
+                s.published = Some(now);
+            })?;
             sent = true;
         }
         while let Some((id, changes)) = self.next_to_send()? {
@@ -800,22 +934,49 @@ impl App {
     }
 
     /// The relay did something whose answer the admin never got: the member list is brought back in line with it.
-    /// A device approved but unknown here is removed, and joins again with a new invite.
-    fn reconcile(&self, epoch: u64) -> Result<(), AppError> {
+    /// A device approved but unknown here is removed, and joins again with a new invite. A change by the other manager
+    /// is theirs to publish: this phone steps in only when it does not come.
+    fn reconcile(
+        &self,
+        epoch: u64,
+        by: Option<DeviceId>,
+        now: OffsetDateTime,
+    ) -> Result<(), AppError> {
         let state = self.current()?;
-        if !state.is_admin() || state.roster.version == epoch {
+        if !state.is_admin() {
+            return Ok(());
+        }
+        if state.roster.version == epoch {
+            if state.unsettled.is_some() {
+                self.edit_state(|s| s.unsettled = None)?;
+            }
+            return Ok(());
+        }
+        let theirs = by.is_some_and(|d| {
+            d != state.device && state.roster.members.iter().any(|m| m.device == d && m.admin)
+        });
+        if theirs && state.unsettled.is_none_or(|since| now - since < PATIENCE) {
+            if state.unsettled.is_none() {
+                self.edit_state(|s| s.unsettled = Some(now))?;
+            }
             return Ok(());
         }
         let relay = state.relay()?;
         let active = relay.devices().map_err(AppError::Family)?;
         let mut version = epoch;
-        for device in &active {
+        for Active { device, .. } in &active {
             if !state.roster.members.iter().any(|m| m.device == *device) {
-                version = relay.remove(*device).map_err(AppError::Family)?;
+                version = relay.remove(*device, version).map_err(AppError::Family)?;
             }
         }
         self.edit_state(|s| {
-            s.roster.members.retain(|m| active.contains(&m.device));
+            s.unsettled = None;
+            s.roster
+                .members
+                .retain(|m| active.iter().any(|a| a.device == m.device));
+            for m in &mut s.roster.members {
+                m.admin = active.iter().any(|a| a.device == m.device && a.admin);
+            }
             s.roster.version = version;
             s.publish_roster = true;
         })
@@ -909,6 +1070,13 @@ impl App {
         change(&mut state);
         tx.set_meta(FAMILY, &state)?;
         tx.commit()
+    }
+
+    /// The family after a sync, for a change of membership: it must be decided on the latest one.
+    fn latest(&self, now: OffsetDateTime) -> Result<State, AppError> {
+        self.admin_state()?;
+        self.sync(now)?;
+        self.admin_state()
     }
 
     fn admin_state(&self) -> Result<State, AppError> {
