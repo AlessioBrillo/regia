@@ -56,9 +56,9 @@ fn main() {
         let t = Instant::now();
         app.list().unwrap();
         app.suggestions(now).unwrap();
-        let list = t.elapsed().as_secs_f64() * 1000.0;
+        let shop = t.elapsed().as_secs_f64() * 1000.0;
         println!(
-            "{size:5} | {} | {} | {notes:6.1} | {list:6.1}",
+            "{size:5} | {} | {} | {notes:6.1} | {shop:6.1}",
             last(&capture),
             last(&complete)
         );

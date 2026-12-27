@@ -123,7 +123,7 @@ fn child_that_writes_until_killed() {
         return;
     };
     let app = App::open(Path::new(&d)).unwrap();
-    for i in 0.. {
+    for i in 0..u32::MAX {
         let id = app.capture(&format!("Nota {i}"), now()).unwrap().note.id;
         app.complete(&id, now()).unwrap();
         println!("done {i}");

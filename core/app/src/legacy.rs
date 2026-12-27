@@ -28,7 +28,7 @@ const FILES: [&str; 5] = [
     "backup.json",
 ];
 const ASIDE: &str = "legacy";
-const KEPT: Duration = Duration::from_secs(30 * 24 * 3600);
+const KEPT: Duration = Duration::from_hours(30 * 24);
 
 /// Moves the old files in, if this is the first opening since the update, and clears what is no longer needed.
 pub(crate) fn move_in(dir: &Path) -> Result<(), AppError> {

@@ -575,6 +575,7 @@ mod tests {
 
     /// One test: the store is process-global, so parallel tests would share it.
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn the_json_call_drives_capture_confirmation_and_reminders() {
         let dir = std::env::temp_dir().join(format!("regia-mobile-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
