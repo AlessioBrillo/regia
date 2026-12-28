@@ -7,6 +7,12 @@ variables:
   - &rust_image rust:1.98.1
 
 steps:
+  # First, on the checkout alone: build outputs hold crypto test vectors that read as private keys.
+  - name: secrets
+    image: ghcr.io/gitleaks/gitleaks:v8.30.1
+    commands:
+      - gitleaks dir . --no-banner --redact
+
   - name: rust
     image: *rust_image
     environment:
@@ -26,11 +32,17 @@ steps:
       - cargo doc --workspace --no-deps --locked
       # The demo slice lives behind `synthetic`: check its docs too.
       - cargo doc --workspace --features regia-domain/synthetic --no-deps --locked
+      # The core and the relay the Dart contract test runs against (`mobile` step).
+      - cargo build -p regia-mobile -p regia-relay --locked
 
-  # MVP-1 Flutter client (ADR-012 trial). The tests use a fake core: the native library is covered by the rust step.
+  # MVP-1 Flutter client (ADR-012 trial). The widget tests use a fake core; the contract test uses the real one.
   - name: mobile
     image: ghcr.io/cirruslabs/flutter:3.44.0
+    environment:
+      REGIA_HOST_BUILD: ../../target/debug
     commands:
+      # Without the builds the contract test would skip itself and the step would pass on nothing.
+      - test -f target/debug/libregia_mobile.so && test -x target/debug/regia-relay
       - cd apps/mobile
       - flutter pub get --enforce-lockfile
       - dart format --output=none --set-exit-if-changed lib test
@@ -47,14 +59,38 @@ steps:
       - curl -fsSL https://github.com/EmbarkStudios/cargo-deny/releases/download/0.20.2/cargo-deny-0.20.2-x86_64-unknown-linux-musl.tar.gz | tar -xz --strip-components=1 -C /usr/local/bin
       - cargo deny --locked check
 
-  - name: secrets
-    image: ghcr.io/gitleaks/gitleaks:v8.30.1
-    commands:
-      - gitleaks dir . --no-banner --redact
-
   - name: docs
     image: node:24
     commands:
       - npx --yes markdownlint-cli2@0.24.0 "**/*.md" "#docs/vision" "#target" "#node_modules"
       - curl -fsSL https://github.com/crate-ci/typos/releases/download/v1.52.0/typos-v1.52.0-x86_64-unknown-linux-musl.tar.gz | tar -xz -C /usr/local/bin ./typos
       - typos
+
+  # Last: what they leave behind must not reach the scans above.
+  # The native libraries the APK carries, for both ABIs.
+  - name: android-core
+    image: *rust_image
+    environment:
+      CARGO_HOME: /cargo-home
+      CARGO_TERM_COLOR: never
+      CARGO_BUILD_JOBS: "2"
+      NDK_HOME: /ndk
+      PROFILE: release
+    volumes:
+      - ci-cargo:/cargo-home
+      - ci-ndk:/ndk
+    commands:
+      - sh apps/mobile/scripts/rust-android-in-container.sh
+
+  # The release build, shrinker included: what only fails there (Kotlin, R8 keep rules) fails the gate.
+  - name: apk
+    image: ghcr.io/cirruslabs/flutter:3.44.0
+    volumes:
+      - ci-gradle:/root/.gradle
+      - ci-pub-cache:/root/.pub-cache
+      # The NDK and CMake Gradle downloads; named after the image, whose SDK fills the volume the first time.
+      - ci-flutter-sdk-3-44:/opt/android-sdk-linux
+    commands:
+      - sh apps/mobile/scripts/fetch-ocr.sh
+      - cd apps/mobile
+      - flutter build apk --release --target-platform android-arm64,android-x64
