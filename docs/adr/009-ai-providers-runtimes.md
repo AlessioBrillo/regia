@@ -36,6 +36,10 @@ Chat messages, 2026-12-24 ([rules and results](../experiments/ai-01/rules-messag
 kept aside with no confident wrong time. On a CPU `qwen2.5:3b` passes 1 of 40 with 25 wrong times, and `qwen2.5:1.5b` gave 8
 in its first 12: small open models are out for this task with this prompt. The cloud candidates are not measured.
 
+Copying instead of counting, 2026-12-28 ([rules and results](../experiments/ai-01/rules-messages-v2.md)): the local models above
+were asked to compute dates. A new set and prompt ask a model only for the words that say when, and code computes the
+date. The rules alone pass 24 of 40 messages kept aside; no model has been run on it yet.
+
 ## Consequences
 
 To be filled when the decision is taken.
