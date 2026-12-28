@@ -304,6 +304,25 @@ phone has read the state that replaces them, or after 60 days.
 Then the trials HT-10, HT-11 and HT-13. No outside family before a review of the cryptography and of privacy. Not in this
 increment: iOS, PDF, email, other calendars, push services, accounts, payments, actions outside Regìa.
 
+## MVP-12 (2026-12-28): on the phone, for real
+
+MVP-11 is merged and its APK has never run on a device. The goal is the same flow, reliable on real phones: say, paste or
+photograph something; it becomes an appointment, a reminder or something to buy; the family sees what concerns it; a
+question is answered with the notes. Owner decisions of the same day ([plan](superpowers/specs/2026-12-28-mvp12-design.md)):
+
+1. The gate builds the release APK and runs the Dart client against the real core.
+2. Trial on an emulator, upgrade included, then on the owner's phone (HT-10).
+3. The core returns one complete proposal for a note; dates keep their time zone.
+4. Family keys sealed with a key in the Android Keystore; a local error log without content; closed experiments archived.
+5. Capture without opening the app first: widget, quick settings tile, on-device speech only.
+6. The phone calendar, read only, never stored and never shared.
+7. A daily encrypted backup in a folder the person chooses.
+8. The relay hardened and online on an EU server; family sync stays at 15 minutes until a trial says otherwise.
+9. A cloud model measured on `messages-v2`; built only if it passes, behind a separate proxy. It reads a text only after
+   a privacy review, because the owner's messages are family logistics (MVP-9).
+
+Then 14 days of use (HT-10, HT-11, HT-13) without new features.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced
