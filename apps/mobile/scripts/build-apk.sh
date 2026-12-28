@@ -8,6 +8,7 @@ set -eu
 export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/../../.."
 HOST="$(pwd -W 2>/dev/null || pwd)"
+sh apps/mobile/scripts/fetch-ocr.sh
 sh apps/mobile/scripts/build-rust-android.sh --release
 # The release key (scripts/make-keystore.sh) is mounted read-only. Without it the APK is debug-signed.
 SIGN_DIR="${REGIA_SIGNING_DIR:-$HOME/.regia-signing}"

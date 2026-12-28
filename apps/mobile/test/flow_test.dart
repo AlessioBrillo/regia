@@ -213,6 +213,11 @@ class FakeCore {
         original[r['id'] as String] = note['text'] as String;
         note['text'] = r['text'];
         ok = note;
+      case 'gist':
+        final lines = (r['lines'] as List).cast<List<dynamic>>();
+        ok = lines.any((l) => '${l[0]}'.contains('alle'))
+            ? 'Riunione domani alle 10'
+            : null;
       case 'ask':
         ok = {
           'found': [

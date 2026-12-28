@@ -46,3 +46,7 @@ app.*.map.json
 
 # Built by scripts/build-rust-android.sh, never committed.
 /android/app/src/main/jniLibs/
+
+# Fetched by scripts/fetch-ocr.sh, checked against its SHA-256.
+/android/app/libs/
+/android/app/src/main/assets/ita.traineddata
