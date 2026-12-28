@@ -62,7 +62,10 @@ mod tests {
             ("Istituto Comprensivo Alba", 34),
             ("Uscita didattica al museo", 58),
             ("giovedì 18 dicembre alle ore 8:15", 42),
-            ("Ritrovo davanti alla scuola. Portare il pranzo al sacco.", 32),
+            (
+                "Ritrovo davanti alla scuola. Portare il pranzo al sacco.",
+                32,
+            ),
             ("—", 90),
         ];
         assert_eq!(
@@ -73,7 +76,11 @@ mod tests {
 
     #[test]
     fn a_long_title_keeps_both_lines_and_a_title_with_the_date_is_not_repeated() {
-        let page = [("Festa di fine anno", 60), ("della scuola", 55), ("sabato 20 dicembre", 40)];
+        let page = [
+            ("Festa di fine anno", 60),
+            ("della scuola", 55),
+            ("sabato 20 dicembre", 40),
+        ];
         assert_eq!(
             read(&page).unwrap(),
             "Festa di fine anno della scuola, sabato 20 dicembre"

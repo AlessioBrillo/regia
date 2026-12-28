@@ -103,7 +103,9 @@ class _HomePageState extends State<HomePage>
     if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
     if (lines.isEmpty) {
-      return _say('Non ho letto parole: riprova con più luce e il foglio dritto.');
+      return _say(
+        'Non ho letto parole: riprova con più luce e il foglio dritto.',
+      );
     }
     final all = lines.map((l) => l.text).join('\n');
     final gist = await _guard(() => _regia.gist(lines));
