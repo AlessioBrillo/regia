@@ -91,10 +91,10 @@ What the relay operator can read on the family circle path, and nothing else:
 
 | Visible to the relay | Not visible |
 |---|---|
-| Circle id, device ids, which device sent which operation, order and time of operations, ciphertext sizes, number of recipients, client IP address, the last day the circle was used; for a join not yet approved, its public keys and a random principal id | Item and note text, due dates, who a reminder is for, member names, keys, pairing secret |
+| Circle id, device ids, which device sent which operation, order and time of operations, ciphertext sizes, number of recipients, client IP address, the last day the circle was used, how far each device has read, which devices manage the circle and which changed it last; for a join not yet approved, its public keys and a random principal id | Item and note text, due dates, who a reminder is for, member names, keys, pairing secret |
 
 A hostile relay can delay, drop or reorder operations (**accepted residual risk**). It cannot forge or alter one
-(device signatures), read one (`age`), or add a recipient: the member list is signed by the admin, and a join request
+(device signatures), read one (`age`), or add a recipient: the member list is signed by a manager the last list names, and a join request
 is authenticated with a secret that travels in the invite code, never through the relay. A replayed operation is
 ignored by its id. Each device has its own request allowance and strangers share another, so a flood stops only who
 makes it (a flood of strangers can still delay a join). Who manages the circle can delete it, and a circle unused for

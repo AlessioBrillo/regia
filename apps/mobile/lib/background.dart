@@ -46,11 +46,18 @@ Future<String?> backgroundSync(
   return news;
 }
 
-/// Schedules every reminder again from the core.
+/// Schedules every reminder again from the core, and empties the bin of what has been there for 30 days.
 Future<void> planReminders(
   Regia regia,
   Future<void> Function(List<Note>, [Nudge?]) schedule,
-) => schedule(regia.reminders(), nudgeFor(regia.nextSuggestion()));
+) {
+  try {
+    regia.emptyBin();
+  } on RegiaError {
+    // Tried again within the hour; the reminders matter more.
+  }
+  return schedule(regia.reminders(), nudgeFor(regia.nextSuggestion()));
+}
 
 /// "Sei vicino a «Coop»: in lista latte, pane e uova." Null for an empty list: nothing to say.
 String? nearbyText(String place, List<Note> items) {

@@ -11,8 +11,8 @@ use regia_domain::{
     capture::reminder_due,
 };
 use regia_share::{
-    Active, Body, Change, DeviceKeys, Invite, JoinRequest, Member, Op as SharedOp, PROTOCOL, Relay, Roster,
-    ShareError, ShareEvent, ShareEventKind, random_secret, secret_hash, verification_code,
+    Active, Body, Change, DeviceKeys, Invite, JoinRequest, Member, Op as SharedOp, PROTOCOL, Relay,
+    Roster, ShareError, ShareEvent, ShareEventKind, random_secret, secret_hash, verification_code,
 };
 use serde::{Deserialize, Serialize};
 use time::{Duration, OffsetDateTime};
@@ -368,7 +368,8 @@ impl App {
             circle: state.circle,
             relay_secret,
             pairing_secret: pairing_secret.clone(),
-            admin: state.admin_key.clone(),
+            // Who invites is who the newcomer hears from first, whoever founded the family.
+            admin: state.keys()?.verifier(),
         }
         .encode();
         self.edit_state(|s| {
@@ -953,7 +954,12 @@ impl App {
             return Ok(());
         }
         let theirs = by.is_some_and(|d| {
-            d != state.device && state.roster.members.iter().any(|m| m.device == d && m.admin)
+            d != state.device
+                && state
+                    .roster
+                    .members
+                    .iter()
+                    .any(|m| m.device == d && m.admin)
         });
         if theirs && state.unsettled.is_none_or(|since| now - since < PATIENCE) {
             if state.unsettled.is_none() {

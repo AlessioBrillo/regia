@@ -297,6 +297,10 @@ Step 5, photos: Tesseract missed the threshold on photos as they are (10 of 20) 
 its light evened out (20 of 20 on other sheets, all simulated). A photo taken, chosen or shared is read on the phone; its
 title and the lines with a date go into the field, the whole text is one tap away.
 
+Step 7, a family that lasts: a second adult can manage it, so that a lost phone does not end it. A discarded note waits 30
+days in the bin; then its text is overwritten on every phone that had it. The relay deletes old operations once every
+phone has read the state that replaces them, or after 60 days.
+
 Then the trials HT-10, HT-11 and HT-13. No outside family before a review of the cryptography and of privacy. Not in this
 increment: iOS, PDF, email, other calendars, push services, accounts, payments, actions outside Regìa.
 

@@ -732,7 +732,11 @@ fn two_managers_at_once_undo_nothing_of_each_other() {
     assert!(papa.manage_member(&zios, true, later).is_err());
     let own = device(&papa, "Papa");
     assert!(papa.manage_member(&own, false, later).is_err());
-    assert!(raw_relay(&stored(&papa_dir)).remove(own.parse().unwrap(), 99).is_err());
+    assert!(
+        raw_relay(&stored(&papa_dir))
+            .remove(own.parse().unwrap(), 99)
+            .is_err()
+    );
     assert!(!url.is_empty());
 }
 
@@ -858,7 +862,10 @@ fn a_note_in_the_bin_for_a_month_is_gone_from_every_phone_for_good() {
     assert!(papa.bin(late).unwrap().is_empty());
     assert!(papa.reopen(&own, None, late).is_err());
     assert!(papa.ask("quetzal", late).unwrap().found.is_empty());
-    assert!(!papa.audit().unwrap().is_empty(), "the audit has no content");
+    assert!(
+        !papa.audit().unwrap().is_empty(),
+        "the audit has no content"
+    );
     // The words are not in the files either, unless in what is still to be sent, sealed.
     for d in [&papa_dir, &mamma_dir] {
         for file in ["regia.db", "regia.db-wal"] {

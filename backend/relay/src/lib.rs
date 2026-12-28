@@ -870,7 +870,7 @@ mod tests {
         let db = Connection::open(&path).unwrap();
         let now = today();
         db.execute(
-            "INSERT INTO circle VALUES ('left', 1, ?1), ('kept', 1, ?1 + 1)",
+            "INSERT INTO circle (id, epoch, seen) VALUES ('left', 1, ?1), ('kept', 1, ?1 + 1)",
             [now - UNUSED_DAYS - 1],
         )
         .unwrap();
@@ -909,6 +909,24 @@ mod tests {
             assert_eq!(ids(db, "SELECT circle FROM op"), ["kept"]);
         }
         assert!(restore(&path, &path).is_err(), "never over a database");
+
+        // Operations a snapshot replaced go when every device has read past them, or after 60 days.
+        db.execute_batch(
+            "INSERT INTO op (circle, sender, blob) VALUES ('kept', 'd', x'01'), ('kept', 'd', x'02');
+             UPDATE circle SET keep_from = (SELECT MAX(seq) FROM op) WHERE id = 'kept';
+             INSERT INTO device (circle, id, token_hash, admin, active, cursor)
+                 SELECT 'kept', 'here', 'a', 1, 1, MAX(seq) FROM op;
+             INSERT INTO device (circle, id, token_hash, admin, active, cursor) VALUES ('kept', 'away', 'b', 0, 1, 0);",
+        )
+        .unwrap();
+        let left = |keep_day: i64| {
+            db.execute("UPDATE circle SET keep_day = ?1", [keep_day])
+                .unwrap();
+            sweep(&db, "kept").unwrap();
+            ids(&db, "SELECT CAST(COUNT(*) AS TEXT) FROM op").remove(0)
+        };
+        assert_eq!(left(today() - WAIT_DAYS + 1), "3", "one has not read them");
+        assert_eq!(left(today() - WAIT_DAYS), "1");
 
         // What an interrupted restore left behind does not stop the next one.
         let back = dir.join("back.db");

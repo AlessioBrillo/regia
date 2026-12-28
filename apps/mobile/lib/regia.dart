@@ -160,19 +160,29 @@ class Note {
 }
 
 class Member {
-  Member(this.device, this.person, this.name, {required this.me});
+  Member(
+    this.device,
+    this.person,
+    this.name, {
+    required this.me,
+    this.admin = false,
+  });
 
   factory Member.fromJson(Map<String, dynamic> j) => Member(
     j['device'] as String,
     j['person'] as String,
     j['name'] as String,
     me: j['me'] as bool,
+    admin: j['admin'] as bool? ?? false,
   );
 
   final String device;
   final String person;
   final String name;
   final bool me;
+
+  /// Manages the family: invites and removes.
+  final bool admin;
 }
 
 /// The family circle as this phone knows it.
@@ -778,6 +788,12 @@ class Regia {
   /// The last notes done, newest first.
   List<Note> done() => _list(_send({'op': 'done'}));
 
+  /// The notes discarded in the last 30 days, newest first; [reopen] brings one back.
+  List<Note> bin() => _list(_send({'op': 'bin', 'now': _nowText}));
+
+  /// Deletes for good what was discarded more than 30 days ago.
+  void emptyBin() => _send({'op': 'empty_bin', 'now': _nowText});
+
   /// Null when this phone has no family.
   Family? family() {
     final j = _send({'op': 'family'}) as Map<String, dynamic>?;
@@ -810,6 +826,14 @@ class Regia {
 
   Future<void> removeMember(String device) =>
       _wait({'op': 'remove_member', 'device': device, 'now': _nowText});
+
+  /// Lets another member manage the family too, or no longer.
+  Future<void> manageMember(String device, {required bool admin}) => _wait({
+    'op': 'manage_member',
+    'device': device,
+    'admin': admin,
+    'now': _nowText,
+  });
 
   /// Deletes the family from its server; only who manages it can.
   Future<void> deleteFamily() => _wait({'op': 'delete_family'});
