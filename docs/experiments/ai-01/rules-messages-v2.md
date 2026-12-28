@@ -34,3 +34,15 @@ nothing is built (roadmap, MVP-11 step 6).
 
 One author wrote rules and messages. Several readings are a matter of taste ("il pacco si ritira fino a sabato alle 12");
 they are the same for everyone measured.
+
+## Results
+
+| Date | Reader | `tune` | `held` | Confident wrong times | `event` / `who` right on `held` |
+|---|---|---|---|---|---|
+| 2026-12-28 | rules of the app (`parts-2`, `norm-1 + msg-1 + recur-2`, `list-2`, `appt-1`) | 22/40 | 24/40 | 0 and 0 | 20 / 32 of 40 |
+
+On messages nobody wrote the rules for, the rules understand 24 of 40, not the 33 of `messages-v1`: they never say a wrong time
+for sure, but they miss a part, an item or the day more often than that set showed. A model has room to help.
+
+- **Mistral Small, EU:** not run. The account still answers `402 billing_no_api_budget_configured` (2026-12-27).
+- **Gemma 4 E2B:** not run. The desktop had under 1 GB of memory free, shared with other projects.
