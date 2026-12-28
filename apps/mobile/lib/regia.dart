@@ -532,10 +532,10 @@ typedef _FreeC = Void Function(Pointer<Utf8>);
 typedef _FreeDart = void Function(Pointer<Utf8>);
 
 /// One request to the Rust library bundled with the app, on the calling isolate.
-String _native(String request) {
+String _native(String request, String library) {
   final lib = Platform.isIOS
       ? DynamicLibrary.process()
-      : DynamicLibrary.open('libregia_mobile.so');
+      : DynamicLibrary.open(library);
   final call = lib.lookupFunction<_CallC, _CallC>('regia_call');
   final free = lib.lookupFunction<_FreeC, _FreeDart>('regia_free');
   final req = request.toNativeUtf8();
@@ -583,9 +583,14 @@ class Regia {
        _slowCall = slowCall ?? ((request) async => _call(request));
 
   /// The Rust library bundled with the app. Network requests run on their own isolate, so the screen stays live.
-  factory Regia.native() => Regia(
-    _native,
-    slowCall: (request) => Isolate.run(() => _native(request)),
+  /// The contract test loads the one built for the machine it runs on, from [library], with its own [clock].
+  factory Regia.native({
+    String library = 'libregia_mobile.so',
+    DateTime Function()? clock,
+  }) => Regia(
+    (request) => _native(request, library),
+    clock: clock,
+    slowCall: (request) => Isolate.run(() => _native(request, library)),
   );
 
   final String Function(String) _call;
