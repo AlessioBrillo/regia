@@ -35,7 +35,13 @@ decide se ADR-012 passa a `accepted (trial)` o si riapre.
    spesa. Conferma, cambia o scarta la data proposta.
 3. Prova una volta ciascuno: riavvio del telefono con un promemoria in attesa; app chiusa dal multitasking; modalità
    aereo; una nota senza data; una nota con solo il giorno ("domani").
-4. Ogni sera segna nella tabella qui sotto solo i numeri, mai il testo delle note.
+4. Per MVP-11, una volta ciascuno: un impegno «solo per me» con l'avviso un'ora prima; un avviso cambiato; dieci domande
+   alla lente, contando le risposte giuste; cinque fogli veri fotografati (dritto, storto, con poca luce), contando
+   quante volte titolo, data e ora sono giusti; una nota eliminata e ripristinata.
+5. L'aggiornamento: se avevi la 0.10, dopo l'installazione controlla che note, spesa e promemoria ci siano tutti.
+6. Velocità dell'archivio: `sh apps/mobile/scripts/bench-phone.sh` col telefono collegato (nessuna nota tua è letta).
+   Una modifica con 5000 note deve stare sotto 50 ms al p95 (ADR-002).
+7. Ogni sera segna nella tabella qui sotto solo i numeri, mai il testo delle note.
 
 ## Risultato da registrare
 
@@ -51,8 +57,7 @@ diverse (per esempio "giorno della settimana senza ora"), non si copia.
 - Il fuso è quello del telefono: un promemoria confermato è un istante preciso, quindi dopo un viaggio in un altro
   fuso scatta all'ora del fuso di partenza (WF-05).
 - `allowBackup` è spento di proposito: il backup è quello cifrato che salvi tu dal pulsante in alto (MVP-5b). Prova una volta il ripristino su un'installazione nuova prima di fidarti.
-- Una riga illeggibile nell'archivio blocca ogni scrittura (messaggio "Archivio danneggiato"): segnala e non
-  cancellare l'app.
+- Se compare "Archivio danneggiato", segnala e non cancellare l'app.
 
 ## Criteri di accettazione
 

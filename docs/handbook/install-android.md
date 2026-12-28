@@ -39,6 +39,15 @@ ha invitato: disinstallando perdi note e liste.
 - **Potrebbe servirti:** dopo almeno tre acquisti dello stesso articolo, Regìa ti propone di rimetterlo in lista
   quando di solito lo ricompri. È una proposta: decidi tu se aggiungerlo o no.
 
+- **Impegni:** «cena dai nonni sabato alle 20» diventa un impegno: è **solo tuo** finché non scegli «Tutta la famiglia» o
+  una persona. Regìa ti avvisa un'ora prima, e anche la sera prima se è prima delle 9; puoi cambiarlo. Li trovi nella
+  scheda **Agenda**.
+- **Domande:** la lente in alto. «Cosa ho giovedì?», «Quando ho chiamato l'idraulico?»: risponde con le tue note, e
+  scrive sopra come ha capito la domanda.
+- **Fogli:** la macchina fotografica nel campo di scrittura legge una circolare o un invito e ne prende titolo e data.
+  Tutto avviene sul telefono e la foto non viene conservata. Controlla sempre data e ora prima di inviare.
+- **Cestino:** una nota eliminata si può ripristinare per 30 giorni, poi il testo sparisce.
+
 ## Messaggi da WhatsApp e altre app
 
 - **Verso Regìa:** copia il messaggio e tocca **Incolla** nel campo di scrittura. Se l'altra app offre "Condividi",
@@ -50,8 +59,10 @@ ha invitato: disinstallando perdi note e liste.
 
 - **Entrare:** scheda "Famiglia" → "Entra con un invito", incolla il codice ricevuto, poi leggi le 8 cifre a chi
   gestisce la famiglia (di persona o al telefono).
-- **Cosa vedono gli altri:** la lista della spesa (anche gli acquisti passati) e i promemoria che assegni a qualcuno.
-  Le note restano solo tue.
+- **Cosa vedono gli altri:** la lista della spesa (anche gli acquisti passati), i promemoria che assegni a qualcuno e gli
+  impegni che non sono «Solo per me». Le note restano solo tue.
+- **Chi gestisce:** fai gestire la famiglia anche a un altro adulto di cui ti fidi. Se perdi il telefono, sarà quella
+  persona a farti rientrare.
 - **Quando arriva:** il telefono sincronizza da solo circa ogni 15 minuti, o più tardi se risparmia batteria. Per
   averla subito apri l'app o trascina la lista verso il basso: un promemoria che ti hanno assegnato suona solo dopo che
   il telefono lo ha ricevuto.

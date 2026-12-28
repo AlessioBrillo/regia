@@ -5,7 +5,7 @@
 | ID | HT-11 |
 | Area | MVP-9: prima prova con una persona diversa dall'owner |
 | Tempo massimo | owner: 30 min per tester (installazione e spiegazione); tester: 2 min al giorno per 14 giorni, 10 min di questionario |
-| Stato | pronta (Android) con l'APK firmato 0.10.2 (MVP-10) |
+| Stato | pronta (Android) dopo HT-10, con l'APK firmato di MVP-11 |
 | Issue | da aprire con template `Human task` |
 
 ## Perché serve una persona

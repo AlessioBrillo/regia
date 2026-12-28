@@ -24,7 +24,7 @@ quanto funziona, mai cosa scrivono.
 - APK di release firmato con la chiave dell'owner e [guida di installazione](../install-android.md)
 - Dati solo dei partecipanti; impegni di casa ammessi, anche visite, scuola e bollette (decisione del
   2026-12-24); niente referti o diagnosi, password, numeri di conto o di carta, documenti d'identità
-- Detto prima di entrare: cosa diventa visibile agli altri (spesa e promemoria assegnati), che cosa resta sul
+- Detto prima di entrare: cosa diventa visibile agli altri (spesa, promemoria assegnati e impegni non «solo per me»), che cosa resta sul
   telefono, che chi viene rimosso tiene ciò che ha già ricevuto
 
 ## Procedura
@@ -32,7 +32,8 @@ quanto funziona, mai cosa scrivono.
 1. L'owner crea la famiglia e manda un invito a ciascuno; confronta a voce il codice di 8 cifre prima di approvare.
 2. Ognuno usa l'app come vuole. Almeno una volta: un articolo aggiunto da uno e comprato da un altro, un
    promemoria assegnato, un momento senza rete.
-3. Al giorno 7 l'owner rimuove un partecipante consenziente e lo fa rientrare con un nuovo invito.
+   Anche un impegno di tutta la famiglia, poi spostato: tutti devono ricevere l'avviso alla nuova ora.
+3. Il primo giorno l'owner fa gestire la famiglia anche a un altro adulto. Al giorno 7 l'owner rimuove un partecipante consenziente e lo fa rientrare con un nuovo invito.
 4. Al giorno 14 il questionario; l'owner riporta le risposte senza nomi e chiude l'issue.
 
 ## Questionario (anonimo)
