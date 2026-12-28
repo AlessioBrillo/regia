@@ -10,6 +10,7 @@ use regia_spike_ai01::{llm, messages, messages2, r3::Ollama, r4::Mistral};
 use time::OffsetDateTime;
 
 /// What one message gave: right, a confident wrong time, and how many parts had the right `event` and `who`.
+#[allow(clippy::struct_excessive_bools)]
 struct Score {
     ok: bool,
     wrong: bool,

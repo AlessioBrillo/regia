@@ -59,3 +59,29 @@ fn a_models_answer_is_checked_against_the_message() {
         assert!(answer(&bad, input).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn a_model_copies_the_words_and_code_counts_the_days() {
+    use regia_spike_ai01::messages2::{answer, cases, wrong_time};
+    let cases = cases().unwrap();
+    assert_eq!(cases.len(), 80);
+    let now = cases[0].now().unwrap();
+    let text = "Cena da Anna sabato alle 8, porta il vino";
+    let read = |when: &str| {
+        let raw = format!(
+            r#"{{"parts":[{{"text":"{text}","when":"{when}","kind":"event","who":"Anna"}}]}}"#
+        );
+        answer(&raw, text, now)
+    };
+    let got = read("sabato alle 8").unwrap();
+    // "Cena", outside the words copied, says it is the evening.
+    assert_eq!(
+        (got[0].day.as_deref(), got[0].time.as_deref()),
+        (Some("2026-11-21"), Some("20:00"))
+    );
+    assert!(got[0].event && !wrong_time(&got, &got));
+    assert!(read("sabato alle 20").is_err(), "not in the message");
+    assert!(answer(r#"{"parts":[]}"#, text, now).is_err());
+    let dated = r#"{"parts":[{"text":"Cena","day":"2026-11-21","kind":"event"}]}"#;
+    assert!(answer(dated, text, now).is_err(), "it may not write a date");
+}

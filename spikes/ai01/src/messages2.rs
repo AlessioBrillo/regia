@@ -177,7 +177,7 @@ fn rules(text: &str, now: OffsetDateTime) -> Vec<Part> {
     let split = split_parts(text, &names, now);
     // One part: the app keeps the whole text.
     let whole = split.len() < 2;
-    let named = |n: Option<&(usize, String)>| n.map(|(i, _)| names[*i].clone());
+    let member = |n: Option<&(usize, String)>| n.map(|(i, _)| names[*i].clone());
     if split.is_empty() {
         return vec![Part::default()];
     }
@@ -188,7 +188,7 @@ fn rules(text: &str, now: OffsetDateTime) -> Vec<Part> {
             let due = due(t, now);
             Part {
                 event: appointment::propose(t, &due, now).is_some(),
-                who: named(p.assignee.as_ref()),
+                who: member(p.assignee.as_ref()),
                 items: propose_items(t).map(|i| i.items).unwrap_or_default(),
                 ..part(&due)
             }
@@ -217,15 +217,23 @@ pub fn answer(raw: &str, input: &str, now: OffsetDateTime) -> Result<Vec<Part>, 
             if !matches!(p.kind.as_str(), "event" | "task" | "shopping") {
                 return Err("unknown kind".to_owned());
             }
-            let due = match p.when.as_deref().map(|w| due(w, now)) {
-                None => Due::Nothing,
-                // "cena alle 8": what makes it the evening may be outside the words copied.
-                Some(Due::Ask { reason, day }) => match due(&p.text, now) {
-                    sure @ Due::At { .. } => sure,
-                    _ => Due::Ask { reason, day },
+            // "cena alle 8": what makes it the evening may be outside the words copied.
+            let due = match (p.when.as_deref().map(|w| due(w, now)), due(&p.text, now)) {
+                (None, _) => Due::Nothing,
+                (Some(Due::Ask { .. }), sure @ Due::At { .. }) | (Some(Due::Nothing), sure) => sure,
+                (
+                    Some(Due::At { at: words, .. }),
+                    Due::At {
+                        at,
+                        chosen,
+                        evidence,
+                    },
+                ) if at - words == time::Duration::hours(12) => Due::At {
+                    at,
+                    chosen,
+                    evidence,
                 },
-                Some(Due::Nothing) => due(&p.text, now),
-                Some(read) => read,
+                (Some(read), _) => read,
             };
             Ok(Part {
                 event: p.kind == "event",
