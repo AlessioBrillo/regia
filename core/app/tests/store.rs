@@ -117,17 +117,30 @@ fn an_unreadable_line_stops_the_move_and_every_file_stays() {
 }
 
 #[test]
-fn a_store_without_the_index_of_words_gets_it() {
-    let d = dir("words");
-    let app = App::open(&d).unwrap();
-    app.capture("Chiamare il veterinario", now()).unwrap();
-    drop(app);
-    let raw = Connection::open(d.join("regia.db")).unwrap();
-    raw.execute_batch("DROP TABLE words; PRAGMA user_version = 1;")
-        .unwrap();
-    drop(raw);
-    let app = App::open(&d).unwrap();
-    assert_eq!(app.ask("veterinario", now()).unwrap().found.len(), 1);
+fn a_store_of_an_earlier_version_gets_what_it_lacks() {
+    for (version, older) in [
+        (
+            1,
+            "DROP TABLE words; DROP TABLE gone; PRAGMA user_version = 1;",
+        ),
+        (2, "DROP TABLE gone; PRAGMA user_version = 2;"),
+    ] {
+        let d = dir(&format!("version-{version}"));
+        let app = App::open(&d).unwrap();
+        let id = app
+            .capture("Chiamare il veterinario", now())
+            .unwrap()
+            .note
+            .id;
+        drop(app);
+        let raw = Connection::open(d.join("regia.db")).unwrap();
+        raw.execute_batch(older).unwrap();
+        drop(raw);
+        let app = App::open(&d).unwrap();
+        assert_eq!(app.ask("veterinario", now()).unwrap().found.len(), 1);
+        app.cancel(&id, now()).unwrap();
+        assert_eq!(app.empty_bin(now() + Duration::days(31)).unwrap(), 1);
+    }
 }
 
 /// Run again by the test below as a process of its own: it writes until it is killed.

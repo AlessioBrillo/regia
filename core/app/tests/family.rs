@@ -5,7 +5,7 @@ mod common;
 
 use std::{
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -378,6 +378,11 @@ fn stored(dir: &std::path::Path) -> serde_json::Value {
     serde_json::from_str(&text).unwrap()
 }
 
+/// The membership epoch a phone knows.
+fn status_version(dir: &Path) -> u64 {
+    stored(dir)["roster"]["version"].as_u64().unwrap()
+}
+
 fn raw_relay(state: &serde_json::Value) -> Relay {
     Relay::new(
         state["relay"].as_str().unwrap(),
@@ -405,7 +410,7 @@ fn a_lost_answer_to_a_removal_does_not_block_the_family() {
         .device;
     // The relay did it, the admin's phone never learnt it.
     raw_relay(&stored(&papa_dir))
-        .remove(device.parse().unwrap())
+        .remove(device.parse().unwrap(), status_version(&papa_dir))
         .unwrap();
 
     papa.sync(now()).unwrap();
@@ -641,6 +646,240 @@ fn an_appointment_is_seen_by_whom_it_concerns_and_a_private_one_by_nobody() {
         seen(&papa),
         ["Cena dai nonni", "Dentista", "Visita zanzibar"]
     );
+}
+
+fn device(app: &App, name: &str) -> String {
+    let members = status(app).members;
+    members.into_iter().find(|m| m.name == name).unwrap().device
+}
+
+/// Papa manages, Mamma is made the second manager, Figlio only belongs.
+fn two_managers(name: &str) -> (String, [App; 3], [PathBuf; 3]) {
+    let (url, _) = relay(name);
+    let dirs = ["papa", "mamma", "figlio"].map(|who| dir(&format!("{name}-{who}")));
+    let [papa, mamma, figlio] = [0, 1, 2].map(|i| App::open(&dirs[i]).unwrap());
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    join(&papa, &figlio, "Figlio");
+    assert!(!status(&mamma).admin);
+    papa.manage_member(&device(&papa, "Mamma"), true, now())
+        .unwrap();
+    for app in [&mamma, &figlio] {
+        app.sync(now()).unwrap();
+        let admins = status(app).members.into_iter().filter(|m| m.admin);
+        assert_eq!(admins.count(), 2);
+    }
+    assert!(status(&mamma).admin && !status(&figlio).admin);
+    (url, [papa, mamma, figlio], dirs)
+}
+
+#[test]
+fn the_second_manager_replaces_the_phone_of_the_first() {
+    let (_, [papa, mamma, figlio], _) = two_managers("second");
+    add(&papa, "latte");
+    papa.sync(now()).unwrap();
+    // Papa's phone is lost. Mamma approves the new one under the same name: the old one is out.
+    let new_phone = App::open(&dir("second-new")).unwrap();
+    join(&mamma, &new_phone, "Papa");
+    figlio.sync(now()).unwrap();
+    assert_eq!(texts(&new_phone), ["latte"]);
+    assert_eq!(status(&figlio).members.len(), 3);
+    assert!(papa.sync(now()).unwrap().removed);
+    // It belongs, and manages again only when she says so.
+    assert!(!status(&new_phone).admin);
+    mamma
+        .manage_member(&device(&mamma, "Papa"), true, now())
+        .unwrap();
+    new_phone.sync(now()).unwrap();
+    assert!(status(&new_phone).admin);
+    new_phone
+        .remove_member(&device(&new_phone, "Figlio"), now())
+        .unwrap();
+    assert!(figlio.sync(now()).unwrap().removed);
+}
+
+#[test]
+fn two_managers_at_once_undo_nothing_of_each_other() {
+    let (url, [papa, mamma, figlio], [papa_dir, ..]) = two_managers("both");
+    // Papa removes Figlio on the relay, and his phone goes silent before publishing the new member list.
+    let state = stored(&papa_dir);
+    let gone = device(&papa, "Figlio");
+    raw_relay(&state)
+        .remove(gone.parse().unwrap(), status_version(&papa_dir))
+        .unwrap();
+    // Mamma does not take his change for a mistake of hers, and decides nothing on an old list.
+    add(&mamma, "pane");
+    mamma.sync(now()).unwrap();
+    assert_eq!(status(&mamma).members.len(), 3);
+    assert!(mamma.remove_member(&gone, now()).is_err());
+    assert_eq!(status(&mamma).unsent, 1, "waiting, not lost");
+    // An hour later he has not come back: her phone puts the list in order.
+    let later = now() + Duration::hours(2);
+    mamma.sync(later).unwrap();
+    mamma.sync(later).unwrap();
+    assert_eq!(status(&mamma).members.len(), 2);
+    assert_eq!(status(&mamma).unsent, 0);
+    // He does come back, and reads hers.
+    papa.sync(later).unwrap();
+    assert_eq!(status(&papa).members.len(), 2);
+    assert_eq!(texts(&papa), ["pane"]);
+    assert!(figlio.sync(later).unwrap().removed);
+
+    // At most two, and nobody drops themselves.
+    let zio = App::open(&dir("both-zio")).unwrap();
+    join(&papa, &zio, "Zio");
+    let zios = device(&papa, "Zio");
+    assert!(papa.manage_member(&zios, true, later).is_err());
+    let own = device(&papa, "Papa");
+    assert!(papa.manage_member(&own, false, later).is_err());
+    assert!(
+        raw_relay(&stored(&papa_dir))
+            .remove(own.parse().unwrap(), 99)
+            .is_err()
+    );
+    assert!(!url.is_empty());
+}
+
+#[test]
+fn a_member_list_by_who_does_not_manage_the_family_is_refused() {
+    let (_, [papa, mamma, _], [_, mamma_dir, figlio_dir]) = two_managers("false-list");
+    let forge = |dir: &Path| {
+        let state = stored(dir);
+        let mut roster: regia_share::Roster =
+            serde_json::from_value(state["roster"].clone()).unwrap();
+        let sealed_to = roster.members.clone();
+        let epoch = roster.version;
+        roster.version += 100;
+        roster.members.retain(|m| m.name != "Papa");
+        let op = Op {
+            version: PROTOCOL,
+            id: uuid::Uuid::now_v7(),
+            circle: serde_json::from_value(state["circle"].clone()).unwrap(),
+            author: serde_json::from_value(state["device"].clone()).unwrap(),
+            body: Body::Roster(roster),
+        };
+        let keys = DeviceKeys::from_secret(state["keys"].as_str().unwrap()).unwrap();
+        let sealed = regia_share::seal(&keys, &op, &sealed_to).unwrap();
+        raw_relay(&state).push(epoch, &sealed)
+    };
+    // Figlio signs a list where he is not a manager.
+    forge(&figlio_dir).unwrap();
+    papa.sync(now()).unwrap();
+    assert_eq!(status(&papa).members.len(), 3);
+    // Mamma was one: no longer, and her list is not believed either.
+    papa.manage_member(&device(&papa, "Mamma"), false, now())
+        .unwrap();
+    mamma.sync(now()).unwrap();
+    assert!(!status(&mamma).admin);
+    forge(&mamma_dir).unwrap();
+    papa.sync(now()).unwrap();
+    assert_eq!(status(&papa).members.len(), 3);
+    assert!(mamma.invite().is_err());
+}
+
+fn operations(db: &Path) -> i64 {
+    rusqlite::Connection::open(db)
+        .unwrap()
+        .query_row("SELECT count(*) FROM op", [], |r| r.get(0))
+        .unwrap()
+}
+
+#[test]
+fn the_relay_forgets_what_everyone_has_read_and_who_was_away_loses_nothing() {
+    let (url, db) = relay("prune");
+    let papa = App::open(&dir("prune-papa")).unwrap();
+    let mamma = App::open(&dir("prune-mamma")).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    for i in 0..10 {
+        add(&papa, &format!("cosa {i}"));
+        papa.sync(now()).unwrap();
+    }
+    mamma.sync(now()).unwrap();
+    // Mamma is away while papa buys one, deletes another for good and publishes the state a month later.
+    papa.bought(&id_of(&papa, "cosa 0"), now()).unwrap();
+    let note = give(&papa, "Ritirare il pacco", "Mamma");
+    papa.cancel(&note, now()).unwrap();
+    let month = now() + Duration::days(31);
+    assert_eq!(papa.empty_bin(month).unwrap(), 1);
+    papa.sync(month).unwrap();
+    let before = operations(&db);
+    assert!(before > 10, "kept for her: {before}");
+    mamma.sync(month).unwrap();
+    papa.sync(month).unwrap();
+    assert!(operations(&db) < 6, "{} left", operations(&db));
+    assert_eq!(texts(&mamma).len(), 9);
+
+    // Two months without her: the operations go, and the snapshot brings her up to date.
+    add(&papa, "tardi");
+    papa.bought(&id_of(&papa, "cosa 1"), month).unwrap();
+    papa.sync(month).unwrap();
+    papa.sync(month + Duration::days(31)).unwrap();
+    rusqlite::Connection::open(&db)
+        .unwrap()
+        .execute("UPDATE circle SET keep_day = keep_day - 61", [])
+        .unwrap();
+    papa.sync(month + Duration::days(31)).unwrap();
+    rusqlite::Connection::open(&db)
+        .unwrap()
+        .execute(
+            "DELETE FROM op WHERE seq < (SELECT keep_from FROM circle)",
+            [],
+        )
+        .unwrap();
+    let report = mamma.sync(month + Duration::days(31)).unwrap();
+    assert!(report.conflicts.is_empty(), "{report:?}");
+    assert_eq!(texts(&mamma), texts(&papa));
+}
+
+#[test]
+fn a_note_in_the_bin_for_a_month_is_gone_from_every_phone_for_good() {
+    let (url, _) = relay("bin");
+    let papa_dir = dir("bin-papa");
+    let mamma_dir = dir("bin-mamma");
+    let papa = App::open(&papa_dir).unwrap();
+    let mamma = App::open(&mamma_dir).unwrap();
+    papa.create_family(&url, KEY, "Papa").unwrap();
+    join(&papa, &mamma, "Mamma");
+    let id = give(&papa, "Ritirare zanzibar", "Mamma");
+    let own = papa.capture("Diario quetzal", now()).unwrap().note.id;
+    mamma.sync(now()).unwrap();
+    papa.cancel(&id, now()).unwrap();
+    papa.cancel(&own, now()).unwrap();
+    papa.sync(now()).unwrap();
+    mamma.sync(now()).unwrap();
+
+    // For a month it can come back.
+    let soon = now() + Duration::days(29);
+    assert_eq!(papa.bin(soon).unwrap().len(), 2);
+    assert_eq!(papa.empty_bin(soon).unwrap(), 0);
+    papa.reopen(&own, None, soon).unwrap();
+    papa.cancel(&own, now()).unwrap();
+
+    let late = now() + Duration::days(31);
+    assert_eq!(papa.empty_bin(late).unwrap(), 2);
+    assert_eq!(mamma.empty_bin(late).unwrap(), 1);
+    assert!(papa.bin(late).unwrap().is_empty());
+    assert!(papa.reopen(&own, None, late).is_err());
+    assert!(papa.ask("quetzal", late).unwrap().found.is_empty());
+    assert!(
+        !papa.audit().unwrap().is_empty(),
+        "the audit has no content"
+    );
+    // The words are not in the files either, unless in what is still to be sent, sealed.
+    for d in [&papa_dir, &mamma_dir] {
+        for file in ["regia.db", "regia.db-wal"] {
+            let bytes = fs::read(d.join(file)).unwrap_or_default();
+            for word in ["zanzibar", "quetzal"] {
+                let found = bytes.windows(word.len()).any(|w| w == word.as_bytes());
+                assert!(!found, "{word} still in {file}");
+            }
+        }
+    }
+    // A late change to it, by a phone that had not heard, does not bring it back.
+    papa.sync(late).unwrap();
+    mamma.sync(late).unwrap();
+    assert!(mamma.notes().unwrap().is_empty());
 }
 
 #[test]

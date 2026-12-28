@@ -214,6 +214,24 @@ class _FamilyTabState extends State<FamilyTab> {
     }
   }
 
+  Future<void> _manage(Member m) async {
+    final (title, text, ok) = m.admin
+        ? (
+            '${m.name} non gestisce più?',
+            'Resta in famiglia, ma non potrà più invitare o rimuovere.',
+            'Togli',
+          )
+        : (
+            '${m.name} può gestire la famiglia?',
+            'Potrà invitare e rimuovere chiunque, anche te. Serve se perdi il telefono: scegli un adulto di cui ti fidi.',
+            'Sì',
+          );
+    if (!await _sure(title, text, ok)) return;
+    if (await _run(() => _regia.manageMember(m.device, admin: !m.admin))) {
+      await widget.onChanged();
+    }
+  }
+
   Future<void> _delete() async {
     if (!await _sure(
       'Eliminare la famiglia?',
@@ -285,13 +303,42 @@ class _FamilyTabState extends State<FamilyTab> {
             ListTile(
               leading: const Icon(Icons.person),
               title: Text(m.me ? '${m.name} (tu)' : m.name),
+              subtitle: m.admin ? const Text('Gestisce la famiglia') : null,
               trailing: f.admin && !m.me
-                  ? IconButton(
-                      icon: const Icon(Icons.person_remove),
-                      tooltip: 'Rimuovi ${m.name}',
-                      onPressed: () => _remove(m),
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (m.admin ||
+                            f.members.where((m) => m.admin).length < 2)
+                          IconButton(
+                            icon: Icon(
+                              m.admin
+                                  ? Icons.manage_accounts
+                                  : Icons.manage_accounts_outlined,
+                            ),
+                            tooltip: m.admin
+                                ? 'Togli la gestione a ${m.name}'
+                                : 'Fai gestire anche a ${m.name}',
+                            onPressed: () => _manage(m),
+                          ),
+                        IconButton(
+                          icon: const Icon(Icons.person_remove),
+                          tooltip: 'Rimuovi ${m.name}',
+                          onPressed: () => _remove(m),
+                        ),
+                      ],
                     )
                   : null,
+            ),
+          if (f.admin &&
+              f.members.length > 1 &&
+              f.members.where((m) => m.admin).length < 2)
+            const ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('Gestisci solo tu'),
+              subtitle: Text(
+                'Se perdi questo telefono nessuno potrà più invitare o rimuovere. Fai gestire la famiglia anche a un altro adulto.',
+              ),
             ),
           if (f.admin) ...[
             FilledButton.icon(

@@ -5,7 +5,7 @@ use std::{io, str::FromStr};
 use age::pq;
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use ed25519_dalek::{Signature, Signer, VerifyingKey};
-use regia_domain::{CircleId, DeviceId, Envelope, PersonId, PrincipalId, Timestamp};
+use regia_domain::{CircleId, DeviceId, Envelope, ObjectId, PersonId, PrincipalId, Timestamp};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -13,7 +13,7 @@ use crate::{DeviceKeys, ShareError};
 
 /// The format of an [`Op`]. Raise it with every change an older app cannot read: older apps then stop and ask for an
 /// update instead of losing the operation.
-pub const PROTOCOL: u32 = 2;
+pub const PROTOCOL: u32 = 3;
 
 /// Largest plaintext an operation may expand to (a snapshot chunk is far below this).
 const MAX_PLAIN: u64 = 4 * 1024 * 1024;
@@ -34,6 +34,9 @@ pub struct Member {
     pub recipient: String,
     /// Signature verification key.
     pub verifier: String,
+    /// It manages the family: its member lists and snapshots are believed.
+    #[serde(default)]
+    pub admin: bool,
 }
 
 /// Who is in the family. Only the admin signs it; `version` is the relay's membership epoch.
@@ -96,17 +99,20 @@ pub struct Change {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Body {
-    /// The membership, from the admin.
+    /// The membership, from a manager.
     Roster(Roster),
     /// Changes made by a member.
     Changes {
         /// The changes.
         changes: Vec<Change>,
     },
-    /// The shared state, from the admin, for devices that lack it. Applied only to unknown objects.
+    /// The shared state, from a manager, for devices that lack it. Applied where it is newer than what they have seen.
     Snapshot {
         /// The state.
         changes: Vec<Change>,
+        /// What was deleted for good.
+        #[serde(default)]
+        gone: Vec<ObjectId>,
     },
 }
 
@@ -235,6 +241,7 @@ mod tests {
             name: "x".to_owned(),
             recipient: keys.recipient(),
             verifier: keys.verifier(),
+            admin: false,
         }
     }
 

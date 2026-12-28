@@ -385,12 +385,12 @@ class _HomePageState extends State<HomePage>
     return back != null;
   }
 
-  Future<void> _showDone() async {
-    final done = await _guard(_regia.done);
+  Future<void> _showDone({bool bin = false}) async {
+    final done = await _guard(bin ? _regia.bin : _regia.done);
     if (done == null || !mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => DonePage(notes: done, reopen: _reopen),
+        builder: (context) => DonePage(notes: done, reopen: _reopen, bin: bin),
       ),
     );
   }
@@ -1249,6 +1249,11 @@ class _HomePageState extends State<HomePage>
           leading: const Icon(Icons.history),
           title: const Text('Cose fatte'),
           onTap: _showDone,
+        ),
+        ListTile(
+          leading: const Icon(Icons.delete_outline),
+          title: const Text('Cestino'),
+          onTap: () => _showDone(bin: true),
         ),
       ],
     );

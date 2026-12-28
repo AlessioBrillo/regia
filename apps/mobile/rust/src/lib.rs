@@ -5,10 +5,10 @@
 //! the two symbols with `dart:ffi`.
 //!
 //! Request: `{"op": "open" | "capture" | "confirm" | "cancel" | "complete" | "notes" | "reminders" | "list" |
-//! "original" | "gist" | "ask" | "plan" | "notices" | "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
+//! "original" | "bin" | "empty_bin" | "gist" | "ask" | "plan" | "notices" | "split_items" | "split_note" | "file_to_list" | "add_items" | "bought" | "suggestions" | "next_suggestion" |
 //! "accept_suggestion" | "skip_suggestion" | "backup_status" | "backup_setup" | "backup_confirm" | "backup_to" |
 //! "backup_saved" | "restore" | "family" | "create_family" | "invite" | "join_family" |
-//! "pending_members" | "approve_member" | "remove_member" | "leave_family" | "delete_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
+//! "pending_members" | "approve_member" | "remove_member" | "manage_member" | "leave_family" | "delete_family" | "assign" | "sync", ...}`, times in RFC 3339 with the device's offset. Response: `{"ok": value}` or `{"error": {"kind": ..., "message": ...}}`.
 //! Nothing is logged: a note's text crosses this boundary only inside the response to the call that asked for it.
 
 use std::{
@@ -93,6 +93,12 @@ enum Request {
         now: String,
     },
     Done,
+    Bin {
+        now: String,
+    },
+    EmptyBin {
+        now: String,
+    },
     Notes,
     Reminders {
         now: String,
@@ -172,6 +178,11 @@ enum Request {
         device: String,
         now: String,
     },
+    ManageMember {
+        device: String,
+        admin: bool,
+        now: String,
+    },
     LeaveFamily,
     DeleteFamily,
     Assign {
@@ -228,6 +239,7 @@ fn run(req: Request) -> Result<Value, Failure> {
             | Request::PendingMembers
             | Request::ApproveMember { .. }
             | Request::RemoveMember { .. }
+            | Request::ManageMember { .. }
             | Request::DeleteFamily
             | Request::Sync { .. }
     ))
@@ -281,6 +293,8 @@ fn run(req: Request) -> Result<Value, Failure> {
         ),
         Request::Ask { text, now } => answer(&app.ask(&text, at(&now)?).map_err(|e| fail(&e))?),
         Request::Original { id } => json!(app.original(&id).map_err(|e| fail(&e))?),
+        Request::Bin { now } => done(&app.bin(at(&now)?).map_err(|e| fail(&e))?),
+        Request::EmptyBin { now } => json!(app.empty_bin(at(&now)?).map_err(|e| fail(&e))?),
         Request::Done => done(&app.done().map_err(|e| fail(&e))?),
         Request::Notes => notes(&app.notes().map_err(|e| fail(&e))?),
         Request::Reminders { now } => notes(&app.reminders(at(&now)?).map_err(|e| fail(&e))?),
@@ -365,6 +379,11 @@ fn run_family(app: &App, req: Request) -> Result<Value, Failure> {
                 .map_err(|e| fail(&e))?;
             Value::Null
         }
+        Request::ManageMember { device, admin, now } => {
+            app.manage_member(&device, admin, at(&now)?)
+                .map_err(|e| fail(&e))?;
+            Value::Null
+        }
         Request::DeleteFamily => {
             app.delete_family().map_err(|e| fail(&e))?;
             Value::Null
@@ -405,6 +424,7 @@ fn fail(e: &AppError) -> Failure {
         AppError::Family(ShareError::Invalid(_)) => "family_invalid",
         AppError::Family(ShareError::Removed) => "removed",
         AppError::Family(ShareError::NotApproved) => "waiting",
+        AppError::Family(ShareError::Stale) => "stale",
         AppError::Family(_) => "family",
     };
     (kind, e.to_string())
@@ -479,7 +499,7 @@ fn family(f: &FamilyStatus) -> Value {
     let members: Vec<Value> = f
         .members
         .iter()
-        .map(|m| json!({ "device": m.device, "person": m.person, "name": m.name, "me": m.me }))
+        .map(|m| json!({ "device": m.device, "person": m.person, "name": m.name, "me": m.me, "admin": m.admin }))
         .collect();
     json!({
         "admin": f.admin,

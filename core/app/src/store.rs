@@ -21,7 +21,7 @@ use uuid::Uuid;
 use crate::{AppError, Op, SPESA, is_item, is_shared, storage};
 
 pub(crate) const DB: &str = "regia.db";
-const VERSION: i64 = 2;
+const VERSION: i64 = 3;
 
 const SCHEMA: &str = "
 CREATE TABLE object (
@@ -47,6 +47,9 @@ CREATE VIRTUAL TABLE words USING fts5 (text, tokenize = 'unicode61 remove_diacri
 INSERT INTO words (words, rank) VALUES ('secure-delete', 1);
 ";
 
+/// Version 3: the shared objects deleted for good, so that a phone that was away does not bring them back.
+const GONE: &str = "CREATE TABLE gone (object TEXT PRIMARY KEY) STRICT, WITHOUT ROWID;";
+
 /// The open database. A clone is the same connection.
 #[derive(Debug, Clone)]
 pub(crate) struct Store(Arc<Mutex<Connection>>);
@@ -69,9 +72,10 @@ impl Store {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(sql)?;
         match version {
-            0 => tx.upgrade(&format!("{SCHEMA} {WORDS}"))?,
+            0 => tx.upgrade(&format!("{SCHEMA} {WORDS} {GONE}"))?,
+            2 => tx.upgrade(GONE)?,
             1 => {
-                tx.upgrade(WORDS)?;
+                tx.upgrade(&format!("{WORDS} {GONE}"))?;
                 for e in tx.objects()? {
                     tx.put_envelope(&e)?;
                 }
@@ -95,6 +99,13 @@ impl Store {
     /// A consistent view for reading.
     pub(crate) fn read(&self) -> Result<Tx<'_>, AppError> {
         self.begin("BEGIN")
+    }
+
+    /// Moves the journal into the database and empties it: what was deleted does not wait there to be overwritten.
+    pub(crate) fn settle(&self) -> Result<(), AppError> {
+        let conn = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+            .map_err(sql)
     }
 
     fn begin(&self, how: &str) -> Result<Tx<'_>, AppError> {
@@ -227,7 +238,7 @@ impl Tx<'_> {
             .collect())
     }
 
-    /// The last `most` notes closed by `op`, done or bought, from one instant and before another (Unix seconds),
+    /// The last `most` notes closed by `op`: done, bought or discarded, from one instant and before another (Unix seconds),
     /// newest first, each with the record of the last time.
     pub(crate) fn closed(
         &self,
@@ -242,7 +253,7 @@ impl Tx<'_> {
             .prepare_cached(
                 "SELECT o.seq, o.json, a.seq, a.json, max(a.at) AS last FROM object o
                  JOIN audit a ON a.action = o.id AND a.policy = ?1
-                 WHERE o.kind = 'task' AND o.status = 'done' AND o.item = ?3
+                 WHERE o.kind = 'task' AND o.status = ?6 AND o.item = ?3
                  GROUP BY o.id HAVING last >= ?4 AND last < ?5 ORDER BY last DESC LIMIT ?2",
             )
             .map_err(sql)?;
@@ -253,7 +264,12 @@ impl Tx<'_> {
                     i64::try_from(most).unwrap_or(i64::MAX),
                     op == Op::Bought,
                     from,
-                    before
+                    before,
+                    status(if op == Op::Cancel {
+                        TaskStatus::Cancelled
+                    } else {
+                        TaskStatus::Done
+                    })
                 ],
                 |r| Ok((parse::<Envelope>(r, 0), parse::<AuditEvent>(r, 2))),
             )
@@ -341,6 +357,76 @@ impl Tx<'_> {
             })
             .map(|_| ())
             .map_err(sql)
+    }
+
+    /// Deletes for good the tasks discarded before `limit` (Unix seconds). Returns how many.
+    pub(crate) fn empty_bin(&self, limit: i64) -> Result<usize, AppError> {
+        let old: Vec<Envelope> = self.rows(
+            "SELECT seq, json FROM object o WHERE kind = 'task' AND status = 'cancelled' AND (
+                 SELECT max(at) FROM audit WHERE action = o.id AND policy IN (?1, ?2)) < ?3",
+            &[
+                &Op::Cancel.policy_version(),
+                &Op::File.policy_version(),
+                &limit,
+            ],
+        )?;
+        for e in &old {
+            if let Object::Task(t) = e.object() {
+                self.forget(t)?;
+            }
+        }
+        Ok(old.len())
+    }
+
+    /// Deletes a task for good: its text, its words in the index and what only it cited. The audit, which has no
+    /// content, stays, and so does the id of a shared one.
+    pub(crate) fn forget(&self, t: &Task) -> Result<(), AppError> {
+        let id = t.header.id.to_string();
+        if is_shared(t, self.spesa()?) {
+            self.set_gone(t.header.id)?;
+        }
+        self.run(
+            "DELETE FROM words WHERE rowid = (SELECT seq FROM object WHERE kind = 'task' AND id = ?1)",
+            &[&id],
+        )?;
+        self.run("DELETE FROM object WHERE kind = 'task' AND id = ?1", &[&id])?;
+        self.run("DELETE FROM rev WHERE object = ?1", &[&id])?;
+        for r in t.title.provenance.sources() {
+            let source = r.source.to_string();
+            // Items made from one note cite the same source: it goes with the last of them.
+            let cited = "SELECT 1 FROM object WHERE kind = 'task' AND instr(json, ?1) > 0";
+            if !self.exists(cited, &[&source])? {
+                self.run(
+                    "DELETE FROM object WHERE kind = 'source' AND id = ?1",
+                    &[&source],
+                )?;
+                self.run("DELETE FROM original WHERE source = ?1", &[&source])?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn set_gone(&self, id: ObjectId) -> Result<(), AppError> {
+        self.run(
+            "INSERT OR IGNORE INTO gone (object) VALUES (?1)",
+            &[&id.to_string()],
+        )
+    }
+
+    pub(crate) fn is_gone(&self, id: ObjectId) -> Result<bool, AppError> {
+        self.exists("SELECT 1 FROM gone WHERE object = ?1", &[&id.to_string()])
+    }
+
+    /// The shared objects deleted for good.
+    pub(crate) fn gone(&self) -> Result<Vec<ObjectId>, AppError> {
+        let ids: Vec<String> = self
+            .conn
+            .prepare_cached("SELECT object FROM gone")
+            .and_then(|mut s| s.query_map([], |r| r.get(0))?.collect::<Result<_, _>>())
+            .map_err(sql)?;
+        ids.iter()
+            .map(|id| id.parse().map_err(|_| corrupt(0)))
+            .collect()
     }
 
     /// The whole audit, oldest first.

@@ -27,6 +27,7 @@ String describe(RegiaError e) => switch (e.kind) {
   'wrong_key' => 'La chiave di creazione non è quella del server.',
   'used_invite' => 'Questo invito è scaduto o già usato: chiedine un altro.',
   'removed' => 'Questo telefono non fa più parte della famiglia.',
+  'stale' => 'La famiglia è appena cambiata: guarda com\'è ora e riprova.',
   'waiting' => 'Manca ancora l\'approvazione.',
   _ => 'Errore (${e.kind}).',
 };

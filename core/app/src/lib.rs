@@ -113,6 +113,8 @@ const BACKUP: &str = "backup";
 const LOCK: &str = ".lock";
 /// The one area MVP-2 uses: where shopping items are filed (owner decision 2026-12-11).
 const SPESA: &str = "Spesa";
+/// How long a discarded note can be brought back (owner decision, 2026-12-27).
+const BIN: Duration = Duration::days(30);
 /// How many done notes [`App::done`] returns.
 const DONE_SHOWN: usize = 50;
 /// Purchases cited as evidence when an item is proposed again.
@@ -527,6 +529,41 @@ impl App {
             .into_iter()
             .zip(records.iter().map(|r| r.at().0))
             .collect())
+    }
+
+    /// The notes discarded in the last 30 days, newest first, each with when: [`App::reopen`] brings one back.
+    ///
+    /// # Errors
+    ///
+    /// A storage or corruption error.
+    pub fn bin(&self, now: OffsetDateTime) -> Result<Vec<(Note, OffsetDateTime)>, AppError> {
+        let tx = self.store.read()?;
+        let since = (now - BIN).unix_timestamp();
+        let (tasks, records): (Vec<_>, Vec<_>) = tx
+            .closed(Op::Cancel, since, i64::MAX, usize::MAX)?
+            .into_iter()
+            .unzip();
+        let notes = Self::notes_of(&tx, &tasks)?;
+        Ok(notes
+            .into_iter()
+            .zip(records.iter().map(|r| r.at().0))
+            .collect())
+    }
+
+    /// Deletes for good what was discarded more than 30 days before `now`: the text, not only the entry. The app
+    /// calls it with its hourly job. Returns how many.
+    ///
+    /// # Errors
+    ///
+    /// A storage or corruption error.
+    pub fn empty_bin(&self, now: OffsetDateTime) -> Result<usize, AppError> {
+        let tx = self.store.write()?;
+        let n = tx.empty_bin((now - BIN).unix_timestamp())?;
+        tx.commit()?;
+        if n > 0 {
+            self.store.settle()?;
+        }
+        Ok(n)
     }
 
     /// The words note `id` was first captured with, when they are not the ones it has now.

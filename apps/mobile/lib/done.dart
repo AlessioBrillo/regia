@@ -1,11 +1,19 @@
-// The notes done lately, each of which can be opened again.
+// The notes done lately, or in the bin, each of which can be opened again.
 import 'package:flutter/material.dart';
 
 import 'format.dart';
 import 'regia.dart';
 
 class DonePage extends StatefulWidget {
-  const DonePage({super.key, required this.notes, required this.reopen});
+  const DonePage({
+    super.key,
+    required this.notes,
+    required this.reopen,
+    this.bin = false,
+  });
+
+  /// These were discarded, not done.
+  final bool bin;
 
   final List<Note> notes;
 
@@ -21,14 +29,23 @@ class _DonePageState extends State<DonePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Cose fatte')),
+    appBar: AppBar(title: Text(widget.bin ? 'Cestino' : 'Cose fatte')),
     body: _notes.isEmpty
-        ? const Center(child: Text('Ancora niente.'))
+        ? Center(child: Text(widget.bin ? 'Vuoto.' : 'Ancora niente.'))
         : ListView(
             children: [
+              if (widget.bin)
+                const ListTile(
+                  subtitle: Text(
+                    'Dopo 30 giorni il testo sparisce per sempre, anche dai telefoni della famiglia che lo hanno. '
+                    'I backup già salvati lo conservano.',
+                  ),
+                ),
               for (final n in _notes)
                 ListTile(
-                  leading: const Icon(Icons.check),
+                  leading: Icon(
+                    widget.bin ? Icons.delete_outline : Icons.check,
+                  ),
                   title: Text(n.text),
                   subtitle: Text(
                     [
@@ -43,7 +60,7 @@ class _DonePageState extends State<DonePage> {
                         setState(() => _notes.remove(n));
                       }
                     },
-                    child: const Text('Riapri'),
+                    child: Text(widget.bin ? 'Ripristina' : 'Riapri'),
                   ),
                 ),
             ],

@@ -232,6 +232,14 @@ class FakeCore {
         };
       case 'original':
         ok = original[r['id']];
+      case 'bin':
+        ok = [
+          for (final n in gone) {...n, 'done_at': rfc3339(now)},
+        ];
+      case 'manage_member':
+        for (final m in (family!['members'] as List).cast<Map>()) {
+          if (m['device'] == r['device']) m['admin'] = r['admin'];
+        }
       case 'done':
         ok = [
           for (final n in gone) {...n, 'done_at': rfc3339(now)},
@@ -344,7 +352,13 @@ Map<String, Object?> familyOf(List<String> names) => {
   'removed': false,
   'members': [
     for (var i = 0; i < names.length; i++)
-      {'device': 'd$i', 'person': 'p$i', 'name': names[i], 'me': i == 0},
+      {
+        'device': 'd$i',
+        'person': 'p$i',
+        'name': names[i],
+        'me': i == 0,
+        'admin': i == 0,
+      },
   ],
   'unsent': 0,
   'last_sync': null,
@@ -462,6 +476,7 @@ void main() {
     await tester.pumpAndSettle();
     final delete = find.text('Elimina la famiglia');
     await tester.ensureVisible(delete);
+    await tester.pumpAndSettle();
     await tester.tap(delete);
     await tester.pumpAndSettle();
     expect(find.textContaining('Non si può annullare'), findsOneWidget);
@@ -838,6 +853,39 @@ void main() {
     await tester.tap(find.text('Dentista domani alle 10'));
     await tester.pumpAndSettle();
     expect(find.text('Fatto'), findsOneWidget);
+  });
+
+  testWidgets('a second adult can manage the family, and no third', (
+    tester,
+  ) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20))
+      ..family = familyOf(['Io', 'Anna', 'Marco']);
+    await pumpApp(tester, core);
+    await tester.tap(find.text('Famiglia'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gestisci solo tu'), findsOneWidget);
+    await tester.tap(find.byTooltip('Fai gestire anche a Anna'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sì'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gestisce la famiglia'), findsNWidgets(2));
+    expect(find.text('Gestisci solo tu'), findsNothing);
+    expect(find.byTooltip('Fai gestire anche a Marco'), findsNothing);
+    expect(find.byTooltip('Togli la gestione a Anna'), findsOneWidget);
+  });
+
+  testWidgets('a discarded note is in the bin and comes back', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    await say(tester, 'Dentista domani alle 10');
+    await tester.tap(find.text('Elimina nota'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cestino'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Dopo 30 giorni'), findsOneWidget);
+    await tester.tap(find.text('Ripristina'));
+    await tester.pumpAndSettle();
+    expect(core.notes, hasLength(1));
   });
 
   testWidgets('a repetition the rules cannot say is asked', (tester) async {
