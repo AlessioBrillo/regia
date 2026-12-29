@@ -323,6 +323,30 @@ question is answered with the notes. Owner decisions of the same day ([plan](sup
 
 Then 14 days of use (HT-10, HT-11, HT-13) without new features.
 
+## MVP-12 amendments and the path to the first slice (2026-12-29)
+
+The promise to fulfil is the first slice of report §6.1, not the whole vision M1-M17.
+
+Added to MVP-12:
+
+- repetitions are computed by the core alone (today also by the app);
+- who assigns a reminder due within an hour is warned that it may arrive late, and can send its words; no push service;
+- the relay changes the membership in one transaction, keeps the database off the async threads and does its daily work
+  apart from the requests;
+- the APK signing key is copied to a safe place, and the owner registers for limited distribution before developer
+  verification reaches Europe;
+- a cloud model reads real texts only if the provider grants zero data retention in writing, after the privacy review.
+  Otherwise it is measured on invented sentences and the app keeps the rules.
+
+After MVP-12 and its 14 days of use, in this order:
+
+1. **MVP-13, trust:** one deny-by-default policy function in Rust for every destination (Cedar stays deferred, ADR-005);
+   for each thing its original words, source and history; export in clear; deletion verified.
+2. **MVP-14, documents:** a shared PDF is read on the phone into a proposal; no connectors.
+3. **MVP-15, one action with approval:** a confirmed appointment is written to the phone calendar, once, with its states
+   in the store and no workflow runtime.
+4. **MVP-16, iPhone.**
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced
