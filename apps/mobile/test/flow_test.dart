@@ -515,6 +515,27 @@ void main() {
     expect(find.byIcon(Icons.notifications_active), findsNothing);
   });
 
+  testWidgets('giving something due within the hour says it may arrive late', (
+    tester,
+  ) async {
+    // "il 15" is read as the 15th at 10:00, half an hour away.
+    final core = FakeCore(DateTime(2025, 12, 15, 9, 30))
+      ..family = familyOf(['Papà', 'Mamma']);
+    await pumpApp(tester, core);
+    await tester.enterText(find.byType(TextField), 'Ritirare il pacco il 15');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mamma'));
+    await tester.pumpAndSettle();
+    expect(core.assigned, ['p1']);
+    expect(find.textContaining('potrebbe non riceverlo'), findsOneWidget);
+    await tester.tap(find.text('Va bene'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('potrebbe non riceverlo'), findsNothing);
+  });
+
   testWidgets('what the others added is told when the app opens', (
     tester,
   ) async {

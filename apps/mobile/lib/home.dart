@@ -663,6 +663,7 @@ class _HomePageState extends State<HomePage>
       ),
     );
     if (choice != true) return;
+    final stored = <Note>[];
     for (var i = 0; i < shown.length; i++) {
       final c = shown[i].$2;
       if (!on[i]) {
@@ -672,18 +673,21 @@ class _HomePageState extends State<HomePage>
       } else if (plans[i] != null) {
         final plan = plans[i]!;
         final repeat = c.proposal.repeatFrom(plan.starts!);
-        await _plan(c.note.id, plan, repeat: repeat, ask: false);
+        final n = await _plan(c.note.id, plan, repeat: repeat, ask: false);
+        if (n != null) stored.add(n);
       } else if (due[i] != null) {
-        await _confirm(
+        final n = await _confirm(
           c.note.id,
           due[i]!,
           person: person[i],
           repeat: c.proposal.repeatFrom(due[i]!),
           ask: false,
         );
+        if (n != null) stored.add(n);
       }
     }
     await _changed();
+    await _warnLate(stored);
     await _askExact();
   }
 
@@ -812,7 +816,8 @@ class _HomePageState extends State<HomePage>
       final said = p.evidence == null ? null : read;
       switch (await _showPlan(c.note.text, draft, read: said)) {
         case PlanChoice.confirmed:
-          return _plan(c.note.id, draft, repeat: p.repeatFrom(draft.starts!));
+          await _plan(c.note.id, draft, repeat: p.repeatFrom(draft.starts!));
+          return;
         case PlanChoice.discard:
           return _close(c.note, 'Eliminata', _regia.cancel);
         case PlanChoice.note || null:
@@ -958,7 +963,7 @@ class _HomePageState extends State<HomePage>
   );
 
   /// Stores what the person confirmed on the sheet, then tells the family.
-  Future<void> _plan(
+  Future<Note?> _plan(
     String id,
     Draft d, {
     Repeat? repeat,
@@ -976,16 +981,20 @@ class _HomePageState extends State<HomePage>
     if (note != null && repeat != null) {
       await _guard(() => _regia.repeat(note.id, repeat));
     }
-    if (!ask) return;
+    if (!ask) return note;
     if (note != null && mounted) {
       ScaffoldMessenger.of(context).clearSnackBars();
       _say('In agenda: ${when(d.starts!)}');
     }
     await _changed();
-    if (note != null) await _askExact();
+    if (note != null) {
+      await _warnLate([note]);
+      await _askExact();
+    }
+    return note;
   }
 
-  Future<void> _confirm(
+  Future<Note?> _confirm(
     String id,
     DateTime due, {
     String? person,
@@ -993,7 +1002,7 @@ class _HomePageState extends State<HomePage>
     bool ask = true,
   }) async {
     var who = person ?? await _who();
-    if (who == null) return;
+    if (who == null) return null;
     if (who.isEmpty && _notes.any((n) => n.id == id && !n.mine)) {
       // Given to this phone's person instead of left without one: only a shared change reaches who had it before.
       who = _family?.members.where((m) => m.me).firstOrNull?.person ?? '';
@@ -1015,7 +1024,47 @@ class _HomePageState extends State<HomePage>
       );
     }
     await _syncFamily();
-    if (note != null && ask) await _askExact();
+    if (note != null && ask) {
+      await _warnLate([note]);
+      await _askExact();
+    }
+    return note;
+  }
+
+  /// The other phones look for news every 15 minutes at best: what is given to someone and due within the hour may
+  /// reach them after its time.
+  Future<void> _warnLate(List<Note> stored) async {
+    final soon = _regia.now.add(const Duration(hours: 1));
+    final others = _family?.others ?? const <Member>[];
+    for (final n in stored) {
+      final theirs = !n.mine || (n.appointment?.family ?? false);
+      if (others.isEmpty || !theirs || n.due == null || n.due!.isAfter(soon)) {
+        continue;
+      }
+      if (!mounted) return;
+      final who = n.mine ? 'La famiglia' : n.assignedTo ?? 'Chi lo riceve';
+      final send = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Potrebbe arrivare tardi'),
+          content: Text(
+            '$who potrebbe non riceverlo in tempo: «${n.text}», ${when(n.due!)}.',
+          ),
+          actions: [
+            if (widget.share != null)
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Invia il testo (esce da Regìa)'),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Va bene'),
+            ),
+          ],
+        ),
+      );
+      if (send == true) await _send(n);
+    }
   }
 
   /// Asks for exact alarms once this phone has a reminder of its own. It may open the system settings, and the person

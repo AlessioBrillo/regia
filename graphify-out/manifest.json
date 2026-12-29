@@ -72,8 +72,8 @@
     "semantic_hash": ""
   },
   ".woodpecker/ci.yml": {
-    "mtime": 1798490700.4726822,
-    "seen": 1798492760.779168,
+    "mtime": 1798492885.770713,
+    "seen": 1798533137.2092423,
     "ast_hash": "e553b150e17bd2a78e6899eb8fce5554",
     "semantic_hash": ""
   },
@@ -150,8 +150,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/regia.dart": {
-    "mtime": 1798485002.1358917,
-    "seen": 1798492760.779168,
+    "mtime": 1798492885.7774072,
+    "seen": 1798533137.2102525,
     "ast_hash": "04814cacff3aa63cdab74057b89dc4dc",
     "semantic_hash": ""
   },
@@ -186,8 +186,8 @@
     "semantic_hash": ""
   },
   "apps/mobile/scripts/build-rust-android.sh": {
-    "mtime": 1798485002.1639228,
-    "seen": 1798492760.779168,
+    "mtime": 1798492885.77994,
+    "seen": 1798533137.2102525,
     "ast_hash": "44440261a8c6f622c88332b058906e91",
     "semantic_hash": ""
   },
@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/test/flow_test.dart": {
-    "mtime": 1798425363.819391,
-    "seen": 1798492760.779168,
-    "ast_hash": "2e18e3d8dcbe4d78580da662e014ee6b",
+    "mtime": 1798533040.1606824,
+    "seen": 1798533137.2102525,
+    "ast_hash": "066e4aa5b6e70092bce5e6727c57f0b5",
     "semantic_hash": ""
   },
   "core/app/Cargo.toml": {
@@ -828,9 +828,9 @@
     "semantic_hash": "f054ba9b8341ce816832ff5b42f7d5c6"
   },
   "README.md": {
-    "mtime": 1798425363.7575626,
-    "seen": 1798492760.7801638,
-    "ast_hash": "57120841c383e838f9181db246d82292",
+    "mtime": 1798531528.8889284,
+    "seen": 1798533137.210761,
+    "ast_hash": "5f4ea8eab14bebe0b8dda4ae96df4553",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -1194,15 +1194,15 @@
     "semantic_hash": ""
   },
   "docs/risk-register.md": {
-    "mtime": 1798425363.9604867,
-    "seen": 1798492760.7801638,
-    "ast_hash": "76a799d1b23690aad2470c6d1d0c1945",
+    "mtime": 1798531528.8924963,
+    "seen": 1798533137.210761,
+    "ast_hash": "0c394c8cf5e11978d3dacdcdcdf5fa33",
     "semantic_hash": ""
   },
   "docs/roadmap.md": {
-    "mtime": 1798484894.3537638,
-    "seen": 1798492760.7801638,
-    "ast_hash": "4aba9a58409f5054f3ae50de5a11177d",
+    "mtime": 1798531528.8950112,
+    "seen": 1798533137.210761,
+    "ast_hash": "a64bdbfa6172ab70c276599fc452dff1",
     "semantic_hash": ""
   },
   "docs/threat-model/README.md": {
@@ -1530,9 +1530,9 @@
     "semantic_hash": ""
   },
   "apps/mobile/lib/home.dart": {
-    "mtime": 1798425363.7938912,
-    "seen": 1798492760.779168,
-    "ast_hash": "e6193a289a77572ab5c597a95f94beb5",
+    "mtime": 1798531598.5288742,
+    "seen": 1798533137.2102525,
+    "ast_hash": "df6f2001ec7c442c34e06825320102b4",
     "semantic_hash": ""
   },
   "apps/mobile/lib/done.dart": {
@@ -1758,21 +1758,21 @@
     "semantic_hash": ""
   },
   "apps/mobile/scripts/rust-android-in-container.sh": {
-    "mtime": 1798485002.159951,
-    "seen": 1798492760.779168,
+    "mtime": 1798492885.781938,
+    "seen": 1798533137.2102525,
     "ast_hash": "28dc492d1ef3621d9776217d746822b3",
     "semantic_hash": ""
   },
   "apps/mobile/test/contract_test.dart": {
-    "mtime": 1798485352.6978693,
-    "seen": 1798492760.779168,
+    "mtime": 1798492885.7845104,
+    "seen": 1798533137.2102525,
     "ast_hash": "1c68eef2adc84d48644b96fc9e46059f",
     "semantic_hash": ""
   },
   "docs/superpowers/specs/2026-12-28-mvp12-design.md": {
-    "mtime": 1798484930.9938562,
-    "seen": 1798492760.7801638,
-    "ast_hash": "e17eb22d8feda6615e7c257a8b89b804",
+    "mtime": 1798531528.8995697,
+    "seen": 1798533137.210761,
+    "ast_hash": "491da52bdab227ccee849b3e0f40a606",
     "semantic_hash": ""
   }
 }
