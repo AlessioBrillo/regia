@@ -58,6 +58,11 @@ class FakeCore {
             'error': {'kind': 'blank', 'message': ''},
           });
         }
+        if (text.contains('guasto')) {
+          return jsonEncode({
+            'error': {'kind': 'storage', 'message': ''},
+          });
+        }
         if (text.startsWith('Comprare')) {
           final note = {
             'id': 'n${notes.length}',
@@ -615,6 +620,27 @@ void main() {
     await tester.tap(find.byIcon(Icons.send));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('what could not be saved stays in the field', (tester) async {
+    final core = FakeCore(DateTime(2025, 12, 10, 20));
+    await pumpApp(tester, core);
+    String field() =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+    await say(tester, 'primo guasto, secondo guasto');
+    expect(field(), 'primo guasto\nsecondo guasto');
+    expect(core.notes, isEmpty);
+
+    await say(tester, 'Chiamare Anna domani alle 10, poi il guasto');
+    expect(core.notes, hasLength(1));
+    await tester.tap(find.text('Conferma'));
+    await tester.pumpAndSettle();
+    expect(
+      field(),
+      'poi il guasto',
+      reason: 'the saved part is not said twice',
+    );
+  });
 
   testWidgets('reminders are planned before the permission page opens', (
     tester,
