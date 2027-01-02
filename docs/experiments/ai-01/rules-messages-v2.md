@@ -40,9 +40,14 @@ they are the same for everyone measured.
 | Date | Reader | `tune` | `held` | Confident wrong times | `event` / `who` right on `held` |
 |---|---|---|---|---|---|
 | 2026-12-28 | rules of the app (`parts-2`, `norm-1 + msg-1 + recur-2`, `list-2`, `appt-1`) | 22/40 | 24/40 | 0 and 0 | 20 / 32 of 40 |
+| 2027-01-02 | rules of the app (`parts-2`, `norm-1 + msg-2 + recur-2`, `list-3`, `appt-1`) | 28/40 | 24/40 | 0 and 0 | 20 / 32 of 40 |
 
 On messages nobody wrote the rules for, the rules understand 24 of 40, not the 33 of `messages-v1`: they never say a wrong time
 for sure, but they miss a part, an item or the day more often than that set showed. A model has room to help.
+
+The 2027-01-02 change added shopping words ("servono", "manca il", "aggiungi alla lista", "prendi" at the
+supermarket) and times without "alle", read from the `tune` misses. The `held` total did not move: on messages the
+change did not look at, no gain is shown. Most `tune` misses left are one message split into two notes.
 
 - **Mistral Small, EU:** not run. The account still answers `402 billing_no_api_budget_configured` (2026-12-27).
 - **Gemma 4 E2B:** not run. The desktop had under 1 GB of memory free, shared with other projects.

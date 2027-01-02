@@ -347,6 +347,25 @@ After MVP-12 and its 14 days of use, in this order:
    in the store and no workflow runtime.
 4. **MVP-16, iPhone.**
 
+## Owner decision (2026-12-31): in the owner's hand
+
+The app has never run on the owner's phone. Use starts now, for reminders, shopping, appointments and the family, and
+the 14 days without new features start after step 4 below. This changes the order set on 2026-12-29.
+
+- **Now:** rules read more shopping words and times; a signed APK on the owner's phone (HT-10).
+- **Second phone:** an iPhone, so iOS comes into this increment with the essentials only: typing and dictation, paste,
+  reminders, shopping, agenda, questions, family, a backup by hand, keys in the Keychain. Photo, "share to", shops,
+  widget and calendar stay Android only and are said to be. The Apple paid program signs it.
+- **Family on iPhone:** no push. The relay stays blind; the app says that news arrive when it is opened.
+- **Relay:** on the owner's Arch box behind Tailscale Funnel, in place of the EU server of 2026-12-24. Moving later
+  means making the family again, because the address is in the invite.
+
+Steps: (1) in hand; (2) family ready: one proposal from the core, IANA zone, keys sealed, error log, relay hardened and
+online; (3) iPhone; (4) automatic backup, widget and quick settings tile, calendar read; then 14 days (HT-10, HT-11,
+HT-13). A cloud model stays a separate track, with the thresholds and conditions of 2026-12-29. After the 14 days:
+trust (one policy, source and history, export, verified deletion), then writing a confirmed appointment to the calendar
+with approval, then PDF.
+
 ## Out of the first vertical slice (not out of the vision)
 
 Payments, open banking, agentic phone calls, public-administration automation, functional health assistance, advanced

@@ -1,11 +1,13 @@
-# Regìa mobile (MVP-1 and MVP-2)
+# Regìa mobile
 
 Write or dictate a note; the app proposes the reminder it reads in it ("domani alle dieci"), you confirm, change or
 discard it, and a local notification fires at that time. A note that reads as a shopping list ("comprare latte, pane
 e uova") is offered as list items; when you tick items off, the app learns how often you buy them and proposes
-putting them back, never adding them on its own. Everything stays on the phone: no account, no network permission in
-release builds; the only copy that leaves the phone is an encrypted backup the person saves themselves. This client is the reduced CL-01 run of the ADR-012 trial
-([roadmap](../../docs/roadmap.md), decisions of 2026-12-10 and 2026-12-11).
+putting them back, never adding them on its own. No account. Data stays on the phone, except what the person shares
+with a family circle (sealed to its members, through a relay that holds ciphertext only), an encrypted backup they save
+themselves, and a note they send to another app. The release build has the network permission for the family circle
+alone. This client is the reduced CL-01 run of the ADR-012 trial ([roadmap](../../docs/roadmap.md), decisions of
+2026-12-10 and 2026-12-11).
 
 ## Layout
 
@@ -14,7 +16,7 @@ release builds; the only copy that leaves the phone is an encrypted backup the p
 | `rust/` | `regia-mobile`: the C ABI over `regia-app`, one JSON call (`regia_call`) and its free. A workspace member, so the Rust gate covers it; `unsafe` is allowed on those two functions only |
 | `lib/regia.dart` | `dart:ffi` binding and the JSON protocol |
 | `lib/reminders.dart` | Local notifications, always rescheduled from the core's list |
-| `lib/main.dart` | The UI (Italian) |
+| `lib/main.dart`, `lib/home.dart` | Entry point and the UI (Italian) |
 | `scripts/` | Builds in Docker: the Rust library for Android, and the release APK |
 
 ## Build and run

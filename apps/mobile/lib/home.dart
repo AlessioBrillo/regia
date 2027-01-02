@@ -472,11 +472,17 @@ class _HomePageState extends State<HomePage>
   /// One sentence, several things: each part is stored as a note, then all are shown together.
   Future<void> _captureMany(List<Part> parts) async {
     final got = <Captured>[];
+    final unsaved = <String>[];
     for (final p in parts) {
       final c = await _guard(() => _regia.capture(p.text));
-      if (c != null) got.add(c);
+      if (c != null) {
+        got.add(c);
+      } else {
+        unsaved.add(p.text);
+      }
     }
-    _input.clear();
+    // Only what was saved leaves the field: the rest is not typed twice, nor lost.
+    _input.text = unsaved.join('\n');
     await _refresh();
     if (mounted && got.isNotEmpty) await _reviewMany(parts, got);
   }

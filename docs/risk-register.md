@@ -37,6 +37,8 @@ Source: technical report v1.0 §11. Probability and impact are initial estimates
 | R-31 | The phone of who manages the family is lost, or the second manager abuses the role | Medium | High | Nobody can invite or remove; or a member is removed unasked | Two managers at most, each able to replace the other's phone; the app asks for a second one and says what the role can do; every member list is signed by a known manager (ADR-004, `core/app/tests/family.rs`) | 004 |
 | R-32 | Something deleted by mistake is gone, or something deleted is still there | Medium | Medium | A note missing after a month; text found in an old backup | A bin of 30 days; then text, source and index are overwritten on every phone that had it; the app says that backups already saved keep it | 002, 004 |
 | R-33 | The APK signing key is lost | Medium | High | An update that does not install over the old app; a tester must uninstall and restore | A copy of the keystore and its password in the owner's password manager (MVP-12 step 1); the encrypted backup restores the notes | 012 |
+| R-34 | Something given to an iPhone arrives late because iOS does not run the app | High | Medium | An assigned reminder that never rang | No push by choice; the app says news arrive on opening, warns who assigns and offers to send the words; measured in HT-13 | — |
+| R-35 | The relay on a home box is off, or its address is lost | Medium | Medium | Phones report the server does not answer | Nothing queued is lost; daily copy kept off the box; restore tried (HT-12); an EU server if the trial shows it | 006 |
 
 ## Real data gate (report §11.1)
 

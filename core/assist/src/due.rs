@@ -1,4 +1,4 @@
-//! A due date proposed for a captured note: `norm-1`, then the reading of a message (`msg-1`) over the words of R0.
+//! A due date proposed for a captured note: `norm-1`, then the reading of a message (`msg-2`) over the words of R0.
 //!
 //! The output is a proposal for a person to confirm, never a fact. These rules are the deterministic offline path
 //! (report §6.1); no runtime is chosen here (ADR-008/009 stay proposed).
@@ -51,7 +51,7 @@ pub enum Due {
 pub const RECURRING: &str = "recurring";
 
 /// Versions of the steps, shown next to every proposal.
-pub const PIPELINE: &str = "norm-1 + msg-1 + recur-2";
+pub const PIPELINE: &str = "norm-1 + msg-2 + recur-2";
 
 /// Proposes a due date for `text`, relative to `now` (whose offset is the person's local offset).
 #[must_use]
