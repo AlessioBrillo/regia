@@ -1,4 +1,4 @@
-//! Deterministic assistance for a captured note: `norm-1` normalisation, the `msg-1` reading of when it happens and
+//! Deterministic assistance for a captured note: `norm-1` normalisation, the `msg-2` reading of when it happens and
 //! the due date proposed for a person to confirm; R0 extraction and validation, the measured baseline.
 //!
 //! Promoted from the AI-01 spike for MVP-1 (roadmap, 2026-12-10) without changing the rules (`r0-rules-1`).

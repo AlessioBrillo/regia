@@ -1,4 +1,4 @@
-//! When a message says something happens (`msg-1`, MVP-10), over the words and dates R0 knows.
+//! When a message says something happens (`msg-2`), over the words and dates R0 knows.
 //!
 //! R0 (`r0-rules-1`) stays frozen as the measured baseline. It reads one clause with "alle 17" in it; a message pasted
 //! from a chat says "ore 17", "dalle 16 alle 19", "il 15" or asks a question. This pass looks for every day and every
@@ -259,7 +259,9 @@ fn times(tk: &[Tok]) -> Result<(Vec<TimeAt>, Option<TimeAt>), String> {
                 "fino" | "finisce" | "finiscono" | "termina" | "until" | "till"
             )
         }) || range && w(t.from) == "alle";
-        range = !closes && w(t.from) == "dalle";
+        let between = |i: usize| matches!(before(tk, i, 1), "tra" | "fra");
+        let closes = closes || range && w(t.from) == "le";
+        range = !closes && (w(t.from) == "dalle" || w(t.from) == "le" && between(t.from));
         if closes {
             end = Some(t);
         } else {
@@ -283,13 +285,33 @@ fn time_at(tk: &[Tok], i: usize) -> Result<Option<TimeAt>, String> {
             to: i + 1,
         }));
     }
+    let dated = |j: usize| {
+        let d = before(tk, j, 1);
+        month_of(d).is_some()
+            || is_weekday(d)
+            || d.contains('/')
+            || matches!(
+                d,
+                "oggi" | "domani" | "dopodomani" | "domattina" | "stasera"
+            )
+    };
     let n = match w(i) {
         "alle" | "at" | "dalle" => i + 1 + usize::from(w(i + 1) == "ore"),
-        "ore" | "h" if digits(before(tk, i, 1)).is_none() => i + 1,
-        "le" if matches!(before(tk, i, 1), "verso" | "entro" | "dopo") => i + 1,
+        // "2 ore" is a length, "domenica 22 ore 10" is not.
+        "ore" | "h" if digits(before(tk, i, 1)).is_none() || is_weekday(before(tk, i, 2)) => i + 1,
+        "le" if matches!(before(tk, i, 1), "verso" | "entro" | "dopo" | "tra" | "fra") => i + 1,
+        // The end of "tra le 9 e le 11".
+        "le" if before(tk, i, 1) == "e" && matches!(before(tk, i, 4), "tra" | "fra") => i + 1,
+        "per" if w(i + 1) == "l'una" => i + 1,
+        // "1 dicembre 20:30": right after a day, the colon is enough.
+        x if x.contains(':') && dated(i) => i,
         _ => return Ok(None),
     };
-    let written = w(n).replace('.', ":");
+    let written = if w(n) == "l'una" {
+        "1".to_owned()
+    } else {
+        w(n).replace('.', ":")
+    };
     let Some((mut hour, mut minute, meridiem)) = clock(&written) else {
         return Ok(None);
     };
@@ -320,10 +342,16 @@ fn time_at(tk: &[Tok], i: usize) -> Result<Option<TimeAt>, String> {
     };
     let any = |list: &[&str]| tk.iter().any(|t| list.contains(&t.w.as_str()));
     let late = |p: &str| matches!(p, "sera" | "pomeriggio" | "evening" | "afternoon");
-    let early = |p: &str| matches!(p, "mattina" | "mattino" | "notte" | "morning" | "night");
+    let early = |p: &str| {
+        matches!(
+            p,
+            "mattina" | "mattino" | "domattina" | "notte" | "morning" | "night"
+        )
+    };
     // "cena alle 8", but "prenotare la cena domani alle 10" may well be the morning.
     let dinner = (7..10).contains(&hour) && tk[..i].iter().any(|t| t.w == "cena");
-    let evening = any(&["stasera", "tonight"]) || dinner;
+    let lunch = hour == 1 && any(&["pranzo", "pranziamo", "lunch"]);
+    let evening = any(&["stasera", "tonight"]) || dinner || lunch;
     let vague = match meridiem {
         Some(pm) => {
             hour = hour % 12 + if pm { 12 } else { 0 };
@@ -334,7 +362,7 @@ fn time_at(tk: &[Tok], i: usize) -> Result<Option<TimeAt>, String> {
             hour += if (1..12).contains(&hour) { 12 } else { 0 };
             false
         }
-        None => (1..=6).contains(&hour) && !any(&["stamattina"]),
+        None => (1..=6).contains(&hour) && !any(&["stamattina", "domattina"]),
     };
     Ok(Some(TimeAt {
         hour,
@@ -413,6 +441,9 @@ fn day_at(tk: &[Tok], i: usize, now: OffsetDateTime) -> Result<Option<DayAt>, St
     };
     if matches!(w(i), "stasera" | "stamattina" | "tonight") {
         return found(today, None, i, i + 1);
+    }
+    if w(i) == "domattina" {
+        return found(today + Duration::days(1), None, i, i + 1);
     }
     if is_weekday(w(i)) {
         let named = |d: Date| {
@@ -600,6 +631,25 @@ mod tests {
             ("Domani dentista alle 9 e riunione alle 15", "ask 11-17"),
             ("Gita dal 2 al 5 dicembre", "12-02"),
             ("Dentista domani, no scusa giovedì", "ask 11-17"),
+        ] {
+            assert_eq!(short(text), want, "{text}");
+        }
+    }
+
+    #[test]
+    fn times_said_without_at_are_read() {
+        for (text, want) in [
+            ("Domattina alle 7 esco prima", "11-17 07:00"),
+            ("Domattina alle 5 il treno", "11-17 05:00"),
+            ("Pranzo sabato, ci aspettano per l'una", "11-21 13:00"),
+            ("Sabato ci vediamo per l'una", "ask 11-21"),
+            ("Idraulico martedì mattina tra le 9 e le 11", "11-17 09:00"),
+            ("Passa martedì fra le 9 e le 11", "11-17 09:00"),
+            ("Riunione 1 dicembre 20:30 da Rossi", "12-01 20:30"),
+            ("Partita domani 18:45", "11-17 18:45"),
+            ("La partita è domenica 22 ore 10:30", "11-22 10:30~"),
+            ("Studiare domenica 2 ore di storia", "11-22"),
+            ("Il ritrovo 9:45", "-"),
         ] {
             assert_eq!(short(text), want, "{text}");
         }

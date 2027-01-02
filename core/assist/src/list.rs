@@ -1,4 +1,4 @@
-//! Items to buy read in a note (`list-2`, MVP-2): a proposal for a person to confirm and edit, never a fact.
+//! Items to buy read in a note (`list-3`): a proposal for a person to confirm and edit, never a fact.
 //!
 //! A buy word ("comprare", "buy") or a shopping word ("spesa", "groceries") is the cue; what follows it is split on
 //! commas and on "e" / "and". Date words are left to [`crate::due`] and dropped from the items.
@@ -17,7 +17,7 @@ pub struct Items {
 }
 
 /// Version of these rules, shown next to the proposal.
-pub const RULES: &str = "list-2";
+pub const RULES: &str = "list-3";
 
 const CUES: [&str; 11] = [
     "compra",
@@ -34,9 +34,10 @@ const CUES: [&str; 11] = [
 ];
 const SEPARATORS: [&str; 4] = ["e", "ed", "and", "&"];
 /// With the weekdays of R0, what ends an item.
-const DATE_WORDS: [&str; 14] = [
+const DATE_WORDS: [&str; 15] = [
     "oggi",
     "domani",
+    "domattina",
     "dopodomani",
     "stasera",
     "stamattina",
@@ -57,13 +58,51 @@ const LEADING: [&str; 21] = [
     "degli", "delle", "anche", "the", "a", "an", "some", "also",
 ];
 
+/// The word a list starts after, when it is not one of [`CUES`]: what is wanted or missing, what is added to the
+/// list, what to take at the supermarket. Each needs its neighbours, because alone these words say other things.
+fn phrase(words: &[&str]) -> Option<usize> {
+    let w: Vec<String> = words.iter().map(|w| bare(w)).collect();
+    let at = |i: usize| w.get(i).map_or("", String::as_str);
+    let before = |i: usize| i.checked_sub(1).map_or("", at);
+    let article = |x: &str| {
+        matches!(x, "il" | "lo" | "la" | "i" | "gli" | "le")
+            || x.starts_with("l'")
+            || x.starts_with("l’")
+    };
+    let at_the_shop =
+        (1..w.len()).any(|i| matches!(at(i), "super" | "supermercato") && before(i) == "al");
+    let adds = |i: usize| {
+        w[..i]
+            .iter()
+            .any(|x| matches!(x.as_str(), "aggiungi" | "aggiungete" | "metti" | "mettete"))
+    };
+    (0..w.len()).find(|&i| match at(i) {
+        // "servono i fogli", "mi servirebbero due litri"; not "la sala serve".
+        "servono" | "servirebbero" => i == 0 || i == 1 && matches!(before(i), "mi" | "ci"),
+        // "manca il latte"; not "manca poco", "mancano due giorni", "mi manca Anna".
+        "manca" | "mancano" => (i == 0 || i == 1 && before(i) == "ci") && article(at(i + 1)),
+        // "aggiungi alla lista"; not "alla lista degli invitati".
+        "lista" => {
+            matches!(before(i), "alla" | "in")
+                && adds(i)
+                && !matches!(
+                    at(i + 1),
+                    "di" | "del" | "dei" | "degli" | "delle" | "della"
+                )
+        }
+        "prendi" | "prendete" => at_the_shop,
+        _ => false,
+    })
+}
+
 /// Reads `text` as a shopping list, or `None` when there is no cue or nothing after it.
 #[must_use]
 pub fn propose_items(text: &str) -> Option<Items> {
     let words: Vec<&str> = text.split_whitespace().collect();
     let cue = words
         .iter()
-        .position(|w| CUES.contains(&bare(w).as_str()))?;
+        .position(|w| CUES.contains(&bare(w).as_str()))
+        .or_else(|| phrase(&words))?;
     let items = read(&words[cue + 1..], true);
     (!items.is_empty()).then(|| Items {
         items,
@@ -150,6 +189,29 @@ fn push(items: &mut Vec<String>, words: &[&str], dated: bool) {
     }) {
         ws.remove(0);
     }
+    if dated {
+        // Where to buy and how it is asked are not part of the thing.
+        let said = |ws: &[&str], at: usize, want: &[&str]| {
+            ws.len() >= at + want.len()
+                && want.iter().enumerate().all(|(i, x)| bare(ws[at + i]) == *x)
+        };
+        for tail in [
+            &["per", "favore"][..],
+            &["please"],
+            &["al", "super"],
+            &["al", "supermercato"],
+        ] {
+            if ws.len() > tail.len() && said(&ws, ws.len() - tail.len(), tail) {
+                ws.truncate(ws.len() - tail.len());
+            }
+            if tail[0] == "al" && ws.len() > tail.len() && said(&ws, 0, tail) {
+                ws.drain(..tail.len());
+                while ws.len() > 1 && LEADING.contains(&bare(ws[0]).as_str()) {
+                    ws.remove(0);
+                }
+            }
+        }
+    }
     if let Some(cut) = ws.iter().position(|w| date(w)) {
         ws.truncate(cut);
         while ws.len() > 1 && ws.last().is_some_and(|w| joining(w)) {
@@ -224,6 +286,53 @@ mod tests {
         );
         assert_eq!(split("comprare il latte by Domani"), ["latte by Domani"]);
         assert!(split("  ").is_empty());
+    }
+
+    #[test]
+    fn what_is_missing_or_wanted_is_a_list_too() {
+        for (text, want) in [
+            (
+                "servono: pannolini, salviette e il latte in polvere",
+                &["pannolini", "salviette", "latte in polvere"][..],
+            ),
+            (
+                "Mi servirebbero due litri di latte e il burro",
+                &["due litri di latte", "burro"],
+            ),
+            ("Manca il latte", &["latte"]),
+            ("ci mancano le uova e l'olio", &["uova", "l'olio"]),
+            (
+                "Aggiungi alla lista detersivo piatti e spugnette",
+                &["detersivo piatti", "spugnette"],
+            ),
+            ("metti in lista il caffè", &["caffè"]),
+            (
+                "Quando passi al super prendi le uova e il parmigiano per favore",
+                &["uova", "parmigiano"],
+            ),
+            ("prendi il latte al supermercato", &["latte"]),
+        ] {
+            assert_eq!(items(text), want, "{text}");
+        }
+    }
+
+    #[test]
+    fn taking_missing_and_listing_are_not_always_shopping() {
+        for text in [
+            "prendi Luca alle 5",
+            "prendi il pane",
+            "passo a prendere le chiavi",
+            "Al super non ci vado",
+            "manca poco alla partita",
+            "mancano due giorni",
+            "mi manca Anna",
+            "A cosa serve il modulo",
+            "Aggiungi Marco alla lista degli invitati",
+            "controlla la lista",
+        ] {
+            assert_eq!(propose_items(text), None, "{text}");
+        }
+        assert_eq!(split("manca il latte"), ["manca il latte"], "typed as is");
     }
 
     #[test]
